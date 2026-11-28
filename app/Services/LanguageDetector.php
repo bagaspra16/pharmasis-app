@@ -13,6 +13,14 @@ class LanguageDetector
     public const SUPPORTED = ['en', 'id', 'ja', 'es', 'zh', 'ar', 'fr', 'de', 'ko', 'pt', 'ru'];
 
     /**
+     * Convenience wrapper to auto-detect the language of user-supplied text.
+     */
+    public static function detect(string $text, ?string $uiLang = null): string
+    {
+        return self::resolve('auto', $text, $uiLang);
+    }
+
+    /**
      * Resolve the target response language.
      *
      * @param  string      $requestedLang  Explicit language code or 'auto'

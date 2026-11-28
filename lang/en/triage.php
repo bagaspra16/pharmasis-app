@@ -60,5 +60,6 @@ return [
         'risk_condition' => 'A health condition makes a routine rating unsafe.',
         'severe_symptoms' => 'Severe symptoms make a routine rating unsafe.',
         'language' => 'This tool cannot rate urgency as routine in this language.',
+        'contradictory_answers' => 'Some answers or symptom details contradicted each other and need clarification.',
     ],
 ];

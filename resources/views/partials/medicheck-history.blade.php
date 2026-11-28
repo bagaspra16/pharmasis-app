@@ -28,15 +28,20 @@
         <template x-for="item in history" :key="item.id">
             <div @click="restoreSession(item)"
                 class="snap-start flex-shrink-0 w-72 rounded-2xl p-4 cursor-pointer group glass-card glass-hover">
-                <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center justify-between mb-3 gap-2">
                     <span class="text-[10px] font-medium px-2.5 py-1 rounded-full uppercase tracking-wider"
                         style="background:rgba(62,174,177,0.1); color:#2d8a8d; border:1px solid rgba(62,174,177,0.15);"
                         x-text="formatDate(item.date)"></span>
-                    <span class="text-slate-300 group-hover:text-primary transition-colors">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                        </svg>
-                    </span>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase"
+                            :class="(item.classification || item.result?.classification) === 'medi_facts' ? 'bg-teal-100 text-teal-800' : ((item.classification || item.result?.classification) === 'medi_combo' ? 'bg-violet-100 text-violet-800' : 'bg-sky-100 text-sky-800')"
+                            x-text="(item.classification || item.result?.classification) === 'medi_facts' ? 'MediFacts' : ((item.classification || item.result?.classification) === 'medi_combo' ? 'MediCombo' : 'MediCheck')"></span>
+                        <span class="text-slate-300 group-hover:text-primary transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                            </svg>
+                        </span>
+                    </div>
                 </div>
                 <p class="display-italic text-sm text-ink-500 mb-3 line-clamp-2" x-text="`&ldquo;${item.preview}&rdquo;`"></p>
                 <div class="space-y-1.5">
@@ -149,18 +154,22 @@
 
             restoreSession(item) {
                 if (!item || !item.result) return;
-                // Restore item to medicheckCurrentResult so the main UI picks it up
                 const payload = {
                     id: item.id,
-                    savedAt: new Date().toISOString(), // Update timestamp so it doesn't expire immediately
+                    savedAt: new Date().toISOString(),
                     firstPrompt: item.firstPrompt || item.result?.symptoms || item.preview || '',
-                    factsData: item.factsData || item.result?.factsData || null,
+                    factsData: item.factsData || item.result?.facts_data || item.result?.factsData || null,
+                    questions: item.questions || [],
+                    answers: item.answers || {},
                     result: item.result
                 };
                 localStorage.setItem('medicheckCurrentResult', JSON.stringify(payload));
-                // Reload page to let the main component initialize and scroll to output
-                window.location.href = '/#medicheck-output-page';
-                window.location.reload();
+                // Non-destructive in-place restore when MediCheck dossier host exists on this page
+                if (document.getElementById('ceksehat-root')) {
+                    window.dispatchEvent(new CustomEvent('medicheck-restore-result', { detail: payload }));
+                } else {
+                    window.location.href = '/#medicheck-output-page';
+                }
             },
 
             formatDate(isoString) {
@@ -183,13 +192,21 @@
                 text += `Date: ${new Date(item.date).toLocaleString()}\n`;
                 text += `Symptoms: ${r.symptoms || item.firstPrompt || 'N/A'}\n\n`;
 
-                // Active conclusion schema
+                // Active conclusion schema (full dossier parity)
                 if (r.conclusion) {
                     const c = r.conclusion;
+                    const fd = item.factsData || r.facts_data || r.factsData || null;
+                    text += `Perspective: ${r.role === 'doctor' ? 'Clinician Dossier (Professional Reference)' : 'Patient Brief'}\n\n`;
+                    if (c.triage) {
+                        text += `${(c.triage.labels?.heading || 'URGENCY').toUpperCase()}: ${c.triage.title}\n${c.triage.meaning}\n`;
+                        [...(c.triage.next_steps || []), ...(c.triage.missing || []), c.triage.watch_for].filter(Boolean).forEach(x => { text += `- ${x}\n`; });
+                        text += '\n';
+                    }
                     if (r.role === 'doctor') {
+                        if (c.clinical_summary) text += `CLINICAL SUMMARY${c.icd10 ? ` (ICD-10: ${c.icd10})` : ''}\n${c.clinical_summary}\n\n`;
                         if (c.differential?.length) {
                             text += 'DIFFERENTIAL DIAGNOSIS\n';
-                            c.differential.forEach(d => { text += `[${d.likelihood}] ${d.name}\n  ${d.rationale}\n`; });
+                            c.differential.forEach(d => { text += `[${d.likelihood}] ${d.name}\n  ${d.rationale || ''}\n`; });
                             text += '\n';
                         }
                         if (c.drugs?.length) {
@@ -197,21 +214,30 @@
                             c.drugs.forEach(d => { text += `${d.name} (${d.generic || ''}) — ${d.dose || ''}, ${d.frequency || ''}, ${d.duration || ''}\n`; });
                             text += '\n';
                         }
-                        if (c.management?.length) {
-                            text += 'MANAGEMENT\n';
-                            c.management.forEach(m => { text += `- ${m}\n`; });
+                        if (c.interactions?.length) {
+                            text += 'DRUG INTERACTIONS\n';
+                            c.interactions.forEach(i => { text += `[${i.severity}] ${i.drug_a} + ${i.drug_b}: ${i.effect}\n`; });
                             text += '\n';
                         }
-                        if (c.clinical_summary) text += `Clinical Summary: ${c.clinical_summary}\n\n`;
+                        if (c.management?.length) { text += 'MANAGEMENT\n'; c.management.forEach(m => { text += `- ${m}\n`; }); text += '\n'; }
+                        if (c.red_flags?.length) { text += 'RED FLAGS\n'; c.red_flags.forEach(m => { text += `- ${m}\n`; }); text += '\n'; }
                     } else {
                         if (c.reassurance) text += `${c.reassurance}\n\n`;
                         if (c.assumed_condition?.name) text += `LIKELY CONDITION: ${c.assumed_condition.name}\n${c.assumed_condition.plain_explanation || ''}\n\n`;
-                        if (c.self_care?.length) {
-                            text += 'SELF-CARE\n';
-                            c.self_care.forEach(s => { text += `- ${s}\n`; });
-                            text += '\n';
-                        }
+                        if (c.self_care?.length) { text += 'SELF-CARE\n'; c.self_care.forEach(s => { text += `- ${s}\n`; }); text += '\n'; }
+                        if (c.which_doctor) text += `RECOMMENDED CARE: ${c.which_doctor}\n`;
                         if (c.when_to_seek_care) text += `WHEN TO SEEK MEDICAL CARE: ${c.when_to_seek_care}\n\n`;
+                    }
+                    if (fd?.medical_facts_payload) {
+                        text += 'MEDICAL FACTS BRIEF\n';
+                        if (fd.medical_facts_payload.core_explanation) text += `${fd.medical_facts_payload.core_explanation}\n`;
+                        (fd.medical_facts_payload.key_points || []).forEach(kp => { text += `- ${kp.heading}: ${kp.content}\n`; });
+                        text += '\n';
+                    }
+                    if (c.evidence?.sources?.length) {
+                        text += 'REFERENCES\n';
+                        c.evidence.sources.forEach(s => { text += `[${s.id}] ${s.title} (${s.publisher}) ${s.url}\n`; });
+                        text += '\n';
                     }
                     text += watermark;
                     return text;
@@ -328,23 +354,34 @@
                 html += '<p style="font-size:0.9rem;color:#334155;margin:0;font-style:italic;">"' + this._esc(symptoms) + '"</p>';
                 html += '</div>';
 
-                // Active conclusion schema
+                // Active conclusion schema (full dossier parity)
                 if (r.conclusion) {
                     const c = r.conclusion;
+                    const fd = item.factsData || r.facts_data || r.factsData || null;
+                    if (c.triage) {
+                        html += '<div style="border:2px solid #cbd5e1;border-radius:0.5rem;padding:0.75rem;margin-bottom:1rem;">';
+                        html += '<p style="font-size:0.85rem;font-weight:700;margin:0 0 0.25rem;">' + this._esc((c.triage.labels?.heading || 'Urgency') + ': ' + c.triage.title) + '</p>';
+                        html += '<p style="font-size:0.8rem;margin:0;">' + this._esc(c.triage.meaning || '') + '</p></div>';
+                    }
                     if (r.role === 'doctor') {
+                        html += '<p style="font-size:0.75rem;background:#fefce8;border:1px solid #fde047;padding:0.5rem;border-radius:0.4rem;color:#854d0e;"><strong>Clinician Reference Material:</strong> Professional reference only.</p>';
+                        if (c.clinical_summary) html += '<p style="font-size:0.85rem;color:#334155;margin:0.75rem 0;">' + this._esc(c.clinical_summary) + (c.icd10 ? ' (ICD-10: ' + this._esc(c.icd10) + ')' : '') + '</p>';
                         if (c.differential?.length) {
-                            html += '<h2 style="font-size:1rem;font-weight:700;color:#0f172a;margin:1.5rem 0 0.75rem;border-left:3px solid #3EAEB1;padding-left:0.5rem;">Differential Diagnosis</h2>';
+                            html += '<h2 style="font-size:1rem;font-weight:700;color:#0f172a;margin:1rem 0 0.5rem;border-left:3px solid #3EAEB1;padding-left:0.5rem;">Differential Diagnosis</h2>';
                             c.differential.forEach(d => {
-                                html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;"><strong>[' + this._esc(d.likelihood) + ']</strong> ' + this._esc(d.name) + ': ' + this._esc(d.rationale) + '</p>';
+                                html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;"><strong>[' + this._esc(d.likelihood) + ']</strong> ' + this._esc(d.name) + ': ' + this._esc(d.rationale || '') + '</p>';
                             });
                         }
                         if (c.drugs?.length) {
-                            html += '<h2 style="font-size:1rem;font-weight:700;color:#0f172a;margin:1.5rem 0 0.75rem;border-left:3px solid #3EAEB1;padding-left:0.5rem;">Pharmacologic Regimen</h2>';
+                            html += '<h2 style="font-size:1rem;font-weight:700;color:#0f172a;margin:1rem 0 0.5rem;border-left:3px solid #3EAEB1;padding-left:0.5rem;">Pharmacologic Regimen</h2>';
                             c.drugs.forEach(d => {
-                                html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;"><strong>' + this._esc(d.name) + '</strong> (' + this._esc(d.generic || '') + ') &mdash; ' + this._esc(d.dose || '') + ', ' + this._esc(d.frequency || '') + ', ' + this._esc(d.duration || '') + '</p>';
+                                html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;"><strong>' + this._esc(d.name) + '</strong> (' + this._esc(d.generic || '') + ') &mdash; ' + this._esc([d.dose, d.frequency, d.duration].filter(Boolean).join(', ')) + '</p>';
                             });
                         }
-                        if (c.clinical_summary) html += '<p style="font-size:0.85rem;color:#334155;margin:1rem 0 0;">' + this._esc(c.clinical_summary) + '</p>';
+                        if (c.interactions?.length) {
+                            html += '<h2 style="font-size:1rem;font-weight:700;color:#991b1b;margin:1rem 0 0.5rem;border-left:3px solid #dc2626;padding-left:0.5rem;">Drug Interactions</h2>';
+                            c.interactions.forEach(i => { html += '<p style="font-size:0.8rem;color:#991b1b;margin:0 0 0.25rem;">[' + this._esc(i.severity) + '] ' + this._esc(i.drug_a + ' + ' + i.drug_b + ': ' + i.effect) + '</p>'; });
+                        }
                     } else {
                         if (c.reassurance) html += '<p style="font-size:0.9rem;color:#134e4a;margin:0 0 1rem;">' + this._esc(c.reassurance) + '</p>';
                         if (c.assumed_condition?.name) {
@@ -356,6 +393,11 @@
                             c.self_care.forEach(s => { html += '<p style="font-size:0.82rem;color:#475569;margin:0 0 0.25rem;">&bull; ' + this._esc(s) + '</p>'; });
                         }
                         if (c.when_to_seek_care) html += '<p style="font-size:0.82rem;color:#78350f;margin:0.75rem 0;"><strong>When to Seek Medical Care:</strong> ' + this._esc(c.when_to_seek_care) + '</p>';
+                    }
+                    if (fd?.medical_facts_payload) {
+                        html += '<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:0.5rem;padding:0.75rem;margin-top:1rem;"><p style="font-size:0.72rem;font-weight:700;color:#6d28d9;margin:0 0 0.25rem;">MEDICAL FACTS BRIEF</p><p style="font-size:0.8rem;margin:0 0 0.35rem;">' + this._esc(fd.medical_facts_payload.core_explanation || '') + '</p>';
+                        (fd.medical_facts_payload.key_points || []).forEach(kp => { html += '<p style="font-size:0.76rem;margin:0 0 0.2rem;"><strong>' + this._esc(kp.heading) + ':</strong> ' + this._esc(kp.content) + '</p>'; });
+                        html += '</div>';
                     }
                     html += '<div style="margin-top:2rem;padding-top:1rem;border-top:2px solid #3EAEB1;text-align:center;">';
                     html += '<p style="font-size:0.75rem;color:#3EAEB1;font-weight:600;margin:0;">Pharmasis — Know Your Medicine</p>';

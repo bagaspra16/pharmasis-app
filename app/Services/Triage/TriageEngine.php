@@ -45,30 +45,73 @@ class TriageEngine
         return config('triage.enabled') && ($this->isApproved() || config('triage.allow_unreviewed'));
     }
 
-    /** @return string[] Ids of findings whose patterns appear, without negation, in the text. */
+    /** @return string[] Ids of findings whose patterns appear, without negation or uncertainty, in the text. */
     public function match(string $text): array
     {
+        return $this->analyzeMatches($text)['present'];
+    }
+
+    /**
+     * Detailed match breakdown distinguishing affirmative findings from negated
+     * and uncertain mentions.
+     *
+     * @return array{present:string[],negated:string[],uncertain:string[]}
+     */
+    public function analyzeMatches(string $text): array
+    {
         $text = mb_strtolower(str_replace(['’', '‘'], "'", $text));
-        $found = [];
+        $present = [];
+        $negated = [];
+        $uncertain = [];
 
         foreach ($this->rules['findings'] as $id => $finding) {
             foreach ($finding['patterns'] as $pattern) {
                 preg_match_all('~' . $pattern . '~u', $text, $matches, PREG_OFFSET_CAPTURE);
-                foreach ($matches[0] as [, $offset]) {
-                    if (!$finding['negatable'] || !$this->isNegated(substr($text, 0, $offset))) {
-                        $found[$id] = $id;
+                foreach ($matches[0] as [$matchedText, $offset]) {
+                    $before = substr($text, 0, $offset);
+                    $after  = substr($text, $offset + strlen($matchedText));
+
+                    $selfNegating = (bool) preg_match('/^(tidak|tak|gak|ga|nggak|enggak|can\'?t|cannot|do not|don\'t|won\'t)\b/u', trim($matchedText));
+
+                    if ($this->isUncertain($before, $after)) {
+                        $uncertain[$id] = $id;
+                        continue;
+                    }
+
+                    if ($selfNegating) {
+                        // Self-negating phrases like "tidak bisa bernapas" or "can't breathe" are affirmative
+                        // emergency descriptions unless explicitly negated/framed outside (e.g. "tidak ada keluhan ...").
+                        if ($this->hasOuterNegation($before)) {
+                            $negated[$id] = $id;
+                            continue;
+                        }
+                        $present[$id] = $id;
+                        unset($negated[$id], $uncertain[$id]);
                         break 2;
                     }
+
+                    if ($this->isNegated($before) || $this->isPostNegated($after)) {
+                        $negated[$id] = $id;
+                        continue;
+                    }
+
+                    $present[$id] = $id;
+                    unset($negated[$id], $uncertain[$id]);
+                    break 2;
                 }
             }
         }
 
-        return array_values($found);
+        return [
+            'present'   => array_values($present),
+            'negated'   => array_values(array_diff($negated, $present)),
+            'uncertain' => array_values(array_diff($uncertain, $present)),
+        ];
     }
 
     /**
      * @param string[]    $findings      Finding ids present
-     * @param array       $context       age, duration, risk[], denied_warning_signs
+     * @param array       $context       age, duration, risk[], denied_warning_signs, uncertain_warning_signs, contradictions
      * @param bool|null   $otherSymptoms null when nothing could tell
      * @return array{category:string,rules:array,findings:string[],missing:string[]}
      */
@@ -103,8 +146,11 @@ class TriageEngine
         if ($risk === null) {
             $missing[] = 'risk';
         }
-        if (empty($context['denied_warning_signs'])) {
+        if (empty($context['denied_warning_signs']) || !empty($context['uncertain_warning_signs'])) {
             $missing[] = 'warning_signs';
+        }
+        if (!empty($context['contradictions'])) {
+            $missing[] = 'contradictory_answers';
         }
 
         $routine = array_values(array_filter(
@@ -150,15 +196,78 @@ class TriageEngine
         return true;
     }
 
+    private function currentClause(string $before): string
+    {
+        $clauses = preg_split('/[.;!?\n]|\b(but|however|yet|although|tapi|tetapi|namun|melainkan|sedangkan)\b/u', $before);
+
+        return (string) end($clauses);
+    }
+
     private function isNegated(string $before): bool
     {
-        // Only a negator directly in front of the phrase, within the same clause.
-        $clause = preg_split('/[.,;!?\n]|\b(but|tapi|tetapi|namun)\b/u', $before);
+        $clause = $this->currentClause($before);
+
+        // 1. Direct negator before the phrase (allowing short filler words like "any", "keluhan", "signs of")
+        if (preg_match(
+            "/\\b(no|not|without|never|none|neither|nor|don't have|do not have|doesn't have|does not have|didn't have|did not have|haven't had|have not had|had no|denies|denied|deny|free of|absence of|ruled out|tidak|tak|tanpa|bukan|gak|ga|nggak|enggak|belum|tiada|menyangkal|bebas dari)\\s+((any|ada|a|an|merasakan|mengalami|punya|keluhan|gejala|riwayat|tanda|signs? of|history of|symptoms? of|feeling|having)\\s+){0,3}$/u",
+            $clause
+        )) {
+            return true;
+        }
+
+        // 2. Coordinate list negation in the same clause: "no fever, chest pain, or cough" / "tidak ada demam atau nyeri dada"
+        // Breaks scope if a positive assertion verb appears after the negator (e.g. "no fever, I have chest pain").
+        if (preg_match(
+            "/\\b(no|without|neither|denies|denied|tidak ada|tanpa|tidak mengalami|tidak merasakan|gak ada|nggak ada)\\s+[^,.;!?\\n]{1,60}(?:,|\\bor\\b|\\bnor\\b|\\batau\\b|\\bmaupun\\b)\\s*(?:(?:any|ada)\\s+)?$/u",
+            $clause
+        )) {
+            if (!preg_match("/\\b(i have|i've got|i feel|now|suddenly|started|saya punya|saya merasakan|mengalami|mulai|tiba-tiba)\\b/u", $clause)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasOuterNegation(string $before): bool
+    {
+        $clause = $this->currentClause($before);
 
         return (bool) preg_match(
-            "/\\b(no|not|without|don't have|do not have|never had|tidak|tak|tanpa|bukan|gak|ga|nggak|enggak)\\s+((any|ada|a|an)\\s+)?$/u",
-            end($clause)
+            "/\\b(no|without|denies|denied|tidak ada|tanpa|bukan|gak ada|nggak ada)\\s+((keluhan|gejala|riwayat|tanda|signs? of|symptoms? of)\\s+){1,2}$/u",
+            $clause
         );
+    }
+
+    private function isPostNegated(string $after): bool
+    {
+        // Only check within the same line/clause (never cross newlines or sentence boundaries).
+        $sameLine = explode("\n", $after, 2)[0];
+        $head = substr($sameLine, 0, 40);
+
+        return (bool) preg_match(
+            "/^[ \\t]*(?:[:\\-\\?][ \\t]*(?:no|none|absent|negative|denied|tidak ada|tidak|gak ada|nggak ada|nihil|negatif)|(?:tidak ada|gak ada|nggak ada|nihil|absent))\\b/u",
+            $head
+        );
+    }
+
+    private function isUncertain(string $before, string $after): bool
+    {
+        $clause = $this->currentClause($before);
+
+        if (preg_match(
+            "/\\b(not sure (?:if|whether|about)|unsure (?:if|whether|about)|don't know (?:if|whether)|do not know (?:if|whether)|cannot tell (?:if|whether)|can't tell (?:if|whether)|wonder(?:ing)? if|could .{0,25} cause|can .{0,25} cause|does .{0,25} cause|is .{0,25} dangerous|is .{0,25} serious|what if|tidak (?:tahu|yakin) (?:apakah|kalau)|kurang (?:tahu|yakin)|belum (?:tahu|yakin)|apakah .{0,25} (?:menyebabkan|berbahaya|serius))\\s*(?:i |he |she |they |we |there is |it is |ada |mengalami |punya )?$/u",
+            $clause
+        )) {
+            return true;
+        }
+
+        $afterHead = substr($after, 0, 25);
+        if (preg_match('/^\s*(?:\?|or not\b|atau tidak\b)/u', $afterHead) && preg_match('/\b(is|does|can|could|apakah|mungkin|not sure|unsure)\b/u', $clause)) {
+            return true;
+        }
+
+        return false;
     }
 
     private function result(string $category, array $rules, array $findings, array $missing = []): array

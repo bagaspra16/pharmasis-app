@@ -20,7 +20,7 @@ return [
             'burst'   => [8, 10],
         ],
         'lookup' => [
-            'paths'   => ['medicheck/next', 'medicheck/history', 'medicheck/history/*', 'facilities/search', 'facilities/geocode', 'api/v1/search', 'api/v1/search/*'],
+            'paths'   => ['medicheck/next', 'medicheck/history', 'medicheck/history/*', 'facilities/search', 'facilities/geocode', 'facilities/locate', 'facilities/photos', 'api/v1/search', 'api/v1/search/*'],
             'client'  => [[120, 60], [1500, 3600]],
             'address' => [[600, 60], [8000, 3600]],
             'burst'   => [40, 10],

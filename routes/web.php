@@ -18,8 +18,10 @@ Route::post('/bot/verify', [BotChallengeController::class, 'verify'])->name('bot
 
 // ── Nearby healthcare facilities ──────────────────────────────────────────────
 Route::get('/facilities', [FacilityController::class, 'index'])->name('facilities.index');
+Route::post('/facilities/locate', [FacilityController::class, 'locate'])->middleware('throttle:30,1,facilities')->name('facilities.locate');
 Route::post('/facilities/geocode', [FacilityController::class, 'geocode'])->middleware('throttle:20,1,geocode')->name('facilities.geocode');
 Route::post('/facilities/search', [FacilityController::class, 'search'])->middleware('throttle:30,1,facilities')->name('facilities.search');
+Route::post('/facilities/photos', [FacilityController::class, 'photos'])->middleware('throttle:30,1,facilities')->name('facilities.photos');
 
 // ── MediCheck AI ─────────────────────────────────────────────────────────────
 Route::post('/medicheck/route', [MediCheckController::class, 'route'])->name('medicheck.route');
