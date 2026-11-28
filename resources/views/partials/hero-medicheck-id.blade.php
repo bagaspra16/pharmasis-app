@@ -194,20 +194,220 @@
                         x-transition:leave="transition ease-in duration-200"
                         x-transition:leave-start="opacity-100 translate-y-0"
                         x-transition:leave-end="opacity-0 translate-y-4"
-                        class="absolute inset-x-0 top-0 flex flex-col items-center px-4 w-full max-w-2xl mx-auto">
+                        class="relative flex flex-col items-center px-2 sm:px-4 w-full max-w-2xl mx-auto">
+
+                        {{-- Voice Transcription Review Gate Banner --}}
+                        <div x-show="voiceReviewPending" x-cloak
+                            class="w-full mb-3 rounded-2xl border-2 border-teal-400/80 bg-teal-50/95 px-4 py-3 text-left shadow-sm">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-xs font-bold text-teal-900 uppercase tracking-wider" data-i18n="voice_review_title">
+                                        Review Voice Transcript Before Screening
+                                    </p>
+                                    <p class="text-xs text-teal-800 mt-0.5 leading-relaxed" data-i18n="voice_review_desc">
+                                        Check and edit any misheard symptoms, medicines, doses, or who the patient is before we analyze.
+                                    </p>
+                                </div>
+                                <button type="button" @click="rerecordVoice()"
+                                    class="flex-shrink-0 text-[11px] font-semibold text-teal-700 hover:text-teal-900 bg-white border border-teal-200 px-3 py-1.5 rounded-full transition-colors"
+                                    data-i18n="voice_rerecord_btn">
+                                    Re-record
+                                </button>
+                            </div>
+                            <template x-if="voicePreview?.red_flag_phrases?.length">
+                                <div class="mt-2.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2">
+                                    <p class="text-[11px] font-bold text-amber-900" data-i18n="voice_review_urgent_warn">
+                                        Urgent wording detected in transcript — please verify it accurately reflects current symptoms:
+                                    </p>
+                                    <p class="text-xs text-amber-800 mt-0.5 font-medium" x-text="voicePreview.red_flag_phrases.join(', ')"></p>
+                                </div>
+                            </template>
+                        </div>
+
                         <div class="w-full rounded-3xl p-3"
                             style="background: rgba(255,255,255,0.85); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 8px 32px rgba(62,174,177,0.15), 0 1px 0 rgba(255,255,255,0.9) inset;">
                             <div class="flex flex-col">
+                                {{-- Patient Identity & Perspective Quick Selector (Defaults to Patient Mode) --}}
+                                <div class="flex flex-wrap items-center gap-1.5 px-3 pt-1 pb-2 border-b border-slate-200/50 text-left">
+                                    <span class="text-[11px] font-semibold text-slate-500 mr-0.5" data-i18n="intake_patient_for">For:</span>
+                                    <template x-for="opt in patientRelationOptions" :key="opt.value">
+                                        <button type="button" @click="setPatientRelation(opt.value)" :disabled="screening"
+                                            :aria-pressed="(patientContext.patient_relation === opt.value).toString()"
+                                            class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                                            :class="patientContext.patient_relation === opt.value
+                                                ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                                                : 'bg-white/80 text-slate-600 border-slate-200 hover:border-teal-400'"
+                                            x-text="opt.label"></button>
+                                    </template>
+                                    <div class="ml-auto flex items-center gap-1.5 flex-wrap">
+                                        {{-- Upfront Perspective Toggle (Default: Patient Mode) --}}
+                                        <div role="group" aria-label="Assessment Perspective"
+                                            class="inline-flex items-center p-0.5 rounded-full bg-slate-100/90 border border-slate-200">
+                                            <button type="button" @click="setPerspective('patient')" :disabled="screening"
+                                                :aria-pressed="(perspective === 'patient').toString()"
+                                                class="px-2.5 py-1 rounded-full text-[10px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                                :class="perspective === 'patient' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'"
+                                                data-i18n="perspective_patient">Patient</button>
+                                            <button type="button" @click="setPerspective('doctor')" :disabled="screening"
+                                                :aria-pressed="(perspective === 'doctor').toString()"
+                                                class="px-2.5 py-1 rounded-full text-[10px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                                                :class="perspective === 'doctor' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'"
+                                                data-i18n="perspective_clinician">Clinician</button>
+                                        </div>
+                                        <button type="button" @click="showProfilePanel = !showProfilePanel" :disabled="screening"
+                                            :aria-expanded="showProfilePanel.toString()"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                                            :class="showProfilePanel || profileSummaryCount > 0 ? 'bg-teal-50 text-teal-800 border-teal-300' : 'bg-white/80 text-slate-500 border-slate-200 hover:border-teal-300'">
+                                            <span data-i18n="intake_profile_btn">Patient Details</span>
+                                            <span x-show="profileSummaryCount > 0" class="px-1.5 py-0.2 rounded-full bg-teal-700 text-white text-[9px]" x-text="profileSummaryCount"></span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {{-- Collapsible Patient Clinical Details (Age, Meds, Allergies, History) --}}
+                                <div x-show="showProfilePanel" x-cloak x-collapse class="px-3 py-3 border-b border-slate-200/60 bg-slate-50/70 rounded-2xl my-2 text-left space-y-3">
+                                    {{-- Patient Age Group --}}
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1" data-i18n="intake_patient_age">
+                                            Patient's Age Group (optional)
+                                        </label>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <template x-for="ag in ageGroupOptions" :key="ag.value">
+                                                <button type="button" @click="patientContext.age = (patientContext.age === ag.value ? '' : ag.value); persistDraft()"
+                                                    class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors"
+                                                    :class="patientContext.age === ag.value ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'"
+                                                    x-text="ag.label"></button>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    {{-- Medications with Drug Catalog Autocomplete + Manual Entry --}}
+                                    <div class="relative">
+                                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1" data-i18n="intake_meds_label">
+                                            Current / Recent Medications
+                                        </label>
+                                        <div class="flex flex-wrap gap-1.5 mb-1.5" x-show="patientContext.medications.length">
+                                            <template x-for="(med, mi) in patientContext.medications" :key="mi">
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border"
+                                                    :class="med.verification === 'catalog_matched' ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'">
+                                                    <span x-text="med.name + (med.dose ? ' ' + med.dose : '') + (med.status === 'past' ? ' (past)' : '')"></span>
+                                                    <span class="text-[9px] uppercase font-bold opacity-75"
+                                                        x-text="med.verification === 'catalog_matched' ? '· Catalog' : '· Manual'"></span>
+                                                    <button type="button" @click="removeMed(mi)" class="ml-1 text-slate-500 hover:text-red-600 font-bold" aria-label="Remove medication">×</button>
+                                                </span>
+                                            </template>
+                                        </div>
+                                        <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+                                            <div class="relative flex-1 min-w-[140px]">
+                                                <input type="text" x-model="medDraft.name" @input.debounce.250ms="searchMedSuggestions()"
+                                                    @keydown.enter.prevent="addManualMed()"
+                                                    placeholder="Medicine name (e.g. Paracetamol)..."
+                                                    class="w-full bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                                <div x-show="medSuggestions.length > 0" x-cloak @click.outside="medSuggestions = []"
+                                                    class="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-40 overflow-y-auto z-40">
+                                                    <template x-for="sug in medSuggestions" :key="sug.id || sug.name">
+                                                        <button type="button" @click="selectCatalogMed(sug)"
+                                                            class="w-full text-left px-3 py-2 text-xs hover:bg-teal-50 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2">
+                                                            <span class="font-semibold text-slate-800 truncate" x-text="sug.name"></span>
+                                                            <span class="text-[10px] text-teal-700 flex-shrink-0" x-text="sug.generic_name || sug.drug_class || 'Verified'"></span>
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                            <input type="text" x-model="medDraft.dose" @keydown.enter.prevent="addManualMed()"
+                                                placeholder="Dose (e.g. 500mg)"
+                                                class="w-28 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                            <select x-model="medDraft.status"
+                                                class="bg-white text-slate-700 text-xs px-2 py-2 rounded-xl border border-slate-200 focus:outline-none">
+                                                <option value="current">Taking now</option>
+                                                <option value="past">Past / stopped</option>
+                                                <option value="uncertain">Not sure</option>
+                                            </select>
+                                            <button type="button" @click="addManualMed()" :disabled="!medDraft.name.trim()"
+                                                class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
+                                                + Add
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {{-- Allergies --}}
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2 mb-1">
+                                            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-500" data-i18n="intake_allergies_label">
+                                                Known Allergies
+                                            </label>
+                                            <div class="flex items-center gap-1.5">
+                                                <button type="button" @click="setAllergyStatus('none_known')"
+                                                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors"
+                                                    :class="patientContext.allergies_status === 'none_known' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'">
+                                                    No known allergies
+                                                </button>
+                                                <button type="button" @click="setAllergyStatus('unknown')"
+                                                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors"
+                                                    :class="patientContext.allergies_status === 'unknown' ? 'bg-slate-600 text-white border-slate-600' : 'bg-white text-slate-500 border-slate-200'">
+                                                    Not sure
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5 mb-1.5" x-show="patientContext.allergies.length">
+                                            <template x-for="(al, ai) in patientContext.allergies" :key="ai">
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-red-50 border border-red-200 text-red-900">
+                                                    <span x-text="al.name + (al.reaction ? ' (' + al.reaction + ')' : '')"></span>
+                                                    <button type="button" @click="removeAllergy(ai)" class="ml-1 text-red-500 hover:text-red-700 font-bold" aria-label="Remove allergy">×</button>
+                                                </span>
+                                            </template>
+                                        </div>
+                                        <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+                                            <input type="text" x-model="allergyDraft.name" @keydown.enter.prevent="addAllergy()"
+                                                placeholder="Allergy (e.g. Penicillin, NSAIDs, Seafood)..."
+                                                class="flex-1 min-w-[140px] bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                            <input type="text" x-model="allergyDraft.reaction" @keydown.enter.prevent="addAllergy()"
+                                                placeholder="Reaction (e.g. rash)"
+                                                class="w-32 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                            <button type="button" @click="addAllergy()" :disabled="!allergyDraft.name.trim()"
+                                                class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
+                                                + Add
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {{-- Relevant Health History --}}
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1" data-i18n="intake_history_label">
+                                            Relevant Health History (optional)
+                                        </label>
+                                        <input type="text" x-model="patientContext.conditions" @input="persistDraft()"
+                                            placeholder="e.g. Diabetes, Hypertension, Asthma, Pregnancy..."
+                                            class="w-full bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                    </div>
+                                </div>
+
                                 <textarea x-ref="symptomTextarea" x-model="symptoms"
-                                    @keydown.enter="handleTextareaEnter($event)" @input="autoResizeTextarea()"
+                                    @keydown.enter="handleTextareaEnter($event)" @input="autoResizeTextarea(); persistDraft()"
                                     data-i18n-placeholder="hero_placeholder"
                                     placeholder="Describe your symptoms in detail... Example: I've had a dry cough and a 38°C fever since two days ago, along with a headache and fatigue."
                                     class="flex-1 bg-transparent text-slate-900 placeholder-slate-400/80 font-medium text-base px-5 py-4 rounded-3xl focus:outline-none focus:ring-0 resize-none border-none min-h-[120px] max-h-[280px] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-white/10 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/60 [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-white/85 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/90"
                                     rows="3"></textarea>
                                 <div
-                                     class="flex items-center justify-between gap-3 pt-3 px-3 border-t border-slate-200/50 mt-1">
-                                    <span class="text-xs text-slate-400 hidden sm:inline flex-1" data-i18n="hero_hint">Describe your symptoms... Press Enter to start screening.</span>
-                                    <button @click="startScreening()" :disabled="screening || !symptoms.trim()"
+                                     class="flex items-center justify-between gap-3 pt-3 px-3 border-t border-slate-200/50 mt-1 flex-wrap">
+                                    <span class="text-xs text-slate-400 hidden sm:inline flex-1 text-left"
+                                        x-text="screening && screeningStageText ? screeningStageText : (voiceReviewPending ? (window.PharmasisI18n ? window.PharmasisI18n.t('voice_review_hint', 'Review your transcript above, then click Confirm & Start.') : 'Review your transcript above, then click Confirm & Start.') : (window.PharmasisI18n ? window.PharmasisI18n.t('hero_hint') : 'Describe your symptoms... Press Enter to start screening.'))"></span>
+                                    <button x-show="questions.length > 0 && !voiceReviewPending" type="button" @click="resumeQuestions()"
+                                        class="px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                                        data-i18n="intake_resume_questions">
+                                        Return to Questions
+                                    </button>
+                                    <button x-show="voiceReviewPending" type="button" @click="confirmVoiceAndStart()"
+                                        :disabled="screening || !symptoms.trim()"
+                                        class="ml-auto px-5 py-2.5 rounded-full text-xs font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105 flex items-center gap-2"
+                                        style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
+                                        <span data-i18n="voice_confirm_start">Confirm Transcript & Start</span>
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14M12 5l7 7-7 7" />
+                                        </svg>
+                                    </button>
+                                    <button x-show="!voiceReviewPending" @click="startScreening()" :disabled="screening || !symptoms.trim()"
+                                        aria-label="Start screening"
                                         class="flex-shrink-0 ml-auto text-white font-bold h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105"
                                         style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
                                         <svg x-show="!screening" class="w-4 h-4 sm:w-5 sm:h-5" fill="none"
@@ -223,6 +423,14 @@
                                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                                         </svg>
                                     </button>
+                                </div>
+                                <div x-show="screening && screeningStageText" x-cloak aria-live="polite"
+                                    class="sm:hidden px-3 pt-2 text-[11px] font-medium text-teal-700 flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                    </svg>
+                                    <span x-text="screeningStageText"></span>
                                 </div>
                             </div>
                         </div>
@@ -286,9 +494,52 @@
                 </div>
             </div>{{-- /intake --}}
 
-            {{-- ══════════════ MEDICORE AI RESULT PANEL (phase: medicore) ══════════════ --}}
-            {{-- Shown after MediCore classifies intent as medi_facts or medi_combo --}}
-            <div id="mc-result-panel" x-show="phase === 'medicore'" x-cloak
+            {{-- ══════════════ INITIAL AI PROGRESS MENU (while routing & building screening questions) ══════════════ --}}
+            <div id="mc-intake-loading" x-show="screening && phase === 'intake'" x-cloak
+                class="w-full max-w-xl mx-auto mt-6 rounded-2xl overflow-hidden text-left"
+                style="background: rgba(255,255,255,0.92); backdrop-filter: blur(24px); border: 1px solid rgba(62,174,177,0.22); box-shadow: 0 8px 32px rgba(62,174,177,0.14);">
+                <div class="px-5 py-3 flex items-center justify-between gap-2"
+                    style="border-bottom: 1px solid rgba(62,174,177,0.12); background: linear-gradient(90deg, rgba(62,174,177,0.08), transparent);">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-primary animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                            <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        <span class="text-xs font-bold text-slate-800 uppercase tracking-widest"
+                            x-text="screeningStageText || ((window.PharmasisI18n && window.PharmasisI18n.getLanguage() === 'id') ? 'Memproses evaluasi klinis...' : 'Processing clinical evaluation...')"></span>
+                    </div>
+                    <span x-show="processingElapsed > 0" class="text-[11px] font-mono font-semibold text-teal-700"
+                        x-text="processingElapsed + 's'"></span>
+                </div>
+                <div class="px-5 py-3.5 space-y-2.5">
+                    <template x-for="(step, idx) in intakeLoadingSteps" :key="step.id">
+                        <div class="flex items-center gap-3 transition-opacity duration-300"
+                            :class="screeningStep > idx ? 'opacity-100' : (screeningStep === idx ? 'opacity-100' : 'opacity-40')">
+                            <div class="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 text-[11px] font-bold"
+                                :class="screeningStep > idx ? 'bg-emerald-100 text-emerald-700' : (screeningStep === idx ? 'bg-primary/15 text-primary' : 'bg-slate-100 text-slate-400')">
+                                <span x-show="screeningStep > idx">✓</span>
+                                <span x-show="screeningStep <= idx" x-text="idx + 1"></span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold"
+                                    :class="screeningStep > idx ? 'text-emerald-700' : (screeningStep === idx ? 'text-slate-800' : 'text-slate-400')"
+                                    x-text="step.label"></p>
+                                <p x-show="screeningStep === idx" class="text-[10px] text-primary" x-text="step.detail"></p>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <div class="px-5 py-2.5 flex items-center justify-between border-t border-teal-100/60" style="background:rgba(248,254,254,0.5);">
+                    <span class="text-[10px] text-slate-400" data-i18n="concluding_wait">Processing clinical evaluation...</span>
+                    <button type="button" @click="cancelAndReset()"
+                        class="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors px-3 py-1 rounded-full hover:bg-red-50">
+                        <span x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Batalkan' : 'Cancel'"></span>
+                    </button>
+                </div>
+            </div>
+
+            {{-- ══════════════ MEDICORE AI LIVE COMBO PANEL (phase: medicore, while screening prepares) ══════════════ --}}
+            <div id="mc-medicore-panel" x-show="phase === 'medicore'" x-cloak
                 class="w-full max-w-2xl mx-auto mt-8 space-y-4 text-left"
                 x-transition:enter="transition ease-out duration-500" x-transition:enter-start="opacity-0 translate-y-6"
                 x-transition:enter-end="opacity-100 translate-y-0">
@@ -300,10 +551,9 @@
                         <template x-if="mcData?.classification === 'medi_facts'"><span data-i18n="mc_facts_badge">📚 Medical Facts</span></template>
                         <template x-if="mcData?.classification !== 'medi_facts'"><span data-i18n="mc_combo_badge">🔬 Facts + Screening</span></template>
                     </span>
-                    <p class="text-sm font-semibold text-slate-700 flex-1 leading-tight" x-text="mcData?.summary_title">
-                    </p>
+                    <p class="text-sm font-semibold text-slate-700 flex-1 leading-tight" x-text="mcData?.summary_title"></p>
                     <button @click="resetMcPanel()"
-                        class="text-slate-400 hover:text-slate-600 transition-colors flex-shrink-0" title="Mulai ulang">
+                        class="text-slate-400 hover:text-slate-600 transition-colors flex-shrink-0" title="Start over">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -311,181 +561,27 @@
                     </button>
                 </div>
 
-                {{-- Fact Card --}}
                 <template x-if="mcData?.medical_facts_payload">
                     <div class="rounded-3xl overflow-hidden"
                         style="background:rgba(255,255,255,0.93); backdrop-filter:blur(24px); border:1px solid rgba(255,255,255,0.95); box-shadow:0 8px 32px rgba(62,174,177,0.12);">
                         <div class="px-6 py-4"
                             style="background:linear-gradient(135deg,rgba(62,174,177,0.08),rgba(97,186,202,0.06)); border-bottom:1px solid rgba(62,174,177,0.1);">
-                            <div class="flex items-center gap-2">
-                                <span
-                                    class="px-2.5 py-0.5 bg-teal-500/10 text-teal-700 text-[10px] font-bold rounded-full uppercase tracking-wider"
-                                    x-text="mcData.evidence?.labels.ai_summary || 'AI-generated summary'"></span>
-                            </div>
-                            <p class="mt-2 text-sm font-medium text-slate-800 leading-relaxed"
+                            <p class="mt-1 text-sm font-medium text-slate-800 leading-relaxed"
                                 x-text="mcData.medical_facts_payload.core_explanation"></p>
                         </div>
-                        <template x-if="mcData.medical_facts_payload.key_points?.length">
-                            <div class="divide-y divide-slate-100/70">
-                                <template x-for="(kp, i) in mcData.medical_facts_payload.key_points" :key="i">
-                                    <div class="px-6 py-3.5">
-                                        <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1"
-                                            x-text="kp.heading"></p>
-                                        <p class="text-xs text-slate-600 leading-relaxed" x-text="kp.content"></p>
-                                    </div>
-                                </template>
-                            </div>
-                        </template>
                     </div>
                 </template>
 
-                {{-- Patient Conclusions --}}
-                <template x-if="mcData?.conclusions?.patient_mode">
-                    <div class="rounded-3xl overflow-hidden"
-                        style="background:rgba(255,255,255,0.93); backdrop-filter:blur(24px); border:1px solid rgba(255,255,255,0.95); box-shadow:0 8px 32px rgba(62,174,177,0.1);">
-                        <div class="px-6 py-4"
-                            style="background:linear-gradient(135deg,rgba(16,185,129,0.06),rgba(5,150,105,0.04)); border-bottom:1px solid rgba(16,185,129,0.1);">
-                            <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mb-1" data-i18n="mc_patient_header">For Patient / General Public</p>
-                            <p class="text-sm text-slate-700 leading-relaxed"
-                                x-text="mcData.conclusions.patient_mode.explanation"></p>
-                        </div>
-                        <template x-if="mcData.conclusions.patient_mode.self_care_tips?.length">
-                            <div class="px-6 py-4">
-                                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2" data-i18n="mc_self_care_header">Self-Care Steps</p>
-                                <ul class="space-y-1.5">
-                                    <template x-for="tip in mcData.conclusions.patient_mode.self_care_tips" :key="tip">
-                                        <li class="flex items-start gap-2 text-xs text-slate-600">
-                                            <span
-                                                class="w-4 h-4 rounded-full bg-emerald-500/10 text-emerald-600 flex-shrink-0 flex items-center justify-center mt-0.5 text-[9px] font-bold">✓</span>
-                                            <span x-text="tip"></span>
-                                        </li>
-                                    </template>
-                                </ul>
-                            </div>
-                        </template>
-                        <template x-if="mcData.conclusions.patient_mode.recommended_specialist">
-                            <div class="px-6 py-3 flex items-center gap-2"
-                                style="border-top:1px solid rgba(16,185,129,0.08);">
-                                <svg class="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                                </svg>
-                                <p class="text-xs text-slate-500"><span data-i18n="mc_recommended_doctor">Recommended Doctor:</span> <span
-                                        class="font-semibold text-slate-700"
-                                        x-text="mcData.conclusions.patient_mode.recommended_specialist"></span></p>
-                            </div>
-                        </template>
-                    </div>
-                </template>
-
-                {{-- Clinician Mode Toggle --}}
-                <template x-if="mcData?.conclusions?.clinician_mode">
-                    <div>
-                        <button @click="mcShowClinician = !mcShowClinician"
-                            class="w-full text-left px-5 py-3 rounded-2xl text-xs font-bold text-violet-700 flex items-center justify-between transition-all"
-                            style="background:rgba(124,58,237,0.06); border:1px solid rgba(124,58,237,0.15);">
-                            <span class="flex items-center gap-2">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                <span data-i18n="mc_mode_clinician">Clinician Mode (Doctor / Healthcare Professional)</span>
-                            </span>
-                            <svg class="w-4 h-4 transition-transform duration-200"
-                                :class="mcShowClinician ? 'rotate-180' : ''" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        <div x-show="mcShowClinician" x-cloak x-transition class="mt-2 rounded-3xl overflow-hidden"
-                            style="background:rgba(245,243,255,0.97); border:1px solid rgba(124,58,237,0.15); box-shadow:0 4px 24px rgba(124,58,237,0.10);">
-                            <template x-if="mcData.conclusions.clinician_mode.differential_diagnoses?.length">
-                                <div class="px-6 py-4" style="border-bottom:1px solid rgba(124,58,237,0.08);">
-                                    <p class="text-[10px] font-bold text-violet-600 uppercase tracking-widest mb-2">
-                                        Differential Diagnosis</p>
-                                    <div class="space-y-2">
-                                        <template x-for="dd in mcData.conclusions.clinician_mode.differential_diagnoses"
-                                            :key="dd.disease">
-                                            <div class="flex items-center justify-between">
-                                                <div>
-                                                    <p class="text-xs font-semibold text-slate-800" x-text="dd.disease">
-                                                    </p>
-                                                    <p class="text-[10px] text-slate-400 font-mono" x-text="dd.icd_10">
-                                                    </p>
-                                                </div>
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                                    :class="dd.likelihood === 'High' ? 'bg-red-100 text-red-700' : (dd.likelihood === 'Moderate' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500')"
-                                                    x-text="dd.likelihood"></span>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
-                            <template x-if="mcData.conclusions.clinician_mode.pathophysiology">
-                                <div class="px-6 py-4" style="border-bottom:1px solid rgba(124,58,237,0.08);">
-                                    <p class="text-[10px] font-bold text-violet-600 uppercase tracking-widest mb-1" data-i18n="mc_pathophysiology">
-                                        Pathophysiology</p>
-                                    <p class="text-xs text-slate-700 leading-relaxed"
-                                        x-text="mcData.conclusions.clinician_mode.pathophysiology"></p>
-                                </div>
-                            </template>
-                            <template x-if="mcData.conclusions.clinician_mode.recommended_workup?.length">
-                                <div class="px-6 py-4" style="border-bottom:1px solid rgba(124,58,237,0.08);">
-                                    <p class="text-[10px] font-bold text-violet-600 uppercase tracking-widest mb-2" data-i18n="mc_workup">
-                                        Recommended Workup</p>
-                                    <ul class="space-y-1">
-                                        <template x-for="wu in mcData.conclusions.clinician_mode.recommended_workup"
-                                            :key="wu">
-                                            <li class="text-xs text-slate-600 flex items-center gap-2">
-                                                <span
-                                                    class="w-1.5 h-1.5 rounded-full bg-violet-400 flex-shrink-0"></span>
-                                                <span x-text="wu"></span>
-                                            </li>
-                                        </template>
-                                    </ul>
-                                </div>
-                            </template>
-                            <template x-if="mcData.conclusions.clinician_mode.drug_regimen_considerations?.length">
-                                <div class="px-6 py-4">
-                                    <p class="text-[10px] font-bold text-violet-600 uppercase tracking-widest mb-2" data-i18n="mc_drug_regimen">
-                                        Drug Regimen Considerations</p>
-                                    <ul class="space-y-1">
-                                        <template x-for="dr in mcData.conclusions.clinician_mode.drug_regimen_considerations"
-                                            :key="dr">
-                                            <li class="text-xs text-slate-600 flex items-center gap-2">
-                                                <span
-                                                    class="w-1.5 h-1.5 rounded-full bg-violet-400 flex-shrink-0"></span>
-                                                <span x-text="dr"></span>
-                                            </li>
-                                        </template>
-                                    </ul>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </template>
-
-                {{-- For medi_combo: note that screening questions will appear below in screening-panel --}}
                 <template x-if="mcData?.classification === 'medi_combo' && phase === 'medicore'">
                     <div class="px-5 py-3 rounded-2xl flex items-center gap-3 text-sm text-primary"
                         style="background:rgba(62,174,177,0.06); border:1px solid rgba(62,174,177,0.2);">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <svg class="w-5 h-5 flex-shrink-0 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                         </svg>
                         <span data-i18n="mc_extra_screening_notice">Additional screening questions are being prepared below ↓</span>
                     </div>
                 </template>
-
-                @include('partials.quality-card', ['expr' => 'mcData?.quality'])
-
-                @include('partials.evidence-panel', ['expr' => 'mcData?.evidence'])
-
-                <p class="text-center text-[10px] text-slate-400 leading-relaxed px-2" data-i18n="mc_disclaimer_notice">
-                    ⚠️ This information is educational and does not replace consultation with a licensed healthcare professional.
-                </p>
             </div>
 
             {{-- ══════════════ EMERGENCY PANEL (phase: emergency) ══════════════ --}}
@@ -493,13 +589,26 @@
                 @include('partials.triage-card', ['expr' => 'mcData?.triage'])
                 <template x-if="phase === 'emergency' && mcData?.triage">
                     <div class="mt-3">
-                        @include('partials.facility-finder', ['category' => 'emergency', 'numberExpr' => 'mcData.triage.number'])
+                        @include('partials.facility-finder', ['mode' => 'medicore', 'category' => 'emergency', 'numberExpr' => 'mcData.triage.number', 'contextReasonExpr' => 'recommendedFacilityReason', 'prefetchExpr' => 'prefetchedFacilities', 'prefetchPromiseExpr' => '_facilityPrefetchPromise'])
                     </div>
                 </template>
-                <button type="button" @click="resetMcPanel()" class="mt-3 px-5 py-2.5 border border-slate-300 text-slate-700 text-sm font-semibold rounded-full" data-i18n="mc_back">Back</button>
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" @click="copyResult()"
+                        class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-full transition-colors">
+                        <span x-text="copyFeedback || 'Copy Emergency Guidance'"></span>
+                    </button>
+                    <button type="button" @click="returnFromEmergency()"
+                        class="px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold rounded-full transition-colors">
+                        <span data-i18n="mc_return_assessment">← Return to Assessment & Edit</span>
+                    </button>
+                    <button type="button" @click="resetMcPanel()"
+                        class="px-5 py-2.5 border border-slate-200 text-slate-500 hover:text-slate-700 text-sm font-medium rounded-full transition-colors">
+                        <span data-i18n="result_btn_start_over">Start Over</span>
+                    </button>
+                </div>
             </div>
 
-            <div id="mc-result-panel" x-show="phase === 'emergency' && !mcData?.triage" x-cloak class="w-full max-w-2xl mx-auto mt-8"
+            <div id="mc-emergency-panel" x-show="phase === 'emergency' && !mcData?.triage" x-cloak class="w-full max-w-2xl mx-auto mt-8"
                 x-transition:enter="transition ease-out duration-500" x-transition:enter-start="opacity-0 translate-y-6"
                 x-transition:enter-end="opacity-100 translate-y-0">
                 <div class="rounded-3xl overflow-hidden"
@@ -532,26 +641,35 @@
                                 </svg>
                                 <span data-i18n="mc_emergency_call_119">Call Emergency (119)</span>
                             </a>
-                            <button @click="resetMcPanel()"
-                                class="px-5 py-2.5 border border-red-300 text-red-600 text-sm font-semibold rounded-full hover:bg-red-50 transition-colors" data-i18n="mc_back">
-                                Back
+                            <button type="button" @click="returnFromEmergency()"
+                                class="px-5 py-2.5 bg-white border border-red-300 text-red-700 text-sm font-semibold rounded-full hover:bg-red-50 transition-colors">
+                                <span data-i18n="mc_return_assessment">← Return to Assessment & Edit</span>
+                            </button>
+                            <button type="button" @click="resetMcPanel()"
+                                class="px-4 py-2.5 border border-slate-200 text-slate-600 text-sm font-medium rounded-full hover:bg-slate-50 transition-colors">
+                                <span data-i18n="result_btn_start_over">Start Over</span>
                             </button>
                         </div>
                     </div>
                 </div>
                 <template x-if="phase === 'emergency' && mcData && !mcData.triage">
                     <div class="mt-3">
-                        @include('partials.facility-finder', ['category' => 'emergency'])
+                        @include('partials.facility-finder', ['mode' => 'medicore', 'category' => 'emergency', 'contextReasonExpr' => 'recommendedFacilityReason', 'prefetchExpr' => 'prefetchedFacilities', 'prefetchPromiseExpr' => '_facilityPrefetchPromise'])
                     </div>
                 </template>
             </div>
 
 
 
-            {{-- Error --}}
+            {{-- Error with explicit Retry option --}}
             <div x-show="error" x-cloak
-                class="mt-4 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl max-w-lg mx-auto"
-                x-text="error"></div>
+                class="mt-4 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl max-w-lg mx-auto flex items-center justify-between gap-3">
+                <span x-text="error" class="text-left"></span>
+                <button x-show="lastRetryFn" type="button" @click="retryLastAction()"
+                    class="flex-shrink-0 px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors">
+                    Retry
+                </button>
+            </div>
 
 
             {{-- ══════════════ SCREENING PANEL: questions + concluding ══════════════ --}}
@@ -595,157 +713,410 @@
                 <div x-show="phase === 'questions'" class="rounded-3xl overflow-hidden"
                     style="background: rgba(255,255,255,0.9); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 8px 40px rgba(62,174,177,0.16), 0 1px 0 rgba(255,255,255,0.9) inset;">
 
-                    {{-- Progress header --}}
+                    {{-- Three-Stage Coherent Progress Header --}}
                     <div class="px-6 pt-5 pb-4" style="border-bottom: 1px solid rgba(62,174,177,0.1);">
-                        <div class="flex items-center justify-between mb-3">
-                            <span class="text-[11px] font-bold text-primary uppercase tracking-widest" data-i18n="screening_header_title">Symptom Screening</span>
-                            <span class="text-[11px] font-semibold text-slate-400"
-                                x-text="`Question ${currentQ + 1} of ${questions.length}`"></span>
+                        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-bold text-primary uppercase tracking-widest" data-i18n="screening_header_title">Symptom Screening</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                    :class="isDoctor ? 'bg-slate-800 text-white' : 'bg-emerald-100 text-emerald-800'"
+                                    x-text="isDoctor ? (window.PharmasisI18n ? window.PharmasisI18n.t('perspective_clinician_badge', 'Clinician Fast-Track') : 'Clinician Fast-Track') : (window.PharmasisI18n ? window.PharmasisI18n.t('perspective_patient_badge', 'Patient Mode') : 'Patient Mode')"></span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500"
+                                x-text="`${currentStageLabel} · ${(window.PharmasisI18n ? window.PharmasisI18n.t('step_label', 'Step') : 'Step')} ${currentStepIndex + 1} / ${questionSteps.length}`"></span>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <template x-for="(q, i) in questions" :key="q.id">
+
+                        {{-- Interactive 3-Stage Stepper Pills (allows direct jump back to earlier stage) --}}
+                        <nav aria-label="Assessment Stages" class="grid grid-cols-3 gap-1.5 mb-2.5">
+                            <template x-for="st in stageMeta" :key="st.num">
+                                <button type="button" @click="jumpToStage(st.num)"
+                                    :disabled="!st.reachable || replanning || analyzing"
+                                    :aria-current="st.active ? 'step' : 'false'"
+                                    class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border text-left transition-all flex items-center gap-1.5 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                                    :class="st.active
+                                        ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                                        : (st.completed
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                            : 'bg-slate-50 text-slate-400 border-slate-200')">
+                                    <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center flex-shrink-0"
+                                        :class="st.active ? 'bg-white/20 text-white' : (st.completed ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500')"
+                                        x-text="st.completed ? '✓' : st.num"></span>
+                                    <span class="truncate" x-text="st.label"></span>
+                                </button>
+                            </template>
+                        </nav>
+
+                        {{-- Accessible Compact Step Progressbar --}}
+                        <div role="progressbar" :aria-valuenow="progressPct" aria-valuemin="0" aria-valuemax="100"
+                            aria-label="Screening progress" class="flex items-center gap-1.5">
+                            <template x-for="(step, si) in questionSteps" :key="si + '_' + step.startIdx">
                                 <div class="h-1.5 flex-1 rounded-full transition-all duration-300"
-                                    :class="i < currentQ ? 'bg-emerald-400' : (i === currentQ ? 'bg-primary' : 'bg-slate-200')">
+                                    :class="si < currentStepIndex ? 'bg-emerald-400' : (si === currentStepIndex ? 'bg-primary' : 'bg-slate-200')">
                                 </div>
                             </template>
                         </div>
                     </div>
 
-                    {{-- Recap of the initial complaint --}}
-                    <div class="px-6 pt-4">
-                        <div class="bg-primary/5 rounded-2xl px-4 py-3">
-                            <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1" data-i18n="screening_your_symptoms">Your symptoms</p>
-                            <p class="text-sm text-slate-700 italic leading-snug line-clamp-3" x-text="firstPrompt"></p>
+                    {{-- Recap + Editable Clinical Context Summary --}}
+                    <div class="px-6 pt-4 space-y-2.5">
+                        <div class="bg-primary/5 rounded-2xl px-4 py-3 flex items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1" data-i18n="screening_your_symptoms">Your symptoms</p>
+                                <p class="text-sm text-slate-700 italic leading-snug line-clamp-3" x-text="firstPrompt"></p>
+                                <p x-show="patientContext.patient_relation && patientContext.patient_relation !== 'self'" class="text-[11px] font-semibold text-teal-800 mt-1"
+                                    x-text="'Patient: ' + patientRelationLabel(patientContext.patient_relation)"></p>
+                            </div>
+                            <div class="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 flex-shrink-0">
+                                <button type="button" @click="showContextEditor = !showContextEditor"
+                                    class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1 rounded-full transition-colors">
+                                    <span x-text="showContextEditor ? 'Hide Context' : 'Context'"></span>
+                                </button>
+                                <button type="button" @click="editIntakePreservingAnswers()"
+                                    class="text-[11px] font-semibold text-teal-700 hover:text-teal-900 bg-white border border-teal-200 px-3 py-1 rounded-full transition-colors">
+                                    Edit
+                                </button>
+                            </div>
+                        </div>
+
+                        {{-- Editable Epistemic Context Strip (Confirmed vs Inferred vs Uncertain) --}}
+                        <div x-show="showContextEditor || Object.keys(knownFacts || {}).length > 0 || (inputAnalysis?.uncertainties?.length || 0) > 0 || (inputAnalysis?.contradictions?.length || 0) > 0"
+                            x-cloak class="rounded-2xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-left space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1" data-i18n="ctx_summary_label">Clinical Context:</span>
+                                {{-- Confirmed patient identity --}}
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                                    <span>✓</span>
+                                    <span x-text="patientRelationLabel(patientContext.patient_relation)"></span>
+                                </span>
+                                {{-- Detected / Inferred known facts with direct correction --}}
+                                <template x-for="(val, key) in (knownFacts || {})" :key="key">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 border border-teal-200 text-teal-800">
+                                        <span x-text="`${key}: ${String(val).replace(/_/g, ' ')} (auto-detected)`"></span>
+                                        <button type="button" @click="correctInferredFact(key)" :disabled="replanning"
+                                            title="Clear auto-detected value and ask me instead"
+                                            class="ml-0.5 text-teal-600 hover:text-red-600 font-bold focus-visible:outline-none">×</button>
+                                    </span>
+                                </template>
+                                {{-- Confirmed Meds / Allergies count --}}
+                                <span x-show="(patientContext.medications?.length || 0) > 0"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800"
+                                    x-text="`✓ ${patientContext.medications.length} med(s)`"></span>
+                                <span x-show="patientContext.allergies_status === 'none_known'"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                                    ✓ No known allergies
+                                </span>
+                                <span x-show="patientContext.allergies_status === 'unknown' && !(patientContext.allergies?.length)"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border border-dashed border-slate-300 text-slate-500">
+                                    Allergies: not yet specified
+                                </span>
+                            </div>
+                            {{-- Uncertainties / Contradictions alert --}}
+                            <div x-show="(inputAnalysis?.uncertainties?.length || 0) > 0 || (inputAnalysis?.contradictions?.length || 0) > 0"
+                                class="flex flex-wrap items-center gap-1.5 text-[10px] text-amber-800">
+                                <span x-show="(inputAnalysis?.uncertainties?.length || 0) > 0"
+                                    class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-medium">
+                                    ? Uncertainty noted & preserved
+                                </span>
+                                <span x-show="(inputAnalysis?.contradictions?.length || 0) > 0"
+                                    class="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 font-semibold">
+                                    ! Mixed details flagged for clarification
+                                </span>
+                            </div>
                         </div>
                     </div>
 
-                    {{-- The current question --}}
-                    <div class="px-6 py-5" x-show="currentQuestion">
-                        {{-- Standard (non-role) question --}}
-                        <template x-if="currentQuestion && !currentQuestion.is_role">
-                            <div>
-                                <h3 class="text-lg font-bold text-slate-800 leading-snug mb-1"
-                                    x-text="currentQuestion.question"></h3>
-                                <p x-show="currentQuestion.hint" class="text-xs text-slate-400 mb-4"
-                                    x-text="currentQuestion.hint"></p>
+                    {{-- The current step: 1-3 contextually grouped questions --}}
+                    <div class="px-6 py-5" x-show="currentStepQuestions.length">
 
-                                {{-- Quick-choice chips --}}
-                                <div x-show="currentQuestion.choices && currentQuestion.choices.length"
-                                    class="flex flex-wrap gap-2 mb-4">
-                                    <template x-for="choice in (currentQuestion.choices || [])" :key="choice">
-                                        <button type="button" @click="toggleChip(currentQuestion.id, choice)"
-                                            class="text-sm font-medium px-4 py-2 rounded-full border transition-all active:scale-95"
-                                            :class="chipSelected(currentQuestion.id, choice)
-                                                ? 'bg-primary text-white border-primary shadow-md shadow-primary/25'
-                                                : 'bg-white text-slate-600 border-slate-200 hover:border-primary/40 hover:bg-primary/5'"
-                                            x-text="choice"></button>
-                                    </template>
-                                    <span x-show="currentQuestion.allow_multiple"
-                                        class="w-full text-[10px] text-slate-400 mt-0.5" data-i18n="screening_select_multiple">You can select more than one</span>
-                                </div>
+                        {{-- Loop over questions in this compact step group --}}
+                        <template x-for="(q, qi) in currentStepQuestions" :key="q.id">
+                            <div :class="qi > 0 ? 'mt-5 pt-5 border-t border-slate-100' : ''">
 
-                                {{-- Free text --}}
-                                <div x-show="currentQuestion.free_text !== false">
-                                    <textarea x-model="answers[currentQuestion.id].text"
-                                        placeholder="Add your own details here (optional)..."
-                                        data-i18n-placeholder="screening_freetext_placeholder"
-                                        rows="2"
-                                        class="w-full bg-white text-slate-900 placeholder-slate-400 text-sm px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 resize-none"></textarea>
-                                </div>
+                                {{-- Standard (non-role) question --}}
+                                <template x-if="!q.is_role">
+                                    <div>
+                                        <h3 class="text-base font-bold text-slate-800 leading-snug mb-1"
+                                            :class="qi === 0 ? 'text-lg' : 'text-base'"
+                                            x-text="q.question"></h3>
+                                        <p x-show="q.hint" class="text-xs text-slate-400 mb-3"
+                                            x-text="q.hint"></p>
 
-                                {{-- Nav --}}
-                                <div class="flex items-center justify-between gap-3 mt-5">
-                                    <button type="button" @click="prevQ()" x-show="currentQ > 0"
-                                        class="text-sm font-semibold text-slate-500 hover:text-slate-700 px-4 py-2.5 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M15 19l-7-7 7-7" />
-                                        </svg>
-                                        <span data-i18n="screening_btn_back">Back</span>
-                                    </button>
-                                    <div x-show="currentQ === 0" class="flex-1"></div>
-                                    <button type="button" @click="nextQ()"
-                                        class="ml-auto text-sm font-bold text-white px-6 py-2.5 rounded-full transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5"
-                                        style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.3);">
-                                        <span x-text="currentAnswered() ? (window.PharmasisI18n ? window.PharmasisI18n.t('screening_btn_continue') : 'Continue') : (window.PharmasisI18n ? window.PharmasisI18n.t('screening_btn_skip') : 'Skip')"></span>
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M9 5l7 7-7 7" />
-                                        </svg>
-                                    </button>
-                                </div>
+                                        {{-- Non-destructive inline Emergency Confirmation Banner (when red-flag chip tapped) --}}
+                                        <div x-show="q.triage_key === 'red_flags' && selectedRedFlags().length > 0" x-cloak
+                                            class="mb-4 rounded-2xl border-2 border-red-500 bg-red-50/95 p-4 space-y-3">
+                                            <div class="flex items-start gap-2.5">
+                                                <span class="text-lg leading-none">🚨</span>
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="text-xs font-bold uppercase tracking-wider text-red-800" data-i18n="redflag_confirm_title">
+                                                        Potential Emergency Sign Selected
+                                                    </p>
+                                                    <p class="text-sm font-semibold text-red-900 mt-0.5" x-text="selectedRedFlags().join(', ')"></p>
+                                                    <p class="text-xs text-red-800 mt-1 leading-relaxed"
+                                                        x-text="q.escalation?.meaning || 'If this is happening right now, seek emergency care immediately.'"></p>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <a :href="'tel:' + (q.escalation?.number || '119')"
+                                                    class="inline-flex items-center gap-1.5 rounded-full bg-red-700 hover:bg-red-800 px-4 py-2 text-xs font-bold text-white transition-colors">
+                                                    <span x-text="(q.escalation?.labels?.call_button || 'Call') + ' ' + (q.escalation?.number || '119')"></span>
+                                                </a>
+                                                <button type="button" @click="confirmRedFlagEmergency()"
+                                                    class="rounded-full bg-red-600 hover:bg-red-700 px-4 py-2 text-xs font-bold text-white transition-colors"
+                                                    data-i18n="redflag_confirm_btn">
+                                                    Confirm Emergency &amp; View Guidance
+                                                </button>
+                                                <button type="button" @click="clearSelectedRedFlags()"
+                                                    class="rounded-full bg-white border border-red-300 hover:bg-red-100 px-4 py-2 text-xs font-semibold text-red-700 transition-colors"
+                                                    data-i18n="redflag_undo_btn">
+                                                    Tapped by Mistake — Deselect
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {{-- Structured Medications & Allergies Recognition Widget (on intake_meds) --}}
+                                        <div x-show="q.structured_meds_allergies" x-cloak
+                                            class="mb-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+                                            {{-- Current & Past Medications --}}
+                                            <div>
+                                                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="intake_meds_label">
+                                                    Medications (Current or Past)
+                                                </p>
+                                                <div class="flex flex-wrap gap-1.5 mb-2" x-show="patientContext.medications.length">
+                                                    <template x-for="(med, mi) in patientContext.medications" :key="mi">
+                                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border"
+                                                            :class="med.verification === 'catalog_matched' ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'">
+                                                            <span x-text="med.name + (med.dose ? ' ' + med.dose : '') + (med.status === 'past' ? ' (past)' : '')"></span>
+                                                            <span class="text-[9px] uppercase font-bold opacity-75"
+                                                                x-text="med.verification === 'catalog_matched' ? '· Catalog' : '· Manual'"></span>
+                                                            <button type="button" @click="removeMed(mi); syncStructuredMedsToAnswer()" class="ml-1 text-slate-500 hover:text-red-600 font-bold">×</button>
+                                                        </span>
+                                                    </template>
+                                                </div>
+                                                <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+                                                    <div class="relative flex-1 min-w-[140px]">
+                                                        <input type="text" x-model="medDraft.name" @input.debounce.250ms="searchMedSuggestions()"
+                                                            @keydown.enter.prevent="addManualMed(); syncStructuredMedsToAnswer()"
+                                                            placeholder="Search or type medicine name..."
+                                                            class="w-full bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                                        <div x-show="medSuggestions.length > 0" x-cloak @click.outside="medSuggestions = []"
+                                                            class="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-40 overflow-y-auto z-40">
+                                                            <template x-for="sug in medSuggestions" :key="sug.id || sug.name">
+                                                                <button type="button" @click="selectCatalogMed(sug); syncStructuredMedsToAnswer()"
+                                                                    class="w-full text-left px-3 py-2 text-xs hover:bg-teal-50 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2">
+                                                                    <span class="font-semibold text-slate-800 truncate" x-text="sug.name"></span>
+                                                                    <span class="text-[10px] text-teal-700 flex-shrink-0" x-text="sug.generic_name || sug.drug_class || 'Catalog'"></span>
+                                                                </button>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                    <input type="text" x-model="medDraft.dose" @keydown.enter.prevent="addManualMed(); syncStructuredMedsToAnswer()"
+                                                        placeholder="Dose (e.g. 500mg)"
+                                                        class="w-28 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                                    <select x-model="medDraft.status"
+                                                        class="bg-white text-slate-700 text-xs px-2 py-2 rounded-xl border border-slate-200">
+                                                        <option value="current">Taking now</option>
+                                                        <option value="past">Past / stopped</option>
+                                                        <option value="uncertain">Not sure</option>
+                                                    </select>
+                                                    <button type="button" @click="addManualMed(); syncStructuredMedsToAnswer()" :disabled="!medDraft.name.trim()"
+                                                        class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
+                                                        + Add
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {{-- Allergies --}}
+                                            <div class="pt-2 border-t border-slate-200/70">
+                                                <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-600" data-i18n="intake_allergies_label">
+                                                        Medicine &amp; Other Allergies
+                                                    </p>
+                                                    <button type="button" @click="setAllergyStatus('none_known'); syncStructuredMedsToAnswer()"
+                                                        class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border transition-colors"
+                                                        :class="patientContext.allergies_status === 'none_known' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'">
+                                                        No known allergies
+                                                    </button>
+                                                </div>
+                                                <div class="flex flex-wrap gap-1 mb-2" x-show="(q.allergy_suggestions || []).length">
+                                                    <template x-for="asug in (q.allergy_suggestions || [])" :key="asug">
+                                                        <button type="button" @click="quickAddAllergy(asug); syncStructuredMedsToAnswer()"
+                                                            class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 hover:border-red-300 text-slate-700 transition-colors"
+                                                            x-text="'+ ' + asug"></button>
+                                                    </template>
+                                                </div>
+                                                <div class="flex flex-wrap gap-1.5 mb-2" x-show="patientContext.allergies.length">
+                                                    <template x-for="(al, ai) in patientContext.allergies" :key="ai">
+                                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 border border-red-200 text-red-900">
+                                                            <span x-text="al.name + (al.reaction ? ' (' + al.reaction + ')' : '')"></span>
+                                                            <button type="button" @click="removeAllergy(ai); syncStructuredMedsToAnswer()" class="ml-1 text-red-500 hover:text-red-700 font-bold">×</button>
+                                                        </span>
+                                                    </template>
+                                                </div>
+                                                <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+                                                    <input type="text" x-model="allergyDraft.name" @keydown.enter.prevent="addAllergy(); syncStructuredMedsToAnswer()"
+                                                        placeholder="Type allergy manually..."
+                                                        class="flex-1 min-w-[140px] bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                                    <input type="text" x-model="allergyDraft.reaction" @keydown.enter.prevent="addAllergy(); syncStructuredMedsToAnswer()"
+                                                        placeholder="Reaction (optional)"
+                                                        class="w-32 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+                                                    <button type="button" @click="addAllergy(); syncStructuredMedsToAnswer()" :disabled="!allergyDraft.name.trim()"
+                                                        class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
+                                                        + Add
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {{-- Question Mode Badge (Single vs Multiple) --}}
+                                        <div class="flex items-center gap-2 mb-2 flex-wrap">
+                                            <span x-show="q.choices && q.choices.length"
+                                                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                                                :class="q.allow_multiple ? 'bg-teal-50 text-teal-800 border border-teal-200' : 'bg-slate-100 text-slate-600 border border-slate-200'"
+                                                x-text="q.allow_multiple ? (window.PharmasisI18n ? window.PharmasisI18n.t('multi_choice_label', 'Select all that apply') : 'Select all that apply') : (window.PharmasisI18n ? window.PharmasisI18n.t('single_choice_label', 'Select one') : 'Select one')"></span>
+                                            <span x-show="q.fast_track_optional"
+                                                class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                                                Clinician Fast-Track · Optional
+                                            </span>
+                                        </div>
+
+                                        {{-- Primary Clinical Choices --}}
+                                        <div x-show="primaryChoices(q).length"
+                                            :role="q.allow_multiple ? 'group' : 'radiogroup'"
+                                            class="flex flex-wrap gap-2 mb-3">
+                                            <template x-for="choice in primaryChoices(q)" :key="choice">
+                                                <button type="button" @click="toggleChip(q.id, choice)"
+                                                    :disabled="replanning || analyzing"
+                                                    :role="q.allow_multiple ? 'checkbox' : 'radio'"
+                                                    :aria-checked="chipSelected(q.id, choice).toString()"
+                                                    class="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-full border transition-all active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                                                    :class="chipSelected(q.id, choice)
+                                                        ? 'bg-primary text-white border-primary shadow-md shadow-primary/25'
+                                                        : 'bg-white text-slate-700 border-slate-200 hover:border-primary/40 hover:bg-primary/5'">
+                                                    <span class="w-3.5 h-3.5 flex items-center justify-center flex-shrink-0 text-[10px] font-bold border"
+                                                        :class="[
+                                                            q.allow_multiple ? 'rounded' : 'rounded-full',
+                                                            chipSelected(q.id, choice) ? 'bg-white text-teal-700 border-white' : 'border-slate-300 text-transparent'
+                                                        ]"
+                                                        x-text="chipSelected(q.id, choice) ? '✓' : ''"></span>
+                                                    <span x-text="choice"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+
+                                        {{-- Distinct Negative / Uncertain / Opt-Out Choices --}}
+                                        <div x-show="metaChoices(q).length"
+                                            class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100 mb-3">
+                                            <template x-for="choice in metaChoices(q)" :key="choice">
+                                                <button type="button" @click="toggleChip(q.id, choice)"
+                                                    :disabled="replanning || analyzing"
+                                                    :aria-pressed="chipSelected(q.id, choice).toString()"
+                                                    class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-full transition-all active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                                                    :class="{
+                                                        'bg-slate-800 text-white border border-slate-800 shadow-sm': chipSelected(q.id, choice) && choiceCategory(q, choice) === 'negative',
+                                                        'bg-amber-600 text-white border border-amber-600 shadow-sm': chipSelected(q.id, choice) && choiceCategory(q, choice) === 'uncertain',
+                                                        'bg-slate-600 text-white border border-slate-600 shadow-sm': chipSelected(q.id, choice) && choiceCategory(q, choice) === 'opt_out',
+                                                        'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50': !chipSelected(q.id, choice) && choiceCategory(q, choice) === 'negative',
+                                                        'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100': !chipSelected(q.id, choice) && choiceCategory(q, choice) === 'uncertain',
+                                                        'bg-slate-50 text-slate-500 border border-dashed border-slate-300 hover:bg-slate-100': !chipSelected(q.id, choice) && choiceCategory(q, choice) === 'opt_out'
+                                                    }">
+                                                    <span class="text-[10px] font-bold opacity-80"
+                                                        x-text="choiceCategory(q, choice) === 'negative' ? '∅' : (choiceCategory(q, choice) === 'uncertain' ? '?' : '—')"></span>
+                                                    <span x-text="choice"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+
+                                        {{-- Free text --}}
+                                        <div x-show="q.free_text !== false">
+                                            <textarea x-model="answers[q.id].text"
+                                                @input="persistDraft()"
+                                                :disabled="replanning || analyzing"
+                                                placeholder="Add your own details here (optional)..."
+                                                data-i18n-placeholder="screening_freetext_placeholder"
+                                                rows="2"
+                                                class="w-full bg-white text-slate-900 placeholder-slate-400 text-sm px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 resize-none disabled:opacity-60"></textarea>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                {{-- Role question (shown when grouped alone in its own step) --}}
+                                <template x-if="q.is_role">
+                                    <div>
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span
+                                                class="w-6 h-6 rounded-lg bg-primary/15 text-primary flex items-center justify-center flex-shrink-0">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                                </svg>
+                                            </span>
+                                            <span class="text-[11px] font-bold text-primary uppercase tracking-widest">Assessment Perspective</span>
+                                        </div>
+                                        <h3 class="text-lg font-bold text-slate-800 leading-snug mb-1"
+                                            x-text="q.question"></h3>
+                                        <p x-show="q.hint" class="text-xs text-slate-400 mb-4"
+                                            x-text="q.hint"></p>
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <button type="button" @click="selectRole(q.choices[0], 0)"
+                                                :disabled="replanning || analyzing"
+                                                class="rounded-2xl border-2 p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
+                                                :class="role === 'patient' ? 'border-primary bg-primary/5' : 'border-slate-200 hover:border-primary/40'">
+                                                <p class="text-xs font-bold uppercase tracking-wider text-primary mb-1" x-text="q.choices[0]"></p>
+                                            </button>
+                                            <button type="button" @click="selectRole(q.choices[1], 1)"
+                                                :disabled="replanning || analyzing"
+                                                class="rounded-2xl border-2 p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
+                                                :class="role === 'doctor' ? 'border-slate-800 bg-slate-800/5' : 'border-slate-200 hover:border-slate-400'">
+                                                <p class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1" x-text="q.choices[1]"></p>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+
                             </div>
                         </template>
 
-                        {{-- Role question (final) --}}
-                        <template x-if="currentQuestion && currentQuestion.is_role">
-                            <div>
-                                <div class="flex items-center gap-2 mb-1">
-                                    <span
-                                        class="w-6 h-6 rounded-lg bg-primary/15 text-primary flex items-center justify-center flex-shrink-0">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                    </span>
-                                    <span class="text-[10px] font-bold text-primary uppercase tracking-widest" data-i18n="screening_final_step">Final step</span>
-                                </div>
-                                <h3 class="text-lg font-bold text-slate-800 leading-snug mb-1"
-                                    x-text="currentQuestion.question"></h3>
-                                <p x-show="currentQuestion.hint" class="text-xs text-slate-400 mb-4"
-                                    x-text="currentQuestion.hint"></p>
-
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
-                                    {{-- Doctor card --}}
-                                    <button type="button" @click="selectRole(currentQuestion.choices[0], 0)"
-                                        :disabled="analyzing"
-                                        class="text-left rounded-2xl p-5 border-2 border-slate-200 hover:border-primary bg-white hover:bg-primary/5 transition-all active:scale-[0.98] group disabled:opacity-50">
-                                        <div
-                                            class="w-11 h-11 rounded-2xl bg-primary/15 text-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                    d="M19 7h-3V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2zM12 11v4m-2-2h4" />
-                                            </svg>
-                                        </div>
-                                        <p class="text-sm font-bold text-slate-800 mb-0.5"
-                                            x-text="currentQuestion.choices[0]"></p>
-                                        <p class="text-xs text-slate-500 leading-snug" data-i18n="screening_doctor_card_desc">Detailed clinical conclusion: differential diagnosis, drug regimen, interactions, and management.</p>
-                                    </button>
-                                    {{-- Patient card --}}
-                                    <button type="button" @click="selectRole(currentQuestion.choices[1], 1)"
-                                        :disabled="analyzing"
-                                        class="text-left rounded-2xl p-5 border-2 border-slate-200 hover:border-emerald-400 bg-white hover:bg-emerald-50 transition-all active:scale-[0.98] group disabled:opacity-50">
-                                        <div
-                                            class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                    d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                                            </svg>
-                                        </div>
-                                        <p class="text-sm font-bold text-slate-800 mb-0.5"
-                                            x-text="currentQuestion.choices[1]"></p>
-                                        <p class="text-xs text-slate-500 leading-snug" data-i18n="screening_patient_card_desc">A reassuring explanation, self-care, lifestyle tips, and guidance to a doctor.</p>
-                                    </button>
-                                </div>
-
-                                <div class="flex items-center justify-start mt-5">
-                                    <button type="button" @click="prevQ()"
-                                        class="text-sm font-semibold text-slate-500 hover:text-slate-700 px-4 py-2.5 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M15 19l-7-7 7-7" />
-                                        </svg>
-                                        <span data-i18n="screening_btn_back">Back</span>
-                                    </button>
-                                </div>
-                            </div>
-                        </template>
+                        {{-- Nav (once per step, below all grouped questions) --}}
+                        <div class="flex items-center justify-between gap-3 mt-5">
+                            <button type="button" @click="prevQ()" x-show="currentStepIndex > 0"
+                                :disabled="replanning || analyzing"
+                                class="text-sm font-semibold text-slate-500 hover:text-slate-700 px-4 py-2.5 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 19l-7-7 7-7" />
+                                </svg>
+                                <span data-i18n="screening_btn_back">Back</span>
+                            </button>
+                            <div x-show="currentStepIndex === 0" class="flex-1"></div>
+                            <button type="button" @click="cancelAndReset()"
+                                class="text-[11px] font-semibold text-slate-400 hover:text-red-600 transition-colors px-3 py-1.5 rounded-full hover:bg-red-50 border border-transparent hover:border-red-200"
+                                x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Batalkan & Ulangi' : 'Cancel & Restart'">
+                            </button>
+                            <button type="button" @click="nextQ()"
+                                :disabled="replanning || analyzing"
+                                class="ml-auto text-sm font-bold text-white px-6 py-2.5 rounded-full transition-all hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                                style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.3);">
+                                <svg x-show="replanning || analyzing" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                </svg>
+                                <span x-text="replanning
+                                    ? 'Updating...'
+                                    : (isLastQuestion
+                                        ? (window.PharmasisI18n ? window.PharmasisI18n.t('screening_btn_finish', 'Get Conclusion') : 'Get Conclusion')
+                                        : (currentAnswered() ? (window.PharmasisI18n ? window.PharmasisI18n.t('screening_btn_continue') : 'Continue') : (window.PharmasisI18n ? window.PharmasisI18n.t('screening_btn_skip') : 'Skip')))"></span>
+                                <svg x-show="!replanning && !analyzing" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
                     </div>
                 </div>
+                </div>{{-- /questions card --}}
 
                 {{-- ── CONCLUDING (processing) ── --}}
-                <div x-show="phase === 'concluding'" x-cloak class="rounded-2xl overflow-hidden"
-                    style="background: rgba(255,255,255,0.82); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.92); box-shadow: 0 8px 40px rgba(62,174,177,0.14), 0 1px 0 rgba(255,255,255,0.9) inset;">
+                <div id="mc-concluding-card" x-show="phase === 'concluding'" x-cloak class="rounded-2xl overflow-hidden"
+                    style="background: rgba(255,255,255,0.92); backdrop-filter: blur(24px); border: 1px solid rgba(62,174,177,0.22); box-shadow: 0 8px 40px rgba(62,174,177,0.16), 0 1px 0 rgba(255,255,255,0.9) inset;">
                     <div class="px-5 py-3.5 flex items-center gap-2"
                         style="border-bottom: 1px solid rgba(62,174,177,0.1); background: linear-gradient(90deg, rgba(62,174,177,0.06), transparent);">
                         <svg class="w-4 h-4 text-primary animate-spin" fill="none" viewBox="0 0 24 24">
@@ -792,9 +1163,17 @@
                             </div>
                         </template>
                     </div>
-                    <div class="px-5 py-2.5"
+                    <div class="px-5 py-2.5 flex items-center justify-between text-[10px] text-slate-400"
                         style="border-top: 1px solid rgba(62,174,177,0.1); background: rgba(248,254,254,0.6);">
-                        <p class="text-[10px] text-slate-400 text-center" data-i18n="concluding_wait">Please wait, preparing a conclusion tailored to your role...</p>
+                        <span data-i18n="concluding_wait">Processing your clinical evaluation in real time...</span>
+                        <div class="flex items-center gap-3">
+                            <span x-show="processingElapsed > 0" class="font-mono font-semibold text-teal-700"
+                                x-text="processingElapsed + 's'"></span>
+                            <button type="button" @click="cancelAndReset()"
+                                class="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors px-3 py-1 rounded-full hover:bg-red-50">
+                                <span x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Batalkan' : 'Cancel'"></span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -814,8 +1193,8 @@
         style="background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 15%, #F8FAFC 100%); outline: none;">
 
         {{-- ── Output Header Bar ── --}}
-        <div class="max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
+        <div class="max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-2.5 flex-wrap">
                 <a href="/" class="flex items-center gap-2 group">
                     <img src="/images/icon.png" alt="Pharmasis" class="w-8 h-8 rounded-xl object-contain"
                         style="box-shadow: 0 3px 10px rgba(13,148,136,0.25);" />
@@ -826,83 +1205,185 @@
                     </div>
                 </a>
                 <span class="w-px h-7 bg-slate-200 mx-1"></span>
-                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full"
-                    :class="isDoctor ? 'text-primary bg-primary/10' : 'text-emerald-700 bg-emerald-100'"
-                    x-text="isDoctor ? (window.PharmasisI18n ? window.PharmasisI18n.t('result_report_clinical') : 'Clinical Report') : (window.PharmasisI18n ? window.PharmasisI18n.t('result_report_health') : 'Health Report')"></span>
+                {{-- Switch perspective without repeating assessment --}}
+                <div role="group" aria-label="Switch Report Perspective"
+                    class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200">
+                    <button type="button" @click="switchPerspective('patient')" :disabled="perspectiveSwitching || analyzing"
+                        :aria-pressed="(!isDoctor).toString()"
+                        class="px-3 py-1 rounded-full text-[11px] font-semibold transition-all disabled:opacity-50"
+                        :class="!isDoctor ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                        data-i18n="result_report_health">Health Report</button>
+                    <button type="button" @click="switchPerspective('doctor')" :disabled="perspectiveSwitching || analyzing"
+                        :aria-pressed="(isDoctor).toString()"
+                        class="px-3 py-1 rounded-full text-[11px] font-semibold transition-all disabled:opacity-50 flex items-center gap-1"
+                        :class="isDoctor ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'">
+                        <span data-i18n="result_report_clinical">Clinical Report</span>
+                    </button>
+                </div>
+                <span x-show="perspectiveSwitching" x-cloak class="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700">
+                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    Switching view...
+                </span>
             </div>
-            <button @click="resetKiosk()"
-                class="flex items-center gap-1.5 text-[11px] font-semibold px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all active:scale-95">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                <span data-i18n="result_new_analysis">New Analysis</span>
-            </button>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full"
+                    :class="dossierClassification === 'medi_facts' ? 'bg-teal-100 text-teal-800' : (dossierClassification === 'medi_combo' ? 'bg-violet-100 text-violet-800' : 'bg-sky-100 text-sky-800')"
+                    x-text="dossierClassification === 'medi_facts' ? 'MediFacts' : (dossierClassification === 'medi_combo' ? 'MediCombo' : 'MediCheck')"></span>
+                <span x-show="isKioskMode" x-cloak
+                    class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+                    Kiosk Mode
+                </span>
+                <button x-show="questions.length > 0 && dossierClassification !== 'medi_facts'" type="button" @click="editAnswersFromResult()"
+                    class="flex items-center gap-1.5 text-[11px] font-semibold px-4 py-2 rounded-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition-all active:scale-95">
+                    <span data-i18n="result_edit_answers">Edit Answers</span>
+                </button>
+                <button @click="startFreshAssessment()"
+                    class="flex items-center gap-1.5 text-[11px] font-semibold px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span data-i18n="result_new_analysis">New Analysis</span>
+                </button>
+            </div>
         </div>
 
         <div class="max-w-5xl mx-auto px-4 py-8 space-y-6">
 
-            {{-- ── Symptoms + Screening recap ── --}}
-            <div class="rounded-2xl p-5"
-                style="background: rgba(255,255,255,0.92); backdrop-filter: blur(20px); border: 1px solid rgba(62,174,177,0.12); box-shadow: 0 4px 24px rgba(62,174,177,0.08);">
-                <p class="text-[11px] font-bold text-primary uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                    </svg>
-                    <span data-i18n="result_symptoms_described">The symptoms you described</span>
-                </p>
-                <p class="text-base text-slate-700 italic leading-relaxed mb-3"
-                    x-text='"« " + (result?.symptoms || "") + " »"'></p>
-                <div x-show="result?.qa?.length" class="pt-3 border-t border-slate-100 space-y-2">
-                    <template x-for="(pair, i) in (result?.qa || [])" :key="i">
-                        <div class="text-sm">
-                            <p class="font-semibold text-slate-600" x-text="pair.question"></p>
-                            <p class="text-slate-500" x-text="'↳ ' + pair.answer"></p>
-                        </div>
-                    </template>
-                </div>
-            </div>
+            {{-- ══ BAND 1: URGENCY & IMMEDIATE ACTION (Clinical-First Hierarchy #1) ══ --}}
+            @include('partials.triage-card', ['expr' => 'conclusion?.triage'])
 
-            {{-- ── Preserved Medical Facts Brief (medi_combo) ── --}}
-            <template x-if="factsData?.medical_facts_payload">
-                <div class="rounded-3xl overflow-hidden"
-                    style="background:rgba(255,255,255,0.95); backdrop-filter:blur(24px); border:1px solid rgba(124,58,237,0.18); box-shadow:0 8px 32px rgba(124,58,237,0.08);">
-                    <div class="px-6 py-4"
-                        style="background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(62,174,177,0.06)); border-bottom:1px solid rgba(124,58,237,0.1);">
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <span class="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white"
-                                style="background:linear-gradient(135deg,#7c3aed,#6d28d9);" data-i18n="mc_facts_brief">Medical Facts Brief</span>
-                            <span class="text-[11px] font-medium text-violet-700" data-i18n="mc_facts_in_screening">Educational context from your query</span>
-                        </div>
-                        <p class="mt-2.5 text-sm font-medium text-slate-800 leading-relaxed"
-                            x-text="factsData.medical_facts_payload.core_explanation"></p>
-                    </div>
-                    <template x-if="factsData.medical_facts_payload.key_points?.length">
-                        <div class="divide-y divide-slate-100/80">
-                            <template x-for="(kp, i) in factsData.medical_facts_payload.key_points" :key="i">
-                                <div class="px-6 py-3.5">
-                                    <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1" x-text="kp.heading"></p>
-                                    <p class="text-xs text-slate-600 leading-relaxed" x-text="kp.content"></p>
+            {{-- ══ BAND 2: CLINICIAN REFERENCE GUARDRAIL (Doctor mode only) ══ --}}
+            <template x-if="isDoctor && conclusion">
+                <div class="rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-3 flex items-start gap-2.5 text-left">
+                    <span class="text-sm font-black text-amber-700 mt-0.5">Rx</span>
+                    <p class="text-xs text-amber-900 leading-relaxed" data-i18n="dossier_clinician_caution">
+                        <strong>Clinician Reference Material:</strong> Structured summary for healthcare professionals. Verify drug selection, dosing, allergies, and contraindications against clinical guidelines before prescribing. Not personal medical instructions.
+                    </p>
+                </div>
+            </template>
+
+            {{-- ══ BAND 3: PURE MEDIFACTS PRIMARY DOSSIER (when classification === medi_facts) ══ --}}
+            <template x-if="dossierClassification === 'medi_facts' && factsData">
+                <div class="space-y-6 text-left">
+                    {{-- Primary Medical Facts Overview --}}
+                    <template x-if="factsData.medical_facts_payload">
+                        <div class="glass-card rounded-3xl overflow-hidden">
+                            <div class="px-6 py-5" style="background:linear-gradient(135deg,rgba(62,174,177,0.08),rgba(97,186,202,0.05)); border-bottom:1px solid rgba(62,174,177,0.12);">
+                                <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                                    <span class="text-[11px] font-bold text-primary uppercase tracking-widest" data-i18n="mc_facts_badge">Medical Facts</span>
+                                    <span x-show="factsData.confidence_score" class="text-[10px] font-semibold text-slate-500"
+                                        x-text="`Match confidence: ${Math.round((factsData.confidence_score || 0) * 100)}%`"></span>
+                                </div>
+                                <h3 class="text-xl font-bold text-slate-800 mb-2" x-text="factsData.summary_title || result?.symptoms"></h3>
+                                <p class="text-sm text-slate-700 leading-relaxed" x-text="factsData.medical_facts_payload.core_explanation"></p>
+                            </div>
+                            <template x-if="factsData.medical_facts_payload.key_points?.length">
+                                <div class="divide-y divide-slate-100">
+                                    <template x-for="(kp, i) in factsData.medical_facts_payload.key_points" :key="i">
+                                        <div class="px-6 py-4">
+                                            <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1" x-text="kp.heading"></p>
+                                            <p class="text-sm text-slate-600 leading-relaxed" x-text="kp.content"></p>
+                                        </div>
+                                    </template>
                                 </div>
                             </template>
+                        </div>
+                    </template>
+
+                    {{-- MediFacts Patient Brief --}}
+                    <template x-if="!isDoctor && factsData.conclusions?.patient_mode">
+                        <div class="space-y-4">
+                            <div class="glass-card rounded-3xl p-6">
+                                <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-widest mb-1.5" data-i18n="mc_patient_header">For Patient / General Public</p>
+                                <p class="text-sm text-slate-700 leading-relaxed" x-text="factsData.conclusions.patient_mode.explanation"></p>
+                            </div>
+                            <div x-show="factsData.conclusions.patient_mode.self_care_tips?.length" class="glass-card rounded-3xl p-6">
+                                <h4 class="text-base font-bold text-slate-800 mb-3" data-i18n="mc_self_care_header">Self-Care Steps</h4>
+                                <ul class="space-y-2">
+                                    <template x-for="tip in (factsData.conclusions.patient_mode.self_care_tips || [])" :key="tip">
+                                        <li class="flex items-start gap-2 text-sm text-slate-600">
+                                            <span class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0 flex items-center justify-center mt-0.5 text-[10px] font-bold">✓</span>
+                                            <span x-text="tip"></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <div x-show="factsData.conclusions.patient_mode.recommended_specialist" class="glass-card rounded-2xl px-6 py-4 flex items-center gap-2 text-sm">
+                                <span class="text-slate-500" data-i18n="mc_recommended_doctor">Recommended Doctor:</span>
+                                <span class="font-bold text-slate-800" x-text="factsData.conclusions.patient_mode.recommended_specialist"></span>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- MediFacts Clinician Dossier --}}
+                    <template x-if="isDoctor && factsData.conclusions?.clinician_mode">
+                        <div class="space-y-4">
+                            <div x-show="factsData.conclusions.clinician_mode.differential_diagnoses?.length" class="glass-card rounded-3xl p-6">
+                                <h4 class="text-base font-bold text-slate-800 mb-3" data-i18n="result_differential_title">Differential Diagnosis</h4>
+                                <div class="space-y-2">
+                                    <template x-for="dd in (factsData.conclusions.clinician_mode.differential_diagnoses || [])" :key="dd.disease">
+                                        <div class="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-100">
+                                            <div>
+                                                <p class="text-sm font-bold text-slate-800" x-text="dd.disease"></p>
+                                                <p x-show="dd.icd_10" class="text-[11px] font-mono text-slate-400" x-text="'ICD-10: ' + dd.icd_10"></p>
+                                            </div>
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700" x-text="dd.likelihood"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                            <div x-show="factsData.conclusions.clinician_mode.pathophysiology" class="glass-card rounded-3xl p-6">
+                                <p class="text-[11px] font-bold text-violet-700 uppercase tracking-widest mb-1.5" data-i18n="mc_pathophysiology">Pathophysiology</p>
+                                <p class="text-sm text-slate-700 leading-relaxed" x-text="factsData.conclusions.clinician_mode.pathophysiology"></p>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div x-show="factsData.conclusions.clinician_mode.recommended_workup?.length" class="glass-card rounded-3xl p-6">
+                                    <p class="text-[11px] font-bold text-violet-700 uppercase tracking-widest mb-2" data-i18n="mc_workup">Recommended Workup</p>
+                                    <ul class="space-y-1.5">
+                                        <template x-for="wu in (factsData.conclusions.clinician_mode.recommended_workup || [])" :key="wu">
+                                            <li class="text-sm text-slate-600 flex items-start gap-2">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-violet-500 mt-1.5 flex-shrink-0"></span>
+                                                <span x-text="wu"></span>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </div>
+                                <div x-show="normalizedFactsDrugConsiderations.length" class="glass-card rounded-3xl p-6">
+                                    <p class="text-[11px] font-bold text-violet-700 uppercase tracking-widest mb-2" data-i18n="mc_drug_regimen">Drug Regimen Considerations</p>
+                                    <ul class="space-y-1.5">
+                                        <template x-for="dr in normalizedFactsDrugConsiderations" :key="dr">
+                                            <li class="text-sm text-slate-600 flex items-start gap-2">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-violet-500 mt-1.5 flex-shrink-0"></span>
+                                                <span x-text="dr"></span>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                     </template>
                 </div>
             </template>
 
-            {{-- ════════════════════════════════════════════════════════════════ --}}
-            @include('partials.triage-card', ['expr' => 'conclusion?.triage'])
-
-            @include('partials.quality-card', ['expr' => 'conclusion?.quality'])
-
-            {{-- ════════════════════════ EVIDENCE ═══════════════════════════════ --}}
-            @include('partials.evidence-panel', ['expr' => 'conclusion?.evidence'])
-
-            {{-- ════════════════════════ DOCTOR BRANCH ══════════════════════════ --}}
-            {{-- ════════════════════════════════════════════════════════════════ --}}
+            {{-- ════════════════════════ DOCTOR BRANCH (Screening Dossier) ══════════════════════════ --}}
             <template x-if="isDoctor && conclusion">
                 <div class="space-y-6">
+
+                    {{-- Clinical summary + ICD-10 (Primary Assessment First in Clinician Mode) --}}
+                    <div x-show="conclusion.clinical_summary || conclusion.icd10" class="glass-card rounded-3xl p-6">
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                            <h3 class="text-base font-bold text-slate-800" data-i18n="result_summary_title">Clinical Summary</h3>
+                            <span x-show="conclusion.icd10"
+                                class="text-xs font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+                                ICD-10: <span x-text="conclusion.icd10"></span>
+                            </span>
+                        </div>
+                        <p class="text-sm text-slate-600 leading-relaxed" x-text="conclusion.clinical_summary"></p>
+                    </div>
 
                     {{-- Differential diagnosis --}}
                     <div x-show="conclusion.differential?.length" class="glass-card rounded-3xl overflow-hidden">
@@ -941,7 +1422,7 @@
                         </div>
                     </div>
 
-                    {{-- Drug regimen --}}
+                    {{-- Drug regimen (only renders fields actually present — never invents missing details) --}}
                     <div x-show="conclusion.drugs?.length" class="glass-card rounded-3xl overflow-hidden">
                         <div class="px-6 py-4 flex items-center gap-3"
                             style="border-bottom: 1px solid rgba(62,174,177,0.1); background: linear-gradient(90deg,rgba(62,174,177,0.06),transparent);">
@@ -959,22 +1440,23 @@
                         </div>
                         <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <template x-for="(d, di) in (conclusion.drugs || [])" :key="di">
-                                <button type="button"
-                                    @click="openDrawer(d.name, { mechanism: d.mechanism, how_to_take: '', duration: d.duration, route: d.route, contraindications: d.contraindications, side_effects: [], reference_source: d.notes, __drug: { drug_class: d.drug_class, dosage: [d.dose, d.frequency].filter(Boolean).join(' · '), db_url: d.db_url } })"
-                                    class="text-left bg-white rounded-2xl border border-slate-100 p-4 shadow-sm hover:shadow-md hover:border-primary/30 transition-all group">
+                                <button type="button" @click="openDrugDrawer(d)"
+                                    class="text-left bg-white rounded-2xl border border-slate-100 p-4 shadow-sm hover:shadow-md hover:border-primary/30 transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
                                     <div class="flex items-center gap-2 flex-wrap mb-1">
                                         <p class="text-base font-bold text-slate-900" x-text="d.name"></p>
                                         <span x-show="d.drug_class"
                                             class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold uppercase"
                                             x-text="d.drug_class"></span>
+                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full ml-auto"
+                                            :class="d.db_found ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'"
+                                            x-text="d.db_found ? 'Catalog Match' : 'AI Reference'"></span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mb-1.5" x-text="d.generic"></p>
-                                    <p class="text-sm font-semibold text-slate-700"
+                                    <p x-show="d.generic" class="text-xs text-slate-500 mb-1.5" x-text="d.generic"></p>
+                                    <p x-show="d.dose || d.frequency || d.duration" class="text-sm font-semibold text-slate-700"
                                         x-text="[d.dose, d.frequency, d.duration].filter(Boolean).join(' · ')"></p>
                                     <p x-show="d.route" class="text-xs text-slate-400 mt-0.5 capitalize"
                                         x-text="'Route: ' + d.route"></p>
-                                    <p
-                                        class="text-xs font-semibold text-primary mt-2 group-hover:translate-x-0.5 transition-transform">
+                                    <p class="text-xs font-semibold text-primary mt-2 group-hover:translate-x-0.5 transition-transform">
                                         Tap for details →</p>
                                 </button>
                             </template>
@@ -1003,7 +1485,19 @@
                         </div>
                     </div>
 
-                    {{-- Management + Red flags --}}
+                    {{-- Diagnostic Workup + Management + Red flags --}}
+                    <div x-show="conclusion.workup?.length" class="glass-card rounded-3xl p-6 text-left">
+                        <h3 class="text-base font-bold text-slate-800 mb-3" data-i18n="mc_workup">Targeted Exam &amp; Diagnostic Workup</h3>
+                        <ul class="space-y-2">
+                            <template x-for="(wu, wi) in (conclusion.workup || [])" :key="wi">
+                                <li class="flex items-start gap-2 text-sm text-slate-600">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0 mt-1.5"></span>
+                                    <span x-text="wu"></span>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div x-show="conclusion.management?.length" class="glass-card rounded-3xl p-6">
                             <h3 class="text-base font-bold text-slate-800 mb-3" data-i18n="result_management_title">Management</h3>
@@ -1033,77 +1527,34 @@
                             </ul>
                         </div>
                     </div>
-
-                    {{-- Clinical summary + ICD-10 --}}
-                    <div x-show="conclusion.clinical_summary || conclusion.icd10" class="glass-card rounded-3xl p-6">
-                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-                            <h3 class="text-base font-bold text-slate-800" data-i18n="result_summary_title">Clinical Summary</h3>
-                            <span x-show="conclusion.icd10"
-                                class="text-xs font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
-                                ICD-10: <span x-text="conclusion.icd10"></span>
-                            </span>
-                        </div>
-                        <p class="text-sm text-slate-600 leading-relaxed" x-text="conclusion.clinical_summary"></p>
-                    </div>
-
-                    {{-- Clinical PDF export CTA --}}
-                    <div
-                        class="rounded-2xl p-4 border border-dashed border-slate-200 bg-slate-50/60 flex items-center justify-between flex-wrap gap-3">
-                        <div class="flex-1 min-w-[12rem]">
-                            <p class="text-sm font-bold text-slate-700 mb-0.5" data-i18n="result_export_pdf_title">Clinical document</p>
-                            <p class="text-xs text-slate-500" data-i18n="result_export_pdf_desc">Export this formal summary for medical records or referrals.</p>
-                        </div>
-                        <button @click="savePdf()"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold text-white transition-all hover:scale-105"
-                            style="background: linear-gradient(135deg,#0d4f52,#1a7a7d);">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <span data-i18n="result_export_pdf_btn">Clinical PDF</span>
-                        </button>
-                    </div>
                 </div>
             </template>
 
-            {{-- ════════════════════════════════════════════════════════════════ --}}
-            {{-- ════════════════════════ PATIENT BRANCH ═════════════════════════ --}}
-            {{-- ════════════════════════════════════════════════════════════════ --}}
+            {{-- ════════════════════════ PATIENT BRANCH (Screening Dossier) ═════════════════════════ --}}
             <template x-if="!isDoctor && conclusion">
                 <div class="space-y-6">
 
-                    {{-- Reassurance banner --}}
-                    <div x-show="conclusion.reassurance" class="rounded-3xl p-6 relative overflow-hidden"
-                        style="background: linear-gradient(135deg, rgba(240,253,250,0.9), rgba(236,253,245,0.9)); border: 1px solid rgba(94,234,212,0.4);">
-                        <div
-                            class="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-emerald-300/20 blur-2xl pointer-events-none">
+                    {{-- Primary Clinical Assessment (Authoritative clinical synthesis + likely explanation — zero chatbot greeting banner) --}}
+                    <div x-show="conclusion.assumed_condition?.name || conclusion.reassurance"
+                        class="glass-card rounded-3xl p-6 text-left border border-teal-200/70">
+                        <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+                            <p class="text-[11px] font-bold text-primary uppercase tracking-widest" data-i18n="result_likely_condition">Primary Clinical Impression</p>
+                            <span x-show="conclusion.quality" class="text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full"
+                                x-text="conclusion.quality?.labels.possibility"></span>
                         </div>
-                        <div class="flex items-start gap-3 relative">
-                            <span
-                                class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                                </svg>
-                            </span>
-                            <p class="text-lg text-emerald-900 leading-relaxed font-medium"
-                                x-text="conclusion.reassurance"></p>
-                        </div>
-                    </div>
-
-                    {{-- Assumed condition --}}
-                    <div x-show="conclusion.assumed_condition?.name" class="glass-card rounded-3xl p-6">
-                        <p class="text-[11px] font-bold text-primary uppercase tracking-widest mb-1.5" data-i18n="result_likely_condition">Likely Condition</p>
-                        <h3 class="text-xl font-bold text-slate-800 mb-2" x-text="conclusion.assumed_condition?.name">
-                        </h3>
-                        <p x-show="conclusion.quality" class="text-xs font-semibold text-slate-600 mb-2" x-text="conclusion.quality?.labels.possibility"></p>
-                        <p class="text-sm text-slate-600 leading-relaxed"
+                        <h3 x-show="conclusion.assumed_condition?.name" class="text-xl font-bold text-slate-900 mb-2"
+                            x-text="conclusion.assumed_condition?.name"></h3>
+                        <p x-show="conclusion.reassurance"
+                            class="text-xs font-medium text-slate-600 bg-slate-50/90 border border-slate-200/80 rounded-xl px-3.5 py-2.5 mb-3 leading-relaxed"
+                            x-text="conclusion.reassurance"></p>
+                        <p x-show="conclusion.assumed_condition?.plain_explanation" class="text-sm text-slate-700 leading-relaxed"
                             x-text="conclusion.assumed_condition?.plain_explanation"></p>
                     </div>
 
-                    {{-- Self-care + Lifestyle --}}
-                    <p x-show="conclusion.quality" class="text-xs font-semibold text-slate-600" x-text="conclusion.quality?.labels.recommendation"></p>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {{-- Self-care + Lifestyle (Recommended Next Steps #4) --}}
+                    <p x-show="conclusion.quality && (conclusion.self_care?.length || conclusion.lifestyle?.length)"
+                        class="text-xs font-semibold text-slate-600 text-left" x-text="conclusion.quality?.labels.recommendation"></p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
                         <div x-show="conclusion.self_care?.length" class="glass-card rounded-3xl p-6">
                             <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
                                 <span
@@ -1147,9 +1598,9 @@
                         </div>
                     </div>
 
-                    {{-- When to seek care --}}
+                    {{-- When to seek care (Red Flags #5) --}}
                     <div x-show="conclusion.when_to_seek_care"
-                        class="rounded-3xl p-6 bg-amber-50 border border-amber-200">
+                        class="rounded-3xl p-6 bg-amber-50 border border-amber-200 text-left">
                         <h3 class="text-base font-bold text-amber-800 mb-2 flex items-center gap-2">
                             <span
                                 class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-black">!</span>
@@ -1159,7 +1610,7 @@
                     </div>
 
                     {{-- Which doctor + What to ask --}}
-                    <div class="glass-card rounded-3xl p-6">
+                    <div x-show="conclusion.which_doctor || conclusion.what_to_ask_doctor?.length" class="glass-card rounded-3xl p-6 text-left">
                         <div x-show="conclusion.which_doctor" class="mb-4 pb-4 border-b border-slate-100">
                             <p class="text-[11px] font-bold text-primary uppercase tracking-widest mb-1" data-i18n="result_should_see_title">You Should See</p>
                             <p class="text-lg font-bold text-slate-800" x-text="conclusion.which_doctor"></p>
@@ -1187,11 +1638,109 @@
                 </div>
             </template>
 
-            {{-- ════════════════ NEARBY FACILITIES (patient branch) ════════════════ --}}
+            {{-- ══ BAND 5: MEDICOMBO EDUCATIONAL FACTS BRIEF & DETECTED ENTITIES (when medi_combo) ══ --}}
+            <template x-if="dossierClassification !== 'medi_facts' && factsData?.medical_facts_payload">
+                <div class="rounded-3xl overflow-hidden text-left"
+                    style="background:rgba(255,255,255,0.95); backdrop-filter:blur(24px); border:1px solid rgba(124,58,237,0.18); box-shadow:0 8px 32px rgba(124,58,237,0.08);">
+                    <div class="px-6 py-4"
+                        style="background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(62,174,177,0.06)); border-bottom:1px solid rgba(124,58,237,0.1);">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white"
+                                style="background:linear-gradient(135deg,#7c3aed,#6d28d9);" data-i18n="mc_facts_brief">Medical Facts Brief</span>
+                            <span class="text-[11px] font-medium text-violet-700" data-i18n="mc_facts_in_screening">Educational context from your query</span>
+                        </div>
+                        <p class="mt-2.5 text-sm font-medium text-slate-800 leading-relaxed"
+                            x-text="factsData.medical_facts_payload.core_explanation"></p>
+                        {{-- Detected clinical entities linked across Facts + Screening --}}
+                        <div x-show="(factsData.detected_entities?.medications?.length || 0) + (factsData.detected_entities?.symptoms?.length || 0) > 0"
+                            class="mt-2.5 flex flex-wrap gap-1.5">
+                            <template x-for="m in (factsData.detected_entities?.medications || [])" :key="'m-' + m">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-800" x-text="'Rx: ' + m"></span>
+                            </template>
+                            <template x-for="s in (factsData.detected_entities?.symptoms || [])" :key="'s-' + s">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800" x-text="s"></span>
+                            </template>
+                        </div>
+                    </div>
+                    <template x-if="factsData.medical_facts_payload.key_points?.length">
+                        <div class="divide-y divide-slate-100/80">
+                            <template x-for="(kp, i) in factsData.medical_facts_payload.key_points" :key="i">
+                                <div class="px-6 py-3.5">
+                                    <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1" x-text="kp.heading"></p>
+                                    <p class="text-xs text-slate-600 leading-relaxed" x-text="kp.content"></p>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            {{-- ══ BAND 6: EVIDENCE, CAUTION & CLINICAL TRANSPARENCY (After main clinical guidance) ══ --}}
+            <div class="space-y-4">
+                @include('partials.quality-card', ['expr' => 'conclusion?.quality'])
+                @include('partials.evidence-panel', ['expr' => 'conclusion?.evidence'])
+            </div>
+
+            {{-- ══ BAND 7: COLLAPSIBLE CONSULTATION INPUT & TRANSCRIPT (Collapsed by default) ══ --}}
+            <div class="rounded-2xl overflow-hidden text-left"
+                style="background: rgba(255,255,255,0.92); border: 1px solid rgba(62,174,177,0.14);">
+                <button type="button" @click="showResultTranscript = !showResultTranscript"
+                    :aria-expanded="showResultTranscript.toString()"
+                    class="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-bold text-primary uppercase tracking-widest" data-i18n="dossier_transcript_toggle">
+                            Consultation Input & Screening Transcript
+                        </p>
+                        <p class="text-xs text-slate-500 truncate mt-0.5" x-text="result?.symptoms || ''"></p>
+                    </div>
+                    <svg class="w-4 h-4 text-slate-400 flex-shrink-0 transition-transform duration-200"
+                        :class="showResultTranscript ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+                <div x-show="showResultTranscript" x-collapse x-cloak class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3">
+                    <p class="text-sm text-slate-700 italic leading-relaxed" x-text='"« " + (result?.symptoms || "") + " »"'></p>
+                    {{-- Patient context badges (allergies, meds, subject) --}}
+                    <div x-show="result?.patient_context" class="flex flex-wrap gap-1.5 text-[11px]">
+                        <span x-show="result?.patient_context?.patient_identity?.subject"
+                            class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium"
+                            x-text="'Patient: ' + result.patient_context.patient_identity.subject"></span>
+                        <span x-show="result?.patient_context?.allergies_status === 'none_known'"
+                            class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            Allergies: None known
+                        </span>
+                        <template x-for="al in (result?.patient_context?.allergies || [])" :key="al.raw || al.allergen">
+                            <span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-800 border border-red-200 font-medium"
+                                x-text="'Allergy: ' + (al.allergen || al.name)"></span>
+                        </template>
+                        <template x-for="med in (result?.patient_context?.medications || [])" :key="med.raw || med.name">
+                            <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-medium"
+                                x-text="'Med: ' + med.name + (med.dose ? ' ' + med.dose : '')"></span>
+                        </template>
+                    </div>
+                    <div x-show="result?.qa?.length" class="pt-2 border-t border-slate-100 space-y-2">
+                        <template x-for="(pair, i) in (result?.qa || [])" :key="i">
+                            <div class="text-xs sm:text-sm">
+                                <p class="font-semibold text-slate-700" x-text="pair.question"></p>
+                                <p class="text-slate-500" x-text="'↳ ' + pair.answer"></p>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            {{-- ════════════════ NEARBY FACILITIES (Patient & Clinician across MediCheck/MediCombo/MediFacts) ════════════════ --}}
             {{-- Recreated per result, so a position never carries over to the next person. --}}
-            <template x-if="phase === 'result' && !isDoctor && conclusion">
+            <template x-if="phase === 'result' && (conclusion || dossierClassification === 'medi_facts')">
                 <div id="mc-faskes">
-                    @include('partials.facility-finder', ['category' => 'care', 'numberExpr' => 'conclusion?.triage?.number || null'])
+                    @include('partials.facility-finder', [
+                        'mode' => 'medicore',
+                        'categoryExpr' => 'recommendedFacilityCategory',
+                        'contextReasonExpr' => 'recommendedFacilityReason',
+                        'numberExpr' => 'conclusion?.triage?.number || null',
+                        'prefetchExpr' => 'prefetchedFacilities',
+                        'prefetchPromiseExpr' => '_facilityPrefetchPromise',
+                    ])
                 </div>
             </template>
 
@@ -1240,7 +1789,7 @@
                     </svg>
                     <span data-i18n="result_btn_save_pdf">Save PDF</span>
                 </button>
-                <button @click="resetKiosk()"
+                <button @click="startFreshAssessment()"
                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95 bg-slate-100 text-slate-600 hover:bg-slate-200">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1252,14 +1801,16 @@
 
         </div>{{-- /max-w-5xl --}}
 
-        {{-- ══════════════ BOTTOM-SHEET DRAWER (drug detail) ══════════════ --}}
+        {{-- ══════════════ BOTTOM-SHEET DRAWER (enriched drug detail) ══════════════ --}}
         <div x-show="drawerOpen" x-cloak x-transition:enter="transition ease-out duration-300"
             x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
             class="fixed inset-0 z-[110] flex items-end sm:items-center justify-center"
-            style="background: rgba(11,31,36,0.5); backdrop-filter: blur(4px);" @click.self="closeDrawer()">
-            <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[85vh] overflow-y-auto shadow-2xl"
+            style="background: rgba(11,31,36,0.5); backdrop-filter: blur(4px);" @click.self="closeDrawer()"
+            @keydown.escape.window="if (drawerOpen) closeDrawer()">
+            <div role="dialog" aria-modal="true" :aria-label="drawerTitle"
+                class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[85vh] overflow-y-auto shadow-2xl"
                 x-transition:enter="transition ease-out duration-300"
                 x-transition:enter-start="translate-y-full sm:translate-y-4 sm:scale-95 opacity-0"
                 x-transition:enter-end="translate-y-0 sm:scale-100 opacity-100"
@@ -1269,8 +1820,11 @@
                 <div class="sticky top-0 bg-white pt-3 pb-3 px-6 border-b border-slate-100 z-10">
                     <div class="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-3 sm:hidden"></div>
                     <div class="flex items-center justify-between gap-3">
-                        <h3 class="text-xl font-bold text-ink-900" x-text="drawerTitle"></h3>
-                        <button @click="closeDrawer()"
+                        <div class="min-w-0">
+                            <h3 class="text-xl font-bold text-ink-900 truncate" x-text="drawerTitle"></h3>
+                            <p x-show="drawerData?.__drug?.generic" class="text-xs text-slate-500" x-text="drawerData?.__drug?.generic"></p>
+                        </div>
+                        <button @click="closeDrawer()" aria-label="Close details"
                             class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center flex-shrink-0 transition-colors">
                             <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1279,23 +1833,29 @@
                         </button>
                     </div>
                 </div>
-                <div class="p-6 space-y-4">
+                <div class="p-6 space-y-4 text-left">
                     <template x-if="drawerData?.__drug">
                         <div class="flex flex-wrap gap-2">
+                            <span class="text-xs px-2.5 py-1 rounded-full font-bold uppercase"
+                                :class="drawerData.__drug.db_found ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'"
+                                x-text="drawerData.__drug.db_found ? 'Catalog Verified' : 'AI Reference Only'"></span>
                             <span x-show="drawerData.__drug.drug_class"
-                                class="text-sm bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-medium"
+                                class="text-xs bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-medium"
                                 x-text="drawerData.__drug.drug_class"></span>
                             <span x-show="drawerData.__drug.dosage"
-                                class="text-sm bg-primary/10 text-primary px-3 py-1 rounded-full font-semibold"
+                                class="text-xs bg-primary/10 text-primary px-3 py-1 rounded-full font-semibold"
                                 x-text="drawerData.__drug.dosage"></span>
                         </div>
                     </template>
-                    <div x-show="drawerData?.mechanism">
-                        <p class="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-1">Mechanism of
-                            Action</p>
-                        <p class="text-base text-slate-700 leading-relaxed" x-text="drawerData?.mechanism"></p>
+                    <div x-show="drawerData?.how_to_take" class="bg-teal-50/70 rounded-2xl px-4 py-3">
+                        <p class="text-xs font-bold text-teal-700 uppercase tracking-wider mb-1">Instructions / Administration</p>
+                        <p class="text-sm text-slate-700 leading-relaxed" x-text="drawerData?.how_to_take"></p>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div x-show="drawerData?.mechanism">
+                        <p class="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-1">Mechanism of Action</p>
+                        <p class="text-sm text-slate-700 leading-relaxed" x-text="drawerData?.mechanism"></p>
+                    </div>
+                    <div x-show="drawerData?.duration || drawerData?.route" class="grid grid-cols-2 gap-3">
                         <div x-show="drawerData?.duration" class="bg-slate-50 rounded-xl px-3 py-2">
                             <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Duration</p>
                             <p class="text-sm font-semibold text-slate-800" x-text="drawerData?.duration"></p>
@@ -1305,18 +1865,35 @@
                             <p class="text-sm font-semibold text-slate-800 capitalize" x-text="drawerData?.route"></p>
                         </div>
                     </div>
+                    <div x-show="drawerData?.side_effects?.length" class="bg-amber-50 rounded-2xl px-4 py-3">
+                        <p class="text-xs font-bold text-amber-700 uppercase tracking-wider mb-1.5">Side Effects</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            <template x-for="se in (drawerData?.side_effects || [])" :key="se">
+                                <span class="text-xs bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full" x-text="se"></span>
+                            </template>
+                        </div>
+                    </div>
                     <div x-show="drawerData?.contraindications?.length" class="bg-red-50 rounded-2xl px-4 py-3">
                         <p class="text-xs font-bold text-red-600 uppercase tracking-wider mb-1.5">Contraindications</p>
                         <div class="flex flex-wrap gap-1.5">
                             <template x-for="ci in (drawerData?.contraindications || [])" :key="ci">
-                                <span class="text-sm bg-red-100 text-red-700 px-2.5 py-1 rounded-full"
+                                <span class="text-xs bg-red-100 text-red-700 px-2.5 py-1 rounded-full"
                                     x-text="ci"></span>
                             </template>
                         </div>
                     </div>
+                    <div x-show="drawerData?.interactions?.length" class="bg-rose-50/80 border border-rose-200 rounded-2xl px-4 py-3 space-y-1.5">
+                        <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">Related Interactions</p>
+                        <template x-for="it in (drawerData?.interactions || [])" :key="it.drug_a + it.drug_b">
+                            <div class="text-xs text-rose-900">
+                                <span class="font-bold" x-text="`[${severityLabel(it.severity)}] ${it.drug_a} + ${it.drug_b}: `"></span>
+                                <span x-text="it.effect"></span>
+                            </div>
+                        </template>
+                    </div>
                     <div x-show="drawerData?.reference_source">
-                        <p class="text-xs font-bold text-teal-600 uppercase tracking-wider mb-1">Notes</p>
-                        <p class="text-base text-slate-700 leading-relaxed" x-text="drawerData?.reference_source"></p>
+                        <p class="text-xs font-bold text-teal-600 uppercase tracking-wider mb-1">Clinical Notes</p>
+                        <p class="text-sm text-slate-700 leading-relaxed" x-text="drawerData?.reference_source"></p>
                     </div>
                     <div x-show="drawerData?.__drug?.db_url" class="pt-2">
                         <a :href="drawerData?.__drug?.db_url" target="_blank"

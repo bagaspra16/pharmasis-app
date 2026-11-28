@@ -54,7 +54,10 @@ class MediCoreAiService
         }
 
         // Rule-based warning signs first: instant, and works if the AI service is down.
-        if ($alert = $this->triage->emergencyFromText($input, $resolvedLang)) {
+        // Analyze patient attribution so third-party historical mentions do not false-trigger.
+        $analysis = app(\App\Services\Intake\ClinicalInputAnalyzer::class)->analyze($input);
+        $activeText = $analysis['active_patient_text'] !== '' ? $analysis['active_patient_text'] : $input;
+        if ($alert = $this->triage->emergencyFromText($activeText, $resolvedLang)) {
             return $this->buildEmergencyPayload(['emergency_message' => $alert['meaning']], $resolvedLang, $alert);
         }
 
@@ -184,7 +187,7 @@ class MediCoreAiService
               . "3. `medi_combo` (Dual Intent — Active Symptom + Specific Factual Query):\n"
               . "   - User simultaneously presents active personal symptoms AND explicitly asks a factual/medical/pharmacological question.\n"
               . "   - Examples: 'Saya minum amlodipine 5 hari dan sekarang batuk kering terus, kenapa obat ini bikin batuk dan berbahaya gak?', 'Gula darah saya 260 mg/dL dan kaki kesemutan, kenapa bisa kesemutan dan obat apa yang cocok?'\n\n"
-              . "EMERGENCY RED FLAGS — If ANY of these are detected, set is_emergency=true IMMEDIATELY:\n"
+              . "EMERGENCY RED FLAGS — If ANY of these are detected as CURRENT symptoms of the actual patient (NOT negated, NOT uncertain/hypothetical, and NOT past history of another person), set is_emergency=true IMMEDIATELY:\n"
               . "• Acute chest pain radiating to arm, neck, jaw, or back\n"
               . "• Severe sudden dyspnoea, choking, or respiratory distress\n"
               . "• Stroke red flags (FAST): sudden facial drooping, arm weakness, slurred speech\n"
@@ -192,6 +195,9 @@ class MediCoreAiService
               . "• Sudden loss of consciousness, unresponsiveness, or status epilepticus\n"
               . "• Active severe uncontrolled hemorrhage or major trauma\n"
               . "• Suicidal ideation, acute psychosis, or self-harm threat\n\n"
+              . "SAFETY INTEGRITY RULES:\n"
+              . "• NEVER set is_emergency=true when the user denies a red-flag symptom ('no chest pain', 'tidak sesak'), expresses uncertainty ('not sure if chest pain'), asks a general/hypothetical question ('can ibuprofen cause chest pain?'), or mentions a relative's resolved past medical history.\n"
+              . "• Distinguish the actual patient from the person submitting the message.\n\n"
               . "CRITICAL: Return ONLY valid JSON. No conversational text or markdown wrappers.\n{$langInstr}",
             ],
             ['role' => 'user', 'content' =>
@@ -216,20 +222,23 @@ class MediCoreAiService
     {
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
-                "You are a medical information writer. Give accurate, cautious medical facts. Do not name or invent sources or citations. "
-              . "Structure your output into clear educational chunks. "
-              . "CRITICAL: Return ONLY valid JSON. No conversational text.\n{$langInstr}",
+                "You are a clinical pharmacologist & medical reference editor. Answer directly with crisp, evidence-grounded "
+              . "facts. NEVER write chatbot filler ('Great question!', 'It is always important to...', vague repetition). "
+              . "Choose 3 concise `key_points` headings that fit the exact clinical question (e.g. for medications: "
+              . "Pharmacology & Mechanism, Dosing & Administration Context, Contraindications & Safety Monitoring; for "
+              . "conditions/labs: Pathophysiology, Etiologies & Differential Context, Clinical Interpretation). "
+              . "Do not invent citations or URLs. CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
             ],
             ['role' => 'user', 'content' =>
                 "Medical question: \"{$input}\"\n\n"
               . "Return JSON:\n"
-              . '{"core_explanation":"Concise primary answer (2-3 sentences)",'
+              . '{"core_explanation":"Direct, authoritative 2-3 sentence clinical answer",'
               . '"key_points":['
-              .   '{"heading":"Mechanism","content":"..."},'
-              .   '{"heading":"Common Causes","content":"..."},'
-              .   '{"heading":"Health Impact","content":"..."}'
+              .   '{"heading":"Context-appropriate clinical heading 1","content":"concise clinical point"},'
+              .   '{"heading":"Context-appropriate clinical heading 2","content":"concise clinical point"},'
+              .   '{"heading":"Context-appropriate clinical heading 3","content":"concise clinical point"}'
               . '],'
-              . '"disclaimer":"Educational information only. Not a substitute for professional medical advice."}'
+              . '"disclaimer":"Clinical reference information only; verify dosing and contraindications against patient history."}'
             ],
         ], ['temperature' => 0.2, 'max_tokens' => 2500, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 
@@ -241,9 +250,9 @@ class MediCoreAiService
     {
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
-                "You are MediCore AI generating dual-mode conclusions for a medical facts query. "
-              . "Provide both patient-friendly and clinician-level responses simultaneously. "
-              . "CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
+                "You are MediCore AI generating clinical dual-mode reference briefs. Avoid chatty openings or filler; "
+              . "present actionable clinical substance cleanly for both patients (plain, objective terms) and clinicians "
+              . "(pathophysiology, workup, pharmacotherapy nuances). CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
             ],
             ['role' => 'user', 'content' =>
                 "Medical question: \"{$input}\"\n\n"
@@ -262,7 +271,15 @@ class MediCoreAiService
             ],
         ], ['temperature' => 0.3, 'max_tokens' => 3000, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 
-        return $this->parseJson($raw, 'facts_conclusions');
+        $parsed = $this->parseJson($raw, 'facts_conclusions');
+        if (isset($parsed['clinician_mode']['drug_regimen_considerations'])
+            && is_string($parsed['clinician_mode']['drug_regimen_considerations'])) {
+            $text = trim($parsed['clinician_mode']['drug_regimen_considerations']);
+            $parsed['clinician_mode']['drug_regimen_considerations'] = ($text !== '' && strtoupper($text) !== 'N/A')
+                ? [$text]
+                : [];
+        }
+        return $parsed;
     }
 
     // Emergency
@@ -323,7 +340,7 @@ class MediCoreAiService
             default      => 'screening_flow',
         };
 
-        return [
+        $payload = [
             'classification'        => $classification,
             'resolved_lang'         => $resolvedLang,
             'confidence_score'      => $confidence,
@@ -336,10 +353,17 @@ class MediCoreAiService
                 'show_screening_card' => $showScreening,
                 'layout_mode'         => $layoutMode,
             ],
-            'medical_facts_payload' => $factsPayload,
-            'screening_payload'     => $screeningPayload,
             'conclusions'           => $conclusions,
         ];
+
+        if ($factsPayload !== null) {
+            $payload['medical_facts_payload'] = $factsPayload;
+        }
+        if ($screeningPayload !== null) {
+            $payload['screening_payload'] = $screeningPayload;
+        }
+
+        return $payload;
     }
 
     // Helpers

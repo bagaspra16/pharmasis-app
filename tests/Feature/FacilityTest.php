@@ -209,4 +209,146 @@ class FacilityTest extends TestCase
         config(['facilities.enabled' => false]);
         $this->postJson('/facilities/search', self::HERE)->assertNotFound();
     }
+
+    public function test_geoip_extracts_client_ip_across_ipv4_ipv6_and_proxy_headers(): void
+    {
+        $geo = app(\App\Services\GeoIpService::class);
+
+        $reqCf = \Illuminate\Http\Request::create('/', 'GET', [], [], [], [
+            'REMOTE_ADDR'        => '172.16.0.10',
+            'HTTP_CF_CONNECTING_IP' => '36.84.12.55',
+            'HTTP_X_FORWARDED_FOR'  => '10.0.0.1, 36.84.12.55',
+        ]);
+        $this->assertSame('36.84.12.55', $geo->extractClientIp($reqCf));
+
+        // IPv6 behind proxy & IPv4-mapped IPv6
+        $reqV6 = \Illuminate\Http\Request::create('/', 'GET', [], [], [], [
+            'REMOTE_ADDR'          => '::1',
+            'HTTP_X_FORWARDED_FOR' => '192.168.1.5, [2404:6800:4003:c00::65]:443',
+        ]);
+        $this->assertSame('2404:6800:4003:c00::65', $geo->extractClientIp($reqV6));
+
+        $reqMapped = \Illuminate\Http\Request::create('/', 'GET', [], [], [], [
+            'REMOTE_ADDR' => '::ffff:114.79.10.5',
+        ]);
+        $this->assertSame('114.79.10.5', $geo->extractClientIp($reqMapped));
+        $this->assertTrue($geo->isPrivateOrReservedIp('100.64.12.1')); // CGNAT
+        $this->assertFalse($geo->isPrivateOrReservedIp('2404:6800:4003:c00::65'));
+    }
+
+    public function test_geoip_cascades_providers_and_locate_endpoint_returns_coordinates(): void
+    {
+        Http::fake([
+            'ip-api.com/*' => Http::response(['status' => 'fail'], 200),
+            'ipwho.is/*'   => Http::response([
+                'success'      => true,
+                'ip'           => '36.84.12.55',
+                'latitude'     => -7.2575,
+                'longitude'    => 112.7521,
+                'city'         => 'Surabaya',
+                'region'       => 'East Java',
+                'country'      => 'Indonesia',
+                'country_code' => 'ID',
+            ]),
+        ]);
+
+        $this->withHeaders(['CF-Connecting-IP' => '36.84.12.55'])
+            ->postJson('/facilities/locate')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('location.city', 'Surabaya')
+            ->assertJsonPath('location.lat', -7.2575)
+            ->assertJsonPath('location.lon', 112.7521)
+            ->assertJsonPath('emergency.number', '119');
+    }
+
+    public function test_cloudflare_edge_geo_headers_resolve_without_external_calls(): void
+    {
+        $this->withHeaders([
+            'CF-Connecting-IP' => '182.1.2.3',
+            'CF-IPLatitude'    => '-6.9175',
+            'CF-IPLongitude'   => '107.6191',
+            'CF-IPCity'        => 'Bandung',
+            'CF-IPCountry'     => 'ID',
+        ])->postJson('/facilities/locate')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('location.city', 'Bandung')
+            ->assertJsonPath('location.source', 'cloudflare_edge')
+            ->assertJsonPath('emergency.number', '119');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_auto_expand_widens_radius_when_smaller_radius_has_no_matches_and_detects_puskesmas_tags(): void
+    {
+        Http::fake(['map.test/*' => Http::sequence()
+            ->push(['elements' => []])
+            ->push(['elements' => [
+                $this->node(10, ['healthcare' => 'clinic', 'name' => 'Pustu Sukamaju'], 0.065),
+                $this->node(11, ['amenity' => 'pharmacy', 'name' => 'Apotek Sehat'], 0.07),
+            ]])]);
+
+        $res = $this->postJson('/facilities/search', self::HERE + [
+            'radius'      => 5,
+            'category'    => 'all',
+            'auto_expand' => true,
+        ])->assertOk();
+
+        $res->assertJsonPath('meta.expanded', true)
+            ->assertJsonPath('meta.requested_radius_km', 5)
+            ->assertJsonPath('meta.radius_km', 10)
+            ->assertJsonPath('results.0.name', 'Pustu Sukamaju')
+            ->assertJsonPath('results.0.category', 'puskesmas')
+            ->assertJsonPath('results.1.category', 'pharmacy');
+    }
+
+    public function test_medicore_view_renders_context_aware_facility_finder_for_all_modes(): void
+    {
+        $html = view('partials.hero-medicheck-id')->render();
+
+        $this->assertStringContainsString('recommendedFacilityCategory', $html);
+        $this->assertStringContainsString('recommendedFacilityReason', $html);
+        $this->assertStringContainsString("dossierClassification === 'medi_facts'", $html);
+        $this->assertStringContainsString("facilityFinder('all', 'medicore')", str_replace(["\n", "  "], ' ', $html) ?: $html);
+        $this->assertStringContainsString('scrollCarousel', $html);
+        $this->assertStringContainsString('snap-x snap-mandatory', $html);
+        $this->assertStringNotContainsString("phase === 'result' && !isDoctor && conclusion", $html);
+    }
+
+    public function test_facility_tags_extract_wikimedia_photo_and_photos_endpoint_resolves_from_internet(): void
+    {
+        $this->fakeMap([
+            $this->node(1, ['amenity' => 'hospital', 'name' => 'RSUD Tarakan', 'wikimedia_commons' => 'File:RSUD_Tarakan.jpg']),
+            $this->node(2, ['amenity' => 'hospital', 'name' => 'RSUPN Dr. Cipto Mangunkusumo', 'wikidata' => 'Q5304044']),
+        ]);
+
+        $results = $this->find('hospital');
+        $tarakan = collect($results)->firstWhere('name', 'RSUD Tarakan');
+        $this->assertStringContainsString('Special:FilePath/RSUD_Tarakan.jpg', (string) $tarakan['photo_url']);
+
+        Http::fake([
+            'wikidata.org/*' => Http::response([
+                'entities' => [
+                    'Q5304044' => [
+                        'claims' => [
+                            'P18' => [['mainsnak' => ['datavalue' => ['value' => 'RSCM_Jakarta.jpg']]]],
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $this->postJson('/facilities/photos', [
+            'items' => [[
+                'id'       => 'osm-node-2',
+                'name'     => 'RSUPN Dr. Cipto Mangunkusumo',
+                'lat'      => self::HERE['lat'],
+                'lon'      => self::HERE['lon'],
+                'wikidata' => 'Q5304044',
+            ]],
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('photos.osm-node-2', 'https://commons.wikimedia.org/wiki/Special:FilePath/RSCM_Jakarta.jpg?width=480');
+    }
 }

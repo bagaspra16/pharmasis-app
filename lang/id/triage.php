@@ -60,5 +60,6 @@ return [
         'risk_condition' => 'Ada kondisi kesehatan sehingga tidak aman dinilai tidak mendesak.',
         'severe_symptoms' => 'Keluhan berat sehingga tidak aman dinilai tidak mendesak.',
         'language' => 'Alat ini tidak bisa menilai "tidak mendesak" dalam bahasa ini.',
+        'contradictory_answers' => 'Ada informasi atau jawaban yang saling bertentangan dan perlu diklarifikasi.',
     ],
 ];

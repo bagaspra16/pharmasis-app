@@ -7,14 +7,17 @@ use App\Models\FdaDrug;
 use App\Services\AnalyticsRecorder;
 use App\Services\Evidence\EvidenceService;
 use App\Services\GroqService;
+use App\Services\Intake\ClinicalInputAnalyzer;
 use App\Services\Intake\IntakeService;
 use App\Services\LanguageDetector;
 use App\Services\MediCoreAiService;
 use App\Services\MedicalPipelineService;
 use App\Services\Quality\ResponseQuality;
 use App\Services\ScreeningService;
+use App\Services\Triage\TriageEngine;
 use App\Services\Triage\TriageService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -28,7 +31,9 @@ class MediCheckController extends Controller
         private EvidenceService $evidence,
         private TriageService $triage,
         private IntakeService $intake,
-        private ResponseQuality $quality
+        private ResponseQuality $quality,
+        private ClinicalInputAnalyzer $analyzer,
+        private TriageEngine $triageEngine,
     ) {}
 
     /**
@@ -144,17 +149,26 @@ class MediCheckController extends Controller
     {
         $startedAt = microtime(true);
         $request->validate([
-            'input'   => 'required|string|max:2000',
-            'lang'    => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
-            'ui_lang' => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
+            'input'           => 'required|string|max:2000',
+            'lang'            => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
+            'ui_lang'         => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
+            'submission_id'   => 'nullable|string|max:100',
+            'patient_context' => 'nullable|array',
+            'perspective'     => 'nullable|in:patient,doctor',
         ]);
 
+        if ($cached = $this->checkIdempotency($request)) {
+            return $cached;
+        }
+
         try {
-            $input  = trim($request->input('input'));
-            $lang   = $request->input('lang', 'auto');
-            $uiLang = $request->input('ui_lang');
+            $input          = trim($request->input('input'));
+            $lang           = $request->input('lang', 'auto');
+            $uiLang         = $request->input('ui_lang');
+            $patientContext = is_array($request->input('patient_context')) ? $request->input('patient_context') : [];
 
             $payload = $this->mediCore->process($input, $lang, $uiLang);
+            $payload['input_analysis'] = $this->summarizeAnalysis($this->analyzer->analyze($input, $patientContext));
 
             AnalyticsRecorder::medicheck($request, 'route', [
                 'classification' => $payload['classification'] ?? 'unknown',
@@ -162,15 +176,21 @@ class MediCheckController extends Controller
                 'duration_ms'    => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
 
-            return response()->json(['success' => true, 'data' => $payload]);
+            $body = ['success' => true, 'data' => $payload];
+            $this->storeIdempotency($request, $body);
+
+            return response()->json($body);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->releaseIdempotency($request);
             return response()->json(['error' => $e->errors()], 422);
         } catch (\RuntimeException $e) {
+            $this->releaseIdempotency($request);
             Log::error('MediCheck route error', ['message' => $e->getMessage()]);
             AnalyticsRecorder::medicheck($request, 'route', ['success' => false, 'error_code' => 'ai_unavailable']);
             return response()->json(['error' => 'AI service is temporarily unavailable. Please try again in a moment.'], 503);
         } catch (\Exception $e) {
+            $this->releaseIdempotency($request);
             Log::error('MediCheck route unexpected error', ['message' => $e->getMessage()]);
             return response()->json(['error' => 'An unexpected error occurred. Please try again.'], 500);
         }
@@ -178,13 +198,15 @@ class MediCheckController extends Controller
 
     /**
      * Transcribe an audio recording to text (Whisper), used to seed the first
-     * screening prompt from voice input.
+     * screening prompt from voice input. Always returns review metadata so the
+     * user can verify and edit before clinical processing or emergency escalation.
      * POST /medicheck/transcribe
      */
     public function transcribe(Request $request)
     {
         $request->validate([
             'audio' => 'required|file|mimes:webm,ogg,mp4,wav,m4a,mp3|max:20480',
+            'lang'  => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
         ]);
 
         try {
@@ -199,8 +221,37 @@ class MediCheckController extends Controller
                 return response()->json(['error' => 'Could not transcribe audio. Please try again or type your complaint.'], 422);
             }
 
+            $cleanText = trim((string) $text);
+            $resolvedLang = $this->resolveLang($request->input('lang', 'auto'), $cleanText);
+            $analysis = $this->analyzer->analyze($cleanText);
+            $matches = $this->triageEngine->analyzeMatches($analysis['active_patient_text'] !== '' ? $analysis['active_patient_text'] : $cleanText);
+            $findings = $this->triageEngine->ruleset()['findings'] ?? [];
+            $locale = $resolvedLang === 'id' ? 'id' : 'en';
+            $emergencyRuleIds = [];
+            foreach ($this->triageEngine->ruleset()['rules'] ?? [] as $rule) {
+                if (($rule['level'] ?? '') === 'emergency') {
+                    $emergencyRuleIds = array_merge($emergencyRuleIds, $rule['all'] ?? [], $rule['any'] ?? []);
+                }
+            }
+            $redFlagPreview = [];
+            foreach (array_intersect($matches['present'], array_unique($emergencyRuleIds)) as $id) {
+                $redFlagPreview[] = $findings[$id]['label'][$locale] ?? $id;
+            }
+
             AnalyticsRecorder::medicheck($request, 'transcribe', ['success' => true]);
-            return response()->json(['success' => true, 'text' => $text]);
+            return response()->json([
+                'success'         => true,
+                'text'            => $cleanText,
+                'resolved_lang'   => $resolvedLang,
+                'review_required' => true,
+                'preview'         => [
+                    'red_flag_phrases' => array_values($redFlagPreview),
+                    'medications'      => $analysis['medications'],
+                    'allergies'        => $analysis['allergies'],
+                    'multiple_people'  => $analysis['patient_identity']['multiple_people_detected'],
+                    'uncertainties'    => $analysis['uncertainties'],
+                ],
+            ]);
 
         } catch (\RuntimeException $e) {
             Log::error('MediCheck transcribe error', ['message' => $e->getMessage()]);
@@ -221,34 +272,53 @@ class MediCheckController extends Controller
     {
         $startedAt = microtime(true);
         $request->validate([
-            'symptoms' => 'required|string|max:2000',
-            'lang'     => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
-            'ui_lang'  => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
+            'symptoms'        => 'required|string|max:2000',
+            'lang'            => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
+            'ui_lang'         => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
+            'submission_id'   => 'nullable|string|max:100',
+            'patient_context' => 'nullable|array',
+            'perspective'     => 'nullable|in:patient,doctor',
         ]);
 
+        if ($cached = $this->checkIdempotency($request)) {
+            return $cached;
+        }
+
         try {
-            $symptoms = trim($request->input('symptoms'));
-            $lang     = $request->input('lang', 'auto');
-            $uiLang   = $request->input('ui_lang');
+            $symptoms       = trim($request->input('symptoms'));
+            $lang           = $request->input('lang', 'auto');
+            $uiLang         = $request->input('ui_lang');
+            $patientContext = is_array($request->input('patient_context')) ? $request->input('patient_context') : [];
+            $perspective    = in_array($request->input('perspective'), ['patient', 'doctor'], true)
+                                ? $request->input('perspective')
+                                : 'patient';
 
             $resolved = $this->resolveLang($lang, $symptoms, $uiLang);
-            // Emergency signs: escalate now and ask nothing.
-            if ($alert = $this->triage->emergencyFromText($symptoms, $resolved)) {
-                return response()->json(['success' => true, 'questions' => [], 'triage' => $alert, 'resolved_lang' => $resolved]);
+            $analysis = $this->analyzer->analyze($symptoms, $patientContext);
+            $activeSymptoms = $analysis['active_patient_text'] !== '' ? $analysis['active_patient_text'] : $symptoms;
+
+            // Emergency signs: escalate now and ask nothing (uses active patient text so third-party past history doesn't false-trigger).
+            if ($alert = $this->triage->emergencyFromText($activeSymptoms, $resolved, $patientContext)) {
+                $body = ['success' => true, 'questions' => [], 'triage' => $alert, 'resolved_lang' => $resolved];
+                $this->storeIdempotency($request, $body);
+                return response()->json($body);
             }
 
             $adaptive = $this->intake->isActive();
             if ($adaptive) {
-                $questions = $this->intake->plan($symptoms, [], $resolved);
-                // AI-written questions only when no complaint group covers the concern.
-                if (!$this->intake->groups($symptoms)) {
+                $questions = $this->intake->plan($symptoms, [], $resolved, $patientContext, $perspective);
+                // AI-written questions only when no complaint group covers the concern
+                // (clinician fast-track skips generic AI filler on standard triage).
+                if (!$this->intake->groups($activeSymptoms) && $perspective !== 'doctor') {
                     try {
                         $extra = $this->screening->generateQuestions($symptoms, $resolved, implode("\n", array_column($questions, 'question')));
-                        $questions = array_merge($questions, array_slice($extra, 0, config('intake.max_ai_questions')));
+                        $extra = array_map(fn ($q) => $q + ['stage' => IntakeService::STAGE_CLINICAL, 'stage_key' => 'clinical'], array_slice($extra, 0, config('intake.max_ai_questions')));
+                        $questions = array_merge($questions, $extra);
                     } catch (\RuntimeException $e) {
                         Log::warning('MediCheck screen: follow-up questions unavailable', ['message' => $e->getMessage()]);
                     }
                 }
+                $stageSummary = $this->intake->stageSummary($questions);
             } elseif ($this->triage->isActive()) {
                 // The safety questions do not depend on the AI service being up.
                 try {
@@ -257,31 +327,49 @@ class MediCheckController extends Controller
                     Log::warning('MediCheck screen: follow-up questions unavailable', ['message' => $e->getMessage()]);
                     $generated = [];
                 }
-                $questions = array_merge($this->triage->questions($resolved), $generated);
+                $questions = array_merge(
+                    array_map(fn ($q) => $q + ['stage' => $q['triage_key'] === 'red_flags' ? 1 : ($q['triage_key'] === 'risk' ? 3 : 2)], $this->triage->questions($resolved)),
+                    array_map(fn ($q) => $q + ['stage' => 2], $generated)
+                );
+                $stageSummary = $this->intake->stageSummary($questions);
             } else {
-                $questions = $this->screening->generateQuestions($symptoms, $resolved);
+                $questions = array_map(fn ($q) => $q + ['stage' => 2], $this->screening->generateQuestions($symptoms, $resolved));
+                $stageSummary = $this->intake->stageSummary($questions);
             }
-            $questions[] = $this->roleQuestion($resolved);
+            // Perspective is chosen at the start of intake (defaults safely to patient)
+            // and can be switched on the results page without repeating the assessment.
 
             AnalyticsRecorder::medicheck($request, 'screen', [
                 'questions_generated' => count($questions),
+                'perspective' => $perspective,
                 'success'     => true,
                 'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
 
-            return response()->json([
-                'success'       => true,
-                'questions'     => $questions,
-                'resolved_lang' => $resolved,
-            ] + ($adaptive ? ['adaptive' => true] : []));
+            $body = [
+                'success'        => true,
+                'questions'      => $questions,
+                'resolved_lang'  => $resolved,
+                'known'          => $adaptive ? $this->intake->known($symptoms, $patientContext) : [],
+                'input_analysis' => $this->summarizeAnalysis($analysis, $patientContext),
+                'perspective'    => $perspective,
+                'stage_summary'  => $stageSummary,
+            ] + ($adaptive ? ['adaptive' => true] : []);
+
+            $this->storeIdempotency($request, $body);
+
+            return response()->json($body);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->releaseIdempotency($request);
             return response()->json(['error' => $e->errors()], 422);
         } catch (\RuntimeException $e) {
+            $this->releaseIdempotency($request);
             Log::error('MediCheck screen error', ['message' => $e->getMessage()]);
             AnalyticsRecorder::medicheck($request, 'screen', ['success' => false, 'error_code' => 'ai_unavailable']);
             return response()->json(['error' => 'AI service is temporarily unavailable. Please try again in a moment.'], 503);
         } catch (\Exception $e) {
+            $this->releaseIdempotency($request);
             Log::error('MediCheck screen unexpected error', ['message' => $e->getMessage()]);
             AnalyticsRecorder::medicheck($request, 'screen', ['success' => false, 'error_code' => 'unexpected']);
             return response()->json(['error' => 'An unexpected error occurred. Please try again.'], 500);
@@ -297,32 +385,49 @@ class MediCheckController extends Controller
         abort_unless($this->intake->isActive(), 404);
 
         $data = $request->validate([
-            'symptoms'      => 'required|string|max:2000',
-            'lang'          => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
-            'ui_lang'       => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
-            'qa'            => 'nullable|array|max:15',
-            'qa.*.question' => 'nullable|string|max:1000',
-            'qa.*.answer'   => 'nullable|string|max:2000',
-            'triage'        => 'nullable|array',
+            'symptoms'        => 'required|string|max:2000',
+            'lang'            => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
+            'ui_lang'         => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
+            'qa'              => 'nullable|array|max:15',
+            'qa.*.id'         => 'nullable|string|max:60',
+            'qa.*.type'       => 'nullable|string|max:60',
+            'qa.*.question'   => 'nullable|string|max:1000',
+            'qa.*.answer'     => 'nullable|string|max:2000',
+            'triage'          => 'nullable|array',
+            'patient_context' => 'nullable|array',
+            'perspective'     => 'nullable|in:patient,doctor',
         ]);
 
         $symptoms = trim($data['symptoms']);
+        $patientContext = is_array($data['patient_context'] ?? null) ? $data['patient_context'] : [];
+        $perspective    = in_array($data['perspective'] ?? 'patient', ['patient', 'doctor'], true)
+                            ? ($data['perspective'] ?? 'patient')
+                            : 'patient';
         $lang = $this->resolveLang($data['lang'] ?? 'auto', $symptoms, $data['ui_lang'] ?? null);
-        $answers = $this->intakeAnswers($request, $symptoms);
+        $answers = $this->intakeAnswers($request, $symptoms, $patientContext);
 
-        if ($alert = $this->triage->emergencyFromAnswers($symptoms, $data['qa'] ?? [], $answers, $lang)) {
+        if ($alert = $this->triage->emergencyFromAnswers($symptoms, $data['qa'] ?? [], $answers, $lang, $patientContext)) {
             return response()->json(['success' => true, 'questions' => [], 'triage' => $alert]);
         }
 
-        return response()->json(['success' => true, 'questions' => $this->intake->plan($symptoms, $answers, $lang)]);
+        $plan = $this->intake->plan($symptoms, $answers, $lang, $patientContext, $perspective);
+        $analysis = $this->analyzer->analyze($symptoms, $patientContext);
+        return response()->json([
+            'success'        => true,
+            'questions'      => $plan,
+            'known'          => $this->intake->known($symptoms, $patientContext),
+            'input_analysis' => $this->summarizeAnalysis($analysis, $patientContext),
+            'stage_summary'  => $this->intake->stageSummary($plan),
+            'perspective'    => $perspective,
+        ]);
     }
 
-    private function intakeAnswers(Request $request, string $symptoms): array
+    private function intakeAnswers(Request $request, string $symptoms, array $patientContext = []): array
     {
         $answers = $request->input('triage');
         $answers = is_array($answers) ? $answers : [];
 
-        return $this->intake->isActive() ? $answers + $this->intake->known($symptoms) : $answers;
+        return $this->intake->isActive() ? $answers + $this->intake->known($symptoms, $patientContext) : $answers;
     }
 
     /**
@@ -334,49 +439,76 @@ class MediCheckController extends Controller
     {
         $startedAt = microtime(true);
         $request->validate([
-            'symptoms'      => 'required|string|max:2000',
-            'qa'            => 'nullable|array|max:15',
-            'qa.*.question' => 'nullable|string|max:1000',
-            'qa.*.answer'   => 'nullable|string|max:2000',
-            'role'          => 'required|in:doctor,patient',
-            'lang'          => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
-            'ui_lang'       => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
-            'triage'           => 'nullable|array',
-            'triage.red_flags' => 'nullable|array|max:20',
+            'symptoms'           => 'required|string|max:2000',
+            'qa'                 => 'nullable|array|max:15',
+            'qa.*.id'            => 'nullable|string|max:60',
+            'qa.*.type'          => 'nullable|string|max:60',
+            'qa.*.question'      => 'nullable|string|max:1000',
+            'qa.*.answer'        => 'nullable|string|max:2000',
+            'role'               => 'nullable|in:doctor,patient',
+            'perspective'        => 'nullable|in:doctor,patient',
+            'lang'               => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru,auto',
+            'ui_lang'            => 'nullable|in:en,id,ja,es,zh,ar,fr,de,ko,pt,ru',
+            'submission_id'      => 'nullable|string|max:100',
+            'patient_context'    => 'nullable|array',
+            'triage'             => 'nullable|array',
+            'triage.red_flags'   => 'nullable|array|max:20',
             'triage.red_flags.*' => 'string|max:40',
-            'triage.age'       => 'nullable|string|max:20',
-            'triage.duration'  => 'nullable|string|max:20',
-            'triage.risk'      => 'nullable|array|max:5',
-            'triage.risk.*'    => 'string|max:20',
-            'triage.severity'  => 'nullable|string|max:20',
-            'triage.associated' => 'nullable|array|max:20',
-            'triage.associated.*' => 'string|max:40',
+            'triage.age'         => 'nullable|string|max:20',
+            'triage.duration'    => 'nullable|string|max:20',
+            'triage.risk'        => 'nullable|array|max:5',
+            'triage.risk.*'      => 'string|max:20',
+            'triage.severity'    => 'nullable|string|max:20',
+            'triage.associated'  => 'nullable|array|max:20',
+            'triage.associated.*'=> 'string|max:40',
+            'triage.patient_identity' => 'nullable|string|max:40',
+            'triage.clarify'          => 'nullable|string|max:40',
+            'classification'          => 'nullable|in:medi_check,medi_combo',
+            'facts_data'              => 'nullable|array',
         ]);
 
+        if ($cached = $this->checkIdempotency($request)) {
+            return $cached;
+        }
+
         try {
-            $symptoms     = trim($request->input('symptoms'));
-            $role         = $request->input('role');
-            $lang         = $request->input('lang', 'auto');
-            $uiLang       = $request->input('ui_lang');
-            $qa           = $request->input('qa', []);
+            $symptoms       = trim($request->input('symptoms'));
+            $role           = $request->input('role') ?: $request->input('perspective') ?: 'patient';
+            $lang           = $request->input('lang', 'auto');
+            $uiLang         = $request->input('ui_lang');
+            $qa             = $request->input('qa', []);
+            $patientContext = is_array($request->input('patient_context')) ? $request->input('patient_context') : [];
+            $triageInput    = is_array($request->input('triage')) ? $request->input('triage') : [];
+            if (!empty($triageInput['patient_identity']) && empty($patientContext['patient_relation'])) {
+                $patientContext['patient_relation'] = $triageInput['patient_identity'];
+            }
+            if (!empty($triageInput['age']) && empty($patientContext['age'])) {
+                $patientContext['age'] = $triageInput['age'];
+            }
+
             $resolvedLang = $this->resolveLang($lang, $symptoms, $uiLang);
+            $analysis = $this->analyzer->analyze($symptoms, $patientContext);
+            $intakeAnswers = $this->intakeAnswers($request, $symptoms, $patientContext);
 
             $triage = $this->triage->isActive()
-                ? $this->triage->assess($symptoms, $qa ?? [], $this->intakeAnswers($request, $symptoms), $resolvedLang)
+                ? $this->triage->assess($symptoms, $qa ?? [], $intakeAnswers, $resolvedLang, $patientContext)
                 : null;
             // An emergency returns at once, without waiting for the written conclusion.
             if (($triage['category'] ?? null) === 'emergency') {
                 AnalyticsRecorder::medicheck($request, 'conclude', ['role' => $role, 'success' => true]);
 
-                return response()->json(['success' => true, 'data' => [
+                $body = ['success' => true, 'data' => [
                     'symptoms' => $symptoms, 'lang' => $resolvedLang, 'role' => $role, 'qa' => $qa,
                     'conclusion' => ['mode' => $role, 'triage' => $triage], 'timestamp' => now()->toISOString(),
-                ]]);
+                ]];
+                $this->storeIdempotency($request, $body);
+                return response()->json($body);
             }
 
             $grounding = $this->evidence->ground($symptoms . "\n" . implode("\n", array_filter(array_column($qa, 'answer'))));
             $reference = trim($grounding['block'] . "\n\n" . $this->quality->rules($triage));
-            $conclusion = $this->screening->conclude($symptoms, $qa, $role, $resolvedLang, $reference);
+            $structuredContext = $this->formatStructuredContext($analysis, $patientContext, $triageInput);
+            $conclusion = $this->screening->conclude($symptoms, $qa, $role, $resolvedLang, $reference, $structuredContext);
 
             if ($triage) {
                 $conclusion['triage'] = $triage;
@@ -403,20 +535,31 @@ class MediCheckController extends Controller
                 $conclusion['quality'] = $report;
             }
 
+            $classification = $request->input('classification', 'medi_check');
+            $factsData      = is_array($request->input('facts_data')) ? $request->input('facts_data') : null;
+
             $result = [
-                'symptoms'   => $symptoms,
-                'lang'       => $resolvedLang,
-                'role'       => $role,
-                'qa'         => $qa,
-                'conclusion' => $conclusion,
-                'timestamp'  => now()->toISOString(),
+                'classification'  => $classification,
+                'symptoms'        => $symptoms,
+                'lang'            => $resolvedLang,
+                'role'            => $role,
+                'qa'              => $qa,
+                'patient_context' => $this->summarizeAnalysis($analysis, $patientContext),
+                'conclusion'      => $conclusion,
+                'timestamp'       => now()->toISOString(),
             ];
+            if ($factsData !== null) {
+                $result['facts_data'] = $factsData;
+            }
 
             // ── Save to session history (max 5) ─────────────────────────────────
             $history = session('medicheck_history', []);
             array_unshift($history, [
                 'id'               => (string) Str::uuid(),
                 'timestamp'        => now()->format('Y-m-d H:i:s'),
+                'classification'   => $classification,
+                'role'             => $role,
+                'urgency'          => $triage['category'] ?? null,
                 'symptoms_preview' => Str::limit($symptoms, 80),
                 'conditions'       => $role === 'doctor'
                     ? collect($conclusion['differential'] ?? [])->pluck('name')->take(2)->all()
@@ -432,15 +575,21 @@ class MediCheckController extends Controller
                 'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
 
-            return response()->json(['success' => true, 'data' => $result]);
+            $body = ['success' => true, 'data' => $result];
+            $this->storeIdempotency($request, $body);
+
+            return response()->json($body);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->releaseIdempotency($request);
             return response()->json(['error' => $e->errors()], 422);
         } catch (\RuntimeException $e) {
+            $this->releaseIdempotency($request);
             Log::error('MediCheck conclude error', ['message' => $e->getMessage()]);
             AnalyticsRecorder::medicheck($request, 'conclude', ['success' => false, 'error_code' => 'ai_unavailable']);
             return response()->json(['error' => 'AI service is temporarily unavailable. Please try again in a moment.'], 503);
         } catch (\Exception $e) {
+            $this->releaseIdempotency($request);
             Log::error('MediCheck conclude unexpected error', ['message' => $e->getMessage()]);
             AnalyticsRecorder::medicheck($request, 'conclude', ['success' => false, 'error_code' => 'unexpected']);
             return response()->json(['error' => 'An unexpected error occurred. Please try again.'], 500);
@@ -534,41 +683,55 @@ class MediCheckController extends Controller
     /**
      * Attach db_url / db_found to each AI-recommended drug by matching against
      * the local Drug table, then the FDA table, then a search fallback.
+     * Fails safely so a database lookup issue never blocks the clinical conclusion.
      */
     private function crossReferenceDrugs(array &$drugs): void
     {
+        try {
+            $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
+            $op = $driver === 'pgsql' ? 'ILIKE' : 'LIKE';
+        } catch (\Throwable $e) {
+            $op = 'LIKE';
+        }
+
         foreach ($drugs as &$drug) {
             $name = $drug['name'] ?? '';
             $generic = $drug['generic'] ?? '';
 
             if (empty($name) && empty($generic)) continue;
 
-            // 1. Try local DB
-            $localMatch = Drug::where('name', 'ILIKE', "%{$name}%")
-                ->orWhere('generic_name', 'ILIKE', "%{$generic}%")
-                ->first();
-
-            if ($localMatch) {
-                $drug['db_url'] = route('drugs.show', $localMatch->id);
-                $drug['db_found'] = true;
-                continue;
-            }
-
-            // 2. Try FDA DB (if exists)
-            if (class_exists(FdaDrug::class)) {
-                $fdaMatch = FdaDrug::where('brand_name', 'ILIKE', "%{$name}%")
-                    ->orWhere('generic_name', 'ILIKE', "%{$generic}%")
+            try {
+                // 1. Try local DB
+                $localMatch = Drug::where('name', $op, "%{$name}%")
+                    ->when($generic !== '', fn ($q) => $q->orWhere('generic_name', $op, "%{$generic}%"))
                     ->first();
 
-                if ($fdaMatch) {
-                    $drug['db_url'] = route('drugs.show_fda', $fdaMatch->slug);
+                if ($localMatch) {
+                    $drug['db_url'] = route('drugs.show', $localMatch->id);
                     $drug['db_found'] = true;
                     continue;
                 }
+
+                // 2. Try FDA DB (if exists)
+                if (class_exists(FdaDrug::class)) {
+                    $fdaMatch = FdaDrug::where('brand_name', $op, "%{$name}%")
+                        ->when($generic !== '', fn ($q) => $q->orWhere('generic_name', $op, "%{$generic}%"))
+                        ->first();
+
+                    if ($fdaMatch) {
+                        $drug['db_url'] = route('drugs.show_fda', $fdaMatch->slug);
+                        $drug['db_found'] = true;
+                        continue;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('MediCheck crossReferenceDrugs unavailable', ['message' => $e->getMessage()]);
             }
 
-            // 3. Fallback
-            $drug['db_url'] = route('drugs.search', ['q' => $name]);
+            // 3. Fallback search URL
+            $drug['db_url'] = \Illuminate\Support\Facades\Route::has('drugs.search')
+                ? route('drugs.search', ['q' => $name ?: $generic])
+                : '/search?q=' . urlencode($name ?: $generic);
             $drug['db_found'] = false;
         }
     }
@@ -585,6 +748,9 @@ class MediCheckController extends Controller
         $list = array_map(fn($h) => [
             'id'               => $h['id'],
             'timestamp'        => $h['timestamp'],
+            'classification'   => $h['classification'] ?? ($h['result']['classification'] ?? 'medi_check'),
+            'role'             => $h['role'] ?? ($h['result']['role'] ?? 'patient'),
+            'urgency'          => $h['urgency'] ?? ($h['result']['conclusion']['triage']['category'] ?? null),
             'symptoms_preview' => $h['symptoms_preview'],
             'conditions'       => $h['conditions'],
         ], $history);
@@ -606,5 +772,134 @@ class MediCheckController extends Controller
             }
         }
         return response()->json(['error' => 'History item not found.'], 404);
+    }
+
+    // ── Clinical Safety, Attribution & Idempotency Helpers ─────────────────────
+
+    private function idempotencyCacheKey(Request $request): ?string
+    {
+        $key = $request->header('X-Idempotency-Key') ?: $request->input('submission_id');
+        if (!is_string($key) || trim($key) === '') {
+            return null;
+        }
+        $session = $request->hasSession() ? $request->session()->getId() : '';
+
+        return 'medicheck:idem:' . sha1($request->path() . '|' . $session . '|' . trim($key));
+    }
+
+    private function checkIdempotency(Request $request)
+    {
+        $cacheKey = $this->idempotencyCacheKey($request);
+        if (!$cacheKey) {
+            return null;
+        }
+
+        $existing = Cache::get($cacheKey);
+        if (is_array($existing)) {
+            if (($existing['_state'] ?? null) === 'in_flight') {
+                return response()->json([
+                    'error'     => 'Your request is already being processed. Please wait.',
+                    'duplicate' => true,
+                ], 409);
+            }
+            return response()->json($existing['body']);
+        }
+
+        // Atomically reserve in-flight slot if not yet present
+        if (!Cache::add($cacheKey, ['_state' => 'in_flight'], now()->addSeconds(90))) {
+            $retry = Cache::get($cacheKey);
+            if (is_array($retry) && ($retry['_state'] ?? null) !== 'in_flight') {
+                return response()->json($retry['body']);
+            }
+            return response()->json([
+                'error'     => 'Your request is already being processed. Please wait.',
+                'duplicate' => true,
+            ], 409);
+        }
+
+        return null;
+    }
+
+    private function storeIdempotency(Request $request, array $body): void
+    {
+        $cacheKey = $this->idempotencyCacheKey($request);
+        if ($cacheKey) {
+            Cache::put($cacheKey, ['_state' => 'done', 'body' => $body], now()->addMinutes(10));
+        }
+    }
+
+    private function releaseIdempotency(Request $request): void
+    {
+        $cacheKey = $this->idempotencyCacheKey($request);
+        if ($cacheKey) {
+            Cache::forget($cacheKey);
+        }
+    }
+
+    private function summarizeAnalysis(array $analysis, array $patientContext = []): array
+    {
+        return [
+            'patient_identity'  => $analysis['patient_identity'],
+            'patient_age_group' => $analysis['patient_age_group'],
+            'non_patient_notes' => $analysis['non_patient_notes'],
+            'historical_notes'  => $analysis['historical_notes'],
+            'uncertainties'     => $analysis['uncertainties'],
+            'contradictions'    => $analysis['contradictions'],
+            'medications'       => $analysis['medications'],
+            'allergies'         => $analysis['allergies'],
+            'allergies_status'  => $patientContext['allergies_status'] ?? (!empty($analysis['allergies']) ? 'reported' : 'not_reported'),
+            'conditions'        => $patientContext['conditions'] ?? null,
+        ];
+    }
+
+    private function formatStructuredContext(array $analysis, array $patientContext, array $triageInput): string
+    {
+        $lines = ['STRUCTURED CLINICAL CONTEXT (preserve attribution, negation, uncertainty, and verification state):'];
+        $identity = $analysis['patient_identity'];
+        $lines[] = '- Patient subject: ' . ($identity['subject'] ?? 'unknown')
+            . ' (submitter is patient: ' . ($identity['submitter_is_patient'] === true ? 'yes' : ($identity['submitter_is_patient'] === false ? 'no / caregiver' : 'unknown')) . ')';
+
+        $age = $triageInput['age'] ?? $patientContext['age'] ?? $analysis['patient_age_group'] ?? null;
+        $lines[] = '- Patient age group: ' . ($age ?: 'Not provided (do NOT assume)');
+
+        if (!empty($analysis['medications'])) {
+            $medStr = array_map(function ($m) {
+                $tag = $m['verified'] ? 'verified catalog match' : 'manual/unverified — confirm with patient';
+                $dose = !empty($m['dose']) ? " {$m['dose']}" : '';
+                return "{$m['name']}{$dose} [{$m['status']}; {$tag}]";
+            }, $analysis['medications']);
+            $lines[] = '- Medications: ' . implode('; ', $medStr);
+        } else {
+            $lines[] = '- Medications: Not reported (do NOT assume none)';
+        }
+
+        $allergyStatus = $patientContext['allergies_status'] ?? null;
+        if (!empty($analysis['allergies'])) {
+            $alStr = array_map(fn ($a) => $a['allergen'] . (!empty($a['reaction']) ? " ({$a['reaction']})" : '') . ($a['verified'] ? ' [catalog]' : ' [manual/unverified]'), $analysis['allergies']);
+            $lines[] = '- Allergies: ' . implode('; ', $alStr);
+        } elseif ($allergyStatus === 'none_known') {
+            $lines[] = '- Allergies: Explicitly reported as No Known Allergies';
+        } else {
+            $lines[] = '- Allergies: Not reported / Unknown (do NOT assume no allergies)';
+        }
+
+        if (!empty($patientContext['conditions'])) {
+            $cond = is_array($patientContext['conditions']) ? implode(', ', $patientContext['conditions']) : (string) $patientContext['conditions'];
+            $lines[] = '- Patient health history: ' . $cond;
+        }
+        if (!empty($analysis['non_patient_notes'])) {
+            $lines[] = '- NON-PATIENT / OTHER PERSON CONTEXT (do NOT attribute to patient): ' . implode(' | ', $analysis['non_patient_notes']);
+        }
+        if (!empty($analysis['historical_notes'])) {
+            $lines[] = '- PAST RESOLVED HISTORY (not active symptoms): ' . implode(' | ', $analysis['historical_notes']);
+        }
+        if (!empty($analysis['uncertainties'])) {
+            $lines[] = '- Uncertainties expressed: ' . implode(' | ', $analysis['uncertainties']);
+        }
+        if (!empty($analysis['contradictions'])) {
+            $lines[] = '- Contradictions detected (note carefully): ' . implode(' | ', array_column($analysis['contradictions'], 'detail'));
+        }
+
+        return implode("\n", $lines);
     }
 }

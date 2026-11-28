@@ -6,7 +6,7 @@ return [
 
     // Public community servers with usage limits. Use your own or a paid service before real traffic.
     'overpass_urls' => array_filter(explode(',', env('FACILITIES_OVERPASS_URLS',
-        'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter'))),
+        'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.private.coffee/api/interpreter'))),
     'geocoder_url' => env('FACILITIES_GEOCODER_URL', 'https://nominatim.openstreetmap.org/search'),
     // Sent to the map services. Add a contact address here if their policy requires one.
     'user_agent' => env('FACILITIES_USER_AGENT', 'healthcare-facility-finder/1.0'),
@@ -14,8 +14,8 @@ return [
     'radius_km'   => [2, 5, 10, 20],
     'default_radius_km' => 5,
     'max_results' => 30,
-    // Largest number of map elements read for one area.
-    'fetch_limit' => 1500,
+    // Largest number of map elements read for one area (kept balanced for fast Overpass response).
+    'fetch_limit' => 500,
     'fresh_hours' => 24,
     // An older copy is still shown, with its date, if the map service is down.
     'keep_days'   => 14,

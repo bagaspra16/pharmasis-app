@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // ClinicalInputAnalyzer is a pure deterministic PHP class — no external deps.
+        $this->app->singleton(\App\Services\Intake\ClinicalInputAnalyzer::class);
     }
 
     /**
