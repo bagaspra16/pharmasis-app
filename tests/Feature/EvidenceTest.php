@@ -212,4 +212,31 @@ class EvidenceTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data' => ['evidence' => ['status', 'claims', 'sources', 'summary', 'labels']]]);
     }
+
+    public function test_drug_detail_view_renders_sections_cleanly(): void
+    {
+        $drug = \App\DTOs\DrugDTO::fromArray([
+            'id' => 'fda-ibuprofen',
+            'slug' => 'ibuprofen',
+            'name' => 'Ibuprofen',
+            'generic_name' => 'Ibuprofen',
+            'drug_class' => 'NSAID',
+            'uses' => 'Pain relief and fever reduction.',
+            'warnings' => 'Do not exceed 3200 mg daily.',
+            'dosage' => '200 mg every 4 to 6 hours.',
+            'side_effects' => 'Stomach upset.',
+            'interactions' => 'Avoid concurrent aspirin.',
+            'before_taking' => '',
+            'risk_level' => 'moderate',
+            'effective_date' => '2025-01-01',
+            'url' => 'https://open.fda.gov',
+            'source' => 'OpenFDA',
+        ]);
+
+        $html = view('drugs.show', ['drug' => $drug, 'fdaMode' => true])->render();
+
+        $this->assertStringContainsString('Uses &amp; Indications', $html);
+        $this->assertStringContainsString('Label effective 2025-01-01.', $html);
+        $this->assertStringNotContainsString('@php', $html);
+    }
 }

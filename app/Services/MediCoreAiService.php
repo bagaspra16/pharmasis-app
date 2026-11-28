@@ -209,7 +209,7 @@ class MediCoreAiService
               . '"detected_entities":{"symptoms":[],"medications":[],"medical_concepts":[]},'
               . '"summary_title":"Short descriptive title of the topic (max 8 words)",'
               . '"is_emergency":false,'
-              . '"emergency_message":"Only fill if is_emergency=true: clear instructions to call emergency services immediately, without phone numbers"}'
+              . '"emergency_message":"Only fill if is_emergency=true: calm, direct clinical instructions to contact emergency services immediately, without phone numbers, emojis, or exclamation marks"}'
             ],
         ], ['temperature' => 0.1, 'max_tokens' => 1500, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 
@@ -287,6 +287,8 @@ class MediCoreAiService
     private function buildEmergencyPayload(array $classifyResult, string $lang, ?array $triage = null): array
     {
         $isId = $lang === 'id';
+        $rawMessage = (string) ($classifyResult['emergency_message'] ?? '');
+        $cleanMessage = trim((string) preg_replace('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', '', $rawMessage));
 
         return [
             'classification'   => 'emergency_alert',
@@ -295,16 +297,16 @@ class MediCoreAiService
             'summary_title'    => $isId ? 'Kondisi Darurat Medis Terdeteksi' : 'Medical Emergency Detected',
             'is_emergency'     => true,
             'emergency_alert'  => [
-                'title'         => $isId ? '🚨 SEGERA Hubungi Layanan Darurat' : '🚨 Contact Emergency Services IMMEDIATELY',
-                'message'       => $classifyResult['emergency_message'] ?? (
+                'title'         => $isId ? 'Penanganan Gawat Darurat Diperlukan' : 'Immediate Emergency Care Required',
+                'message'       => $cleanMessage !== '' ? $cleanMessage : (
                     $isId
-                    ? 'Gejala yang Anda laporkan mengindikasikan potensi kondisi medis darurat. Harap segera hubungi layanan darurat atau menuju IGD rumah sakit terdekat.'
-                    : 'The symptoms you reported indicate a potential medical emergency. Please contact emergency services or proceed to the nearest emergency department immediately.'
+                    ? 'Gejala yang Anda laporkan mengindikasikan potensi kondisi medis darurat. Segera hubungi layanan gawat darurat atau menuju IGD rumah sakit terdekat.'
+                    : 'The symptoms you reported indicate a potential medical emergency. Contact emergency services or proceed to the nearest emergency department immediately.'
                 ),
                 'emergency_numbers' => ['id' => '119', 'international' => '112'],
                 'actions'           => $isId
-                    ? ['Hubungi 119 (Indonesia)', 'Pergi ke UGD terdekat', 'Minta seseorang menemani Anda']
-                    : ['Call 112 or local emergency number', 'Go to nearest Emergency Room', 'Do not drive alone'],
+                    ? ['Hubungi layanan gawat darurat setempat atau IGD terdekat', 'Segera menuju unit gawat darurat tanpa menunda', 'Jangan berkendara sendiri; minta orang terdekat mendampingi']
+                    : ['Call your local emergency number immediately', 'Proceed to the nearest Emergency Department', 'Do not drive yourself; have someone stay with you'],
             ],
             'ui_route' => [
                 'show_fact_card'      => false,

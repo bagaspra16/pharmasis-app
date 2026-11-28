@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth" style="overscroll-behavior: none;">
+<html lang="id" class="scroll-smooth">
 
 <head>
     <meta charset="UTF-8">
@@ -151,37 +151,35 @@
             --glass-tint: rgba(62,174,177,0.05);
         }
 
-        /* ── Transparent White Glassmorphic Scrollbar ── */
+        /* ── Subtle Glassmorphic Scrollbar (visible on light & dark surfaces) ── */
         * {
             scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.6) rgba(255, 255, 255, 0.08);
+            scrollbar-color: rgba(15, 118, 110, 0.28) transparent;
         }
         ::-webkit-scrollbar {
             width: 10px;
             height: 10px;
         }
         ::-webkit-scrollbar-track {
-            background: rgba(255, 255, 255, 0.08);
+            background: transparent;
             border-radius: 9999px;
         }
         ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.52);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 2px solid rgba(255, 255, 255, 0.85);
+            background: rgba(11, 40, 42, 0.22);
+            border: 2px solid transparent;
+            background-clip: content-box;
             border-radius: 9999px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 1px 2px rgba(255, 255, 255, 0.9);
-            transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            transition: background 0.2s ease;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.82);
-            border-color: #ffffff;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.95), inset 0 1px 3px rgba(255, 255, 255, 1);
+            background: rgba(13, 148, 136, 0.48);
+            border: 2px solid transparent;
+            background-clip: content-box;
         }
         ::-webkit-scrollbar-thumb:active {
-            background: rgba(255, 255, 255, 0.95);
-            border-color: #ffffff;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+            background: rgba(13, 148, 136, 0.68);
+            border: 2px solid transparent;
+            background-clip: content-box;
         }
         ::-webkit-scrollbar-corner {
             background: transparent;
@@ -428,13 +426,49 @@
             .glass-hover { transition: none !important; }
         }
 
-        /* ── Hard scroll lock ── */
-        body {
-            overscroll-behavior: none;
+        /* ── Prevent horizontal rubber-band without locking vertical scroll ── */
+        html, body {
+            overflow-x: clip;
         }
         #scroll-wrapper {
-            overscroll-behavior: none;
-            -webkit-overflow-scrolling: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* ── Pharmasis Dossier Card System ──
+           Used by triage-card.blade.php and emergency panels.
+           dossier-tab-ear: the small raised tab that sits above the card sheet,
+           giving the "manila folder" / clinical dossier document look.
+           dossier-binder-sheet: the main card body — white glass surface
+           with Pharmasis glass-morphism styling. ── */
+        .dossier-tab-ear {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 1rem 0.55rem;
+            background: var(--glass-bg-strong, rgba(255,255,255,0.88));
+            border: 1px solid var(--glass-border, rgba(255,255,255,0.72));
+            border-bottom: none;
+            border-radius: 0.6rem 0.6rem 0 0;
+            box-shadow:
+                0 -2px 8px rgba(11,40,42,0.04),
+                0 1px 0 rgba(255,255,255,0.95) inset;
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
+        }
+        .dossier-tab-ear.active {
+            background: rgba(255,255,255,0.96);
+            border-color: rgba(226,232,240,0.9);
+        }
+        .dossier-binder-sheet {
+            background: rgba(255,255,255,0.94);
+            backdrop-filter: blur(24px) saturate(150%);
+            -webkit-backdrop-filter: blur(24px) saturate(150%);
+            border: 1px solid rgba(226,232,240,0.85);
+            border-radius: 0 0.85rem 0.85rem 0.85rem;
+            box-shadow:
+                0 20px 48px rgba(15,23,42,0.07),
+                0 4px 16px rgba(15,23,42,0.04),
+                0 1px 0 rgba(255,255,255,0.95) inset;
         }
 
     </style>
@@ -467,7 +501,7 @@
     </script>
 </head>
 
-<body class="font-body bg-[#f7fcfc] text-ink-800 antialiased selection:bg-primary/20 selection:text-ink-900 flex flex-col h-screen overflow-hidden">
+<body class="font-body bg-[#f7fcfc] text-ink-800 antialiased selection:bg-primary/20 selection:text-ink-900 flex flex-col min-h-screen overflow-x-clip">
 
     {{-- Ambient page-wide glass tint backdrop --}}
     <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
@@ -755,8 +789,8 @@
     </div>
 
 
-    {{-- Scrollable Content Area --}}
-    <div class="flex-1 overflow-y-auto relative" id="scroll-wrapper">
+    {{-- Page Content Area (natural document scroll) --}}
+    <div class="flex-1 relative" id="scroll-wrapper">
 
     {{-- Page Content --}}
     <main>
@@ -821,25 +855,32 @@
     </div>{{-- /scroll-wrapper --}}
 
     <script>
-        /* ── Navbar scroll detection inside wrapper ── */
+        /* ── Navbar scroll detection (window + wrapper fallback) ── */
         document.addEventListener('DOMContentLoaded', () => {
             const wrapper = document.getElementById('scroll-wrapper');
             const navShell = document.getElementById('nav-shell');
-            if (!wrapper || !navShell) return;
+            if (!navShell) return;
             let ticking = false;
             const threshold = 16;
             function update() {
-                const isScrolled = wrapper.scrollTop > threshold;
+                const scrollTop = Math.max(
+                    window.scrollY || 0,
+                    document.documentElement.scrollTop || 0,
+                    wrapper ? wrapper.scrollTop : 0
+                );
+                const isScrolled = scrollTop > threshold;
                 if (navShell.classList.contains('is-floating') !== isScrolled) {
                     navShell.classList.toggle('is-floating', isScrolled);
                 }
                 ticking = false;
             }
-            wrapper.addEventListener('scroll', () => {
+            const onScroll = () => {
                 if (ticking) return;
                 ticking = true;
                 requestAnimationFrame(update);
-            }, { passive: true });
+            };
+            window.addEventListener('scroll', onScroll, { passive: true });
+            if (wrapper) wrapper.addEventListener('scroll', onScroll, { passive: true });
             update();
         });
 

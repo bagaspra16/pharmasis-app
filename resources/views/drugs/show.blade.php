@@ -143,7 +143,9 @@ $riskColor = $riskColors[$riskLevel] ?? $riskColors['minor'];
                         </svg>
                         <span x-text="isBookmarked('{{ $drug->id }}') ? 'Bookmarked' : 'Bookmark'"></span>
                     </button>
-                    @php($labelDate = $fdaMode ? $drug->updated_at_label : null)
+                    @php
+                        $labelDate = $fdaMode ? $drug->updated_at_label : null;
+                    @endphp
                     <p class="w-full text-xs text-slate-500 leading-relaxed">
                         @if($labelDate)
                             Label effective {{ $labelDate }}.

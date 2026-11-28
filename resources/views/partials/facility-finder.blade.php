@@ -40,9 +40,9 @@
     </div>
 
     {{-- Emergency direct dial bar --}}
-    <div class="rounded-xl bg-red-50 border border-red-300 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2" x-show="category === 'emergency'">
-        <p class="text-xs sm:text-sm font-bold text-red-900" x-text="l.emergency_title"></p>
-        <a :href="'tel:' + number" class="inline-block rounded-full bg-red-700 hover:bg-red-800 px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors"
+    <div class="rounded-xl bg-rose-50/80 border border-rose-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2" x-show="category === 'emergency'">
+        <p class="text-xs sm:text-sm font-semibold text-rose-900" x-text="l.emergency_title"></p>
+        <a :href="'tel:' + number" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors"
             x-text="fill(l.call, { number })"></a>
     </div>
 

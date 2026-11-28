@@ -64,6 +64,7 @@
                perspective phase: upfront selector shown BEFORE questions start */
             phase: 'intake',
             screening: false,      // loading (routing + questions)
+            transcribing: false,   // loading voice transcription before intake review
             analyzing: false,      // loading conclusion
             questions: [],
             currentQ: 0,
@@ -82,7 +83,9 @@
             prefetchedFacilities: null,      // transient in-memory IP/GPS + nearest facilities cache (never saved to storage)
             _facilityPrefetchPromise: null,
             _screeningAbort: null,           // AbortController for in-flight startScreening() fetches
+            _replanAbort: null,              // AbortController for in-flight replan() fetch
             _concludeAbort: null,            // AbortController for in-flight runConclude() fetch
+            _perspectiveAbort: null,         // AbortController for in-flight switchPerspective() fetch
             inputAnalysis: null,             // structured analysis from server
             knownFacts: {},                  // server-detected age/duration/severity
             showContextEditor: false,        // collapsible context summary in screening
@@ -211,14 +214,79 @@
             _placeholderTick: null,
 
             get concludeSteps() {
+                const isId = (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id';
+                const elapsed = this.processingElapsed || 0;
+                const aiDetail = elapsed >= 12
+                    ? (isId ? 'Menyusun format laporan klinis akhir — hampir siap...' : 'Finalizing structured clinical dossier — almost ready...')
+                    : (elapsed >= 5
+                        ? (isId ? 'Mengevaluasi diagnosis banding, tanda bahaya & keamanan obat...' : 'Evaluating differentials, red flags & medication safety...')
+                        : (window.PharmasisI18n ? window.PharmasisI18n.t('concluding_step2_detail', 'Differential diagnosis · safety rules · literature grounding') : 'Differential diagnosis · safety rules · literature grounding'));
                 if (window.PharmasisI18n) {
                     return [
-                        { id: 'read',   icon: '1', label: window.PharmasisI18n.t('concluding_step1_label', 'Packaging transcript & clinical context'), detail: window.PharmasisI18n.t('concluding_step1_detail', 'Structured answers · verified patient attribution & exclusions') },
-                        { id: 'reason', icon: '2', label: window.PharmasisI18n.t('concluding_step2_label', 'Running triage, evidence & AI synthesis'), detail: window.PharmasisI18n.t('concluding_step2_detail', 'Clinical reasoning · safety rules · literature grounding') },
-                        { id: 'done',   icon: '3', label: window.PharmasisI18n.t('concluding_step4_label', 'Tailoring report to your perspective'), detail: window.PharmasisI18n.t('concluding_step4_detail', 'Validated JSON · ready to review') },
+                        { id: 'read',   icon: '1', label: window.PharmasisI18n.t('concluding_step1_label', 'Summarizing your answers'), detail: window.PharmasisI18n.t('concluding_step1_detail', 'Structured answers · verified patient attribution & exclusions') },
+                        { id: 'reason', icon: '2', label: window.PharmasisI18n.t('concluding_step2_label', 'Forming clinical analysis'), detail: aiDetail },
+                        { id: 'done',   icon: '3', label: window.PharmasisI18n.t('concluding_step4_label', 'Tailoring report to your perspective'), detail: window.PharmasisI18n.t('concluding_step4_detail', 'Validated schema · report tailored to your role') },
                     ];
                 }
                 return CONCLUDE_STEPS_ID;
+            },
+            get concludeProgressPct() {
+                if (!this.concludeSteps.length) return 0;
+                if (this.completedSteps.length >= this.concludeSteps.length) return 100;
+                if (this.currentStep <= 0) return 22;
+                return 68;
+            },
+            get intakeProgressPct() {
+                return this.screeningStep >= 1 ? 66 : 30;
+            },
+            get facilityPrefetchStatus() {
+                const isId = (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id';
+                if (this.prefetchedFacilities && Array.isArray(this.prefetchedFacilities.results)) {
+                    const count = this.prefetchedFacilities.results.length;
+                    return {
+                        state: 'ready',
+                        label: isId ? `${count} faskes terdekat siap` : `${count} nearby facilities ready`,
+                    };
+                }
+                if (this._facilityPrefetchPromise) {
+                    return {
+                        state: 'loading',
+                        label: isId ? 'Mendeteksi faskes terdekat (IP/perangkat)...' : 'Locating nearest care (IP/device)...',
+                    };
+                }
+                return { state: 'idle', label: '' };
+            },
+
+            stripEmojis(str) {
+                return String(str || '')
+                    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+                    .replace(/\s{2,}/g, ' ')
+                    .trim();
+            },
+            get cleanEmergencyTitle() {
+                const raw = this.stripEmojis(this.mcData?.emergency_alert?.title);
+                if (raw) return raw;
+                const isId = (this.conversationLang || (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en')) === 'id';
+                return isId ? 'Penanganan Gawat Darurat Diperlukan' : 'Immediate Emergency Care Required';
+            },
+            get cleanEmergencyMessage() {
+                const raw = this.stripEmojis(this.mcData?.emergency_alert?.message);
+                if (raw) return raw;
+                const isId = (this.conversationLang || (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en')) === 'id';
+                return isId
+                    ? 'Gejala yang Anda laporkan mengindikasikan potensi kondisi medis darurat. Segera hubungi layanan gawat darurat atau menuju IGD rumah sakit terdekat.'
+                    : 'The symptoms you reported indicate a potential medical emergency. Contact emergency services or proceed to the nearest emergency department immediately.';
+            },
+            get emergencyCallNumber() {
+                if (this.mcData?.triage?.number) return this.mcData.triage.number;
+                if (this.prefetchedFacilities?.fallbackNumber) return this.prefetchedFacilities.fallbackNumber;
+                if (this.mcData?.emergency_alert?.emergency_number) return this.mcData.emergency_alert.emergency_number;
+                const lang = this.conversationLang || (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en');
+                return lang === 'id' ? '119' : (this.mcData?.emergency_alert?.emergency_numbers?.international || '112');
+            },
+            get emergencyCopyLabel() {
+                const isId = (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id';
+                return isId ? 'Salin Panduan Darurat' : 'Copy Emergency Guidance';
             },
 
             get isDoctor() { return (this.role || this.perspective) === 'doctor'; },
@@ -453,6 +521,8 @@
                             if (this.phase === 'result') {
                                 this.scheduleKiosk();
                                 this.$nextTick(() => setTimeout(() => this.scrollToResult('auto'), 100));
+                            } else if (this.phase === 'emergency') {
+                                this.focusEmergencyPanel('auto');
                             }
                         } else {
                             sessionStorage.removeItem('medicheckActiveDraft');
@@ -851,12 +921,19 @@
             ══════════════════════════════════════════════════════════════════ */
             get intakeLoadingSteps() {
                 const isId = (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id';
+                const elapsed = this.processingElapsed || 0;
+                const routeDetail = elapsed >= 4
+                    ? (isId ? 'Memeriksa konteks keluhan & aturan keselamatan klinis...' : 'Checking symptom context & clinical safety thresholds...')
+                    : (isId ? 'Deteksi tanda darurat · atribusi pasien · klasifikasi maksud medis' : 'Red-flag screening · patient attribution · intent classification');
+                const planDetail = elapsed >= 5
+                    ? (isId ? 'Menyelesaikan rencana pertanyaan skrining terstruktur...' : 'Finalizing structured clinical question plan...')
+                    : (isId ? 'Menyesuaikan 1–3 langkah pertanyaan ringkas dengan keluhan Anda' : 'Tailoring compact follow-up steps to your complaint');
                 return isId ? [
-                    { id: 'route', label: 'Analisis keluhan & skrining bahaya', detail: 'Deteksi tanda darurat · atribusi pasien · klasifikasi klinis' },
-                    { id: 'plan',  label: 'Menyusun pertanyaan lanjutan & lokasi faskes', detail: 'Menyesuaikan konteks · memuat fasilitas terdekat dari IP/perangkat' },
+                    { id: 'route', label: 'Analisis keluhan & skrining bahaya', detail: routeDetail },
+                    { id: 'plan',  label: 'Menyusun pertanyaan klinis terfokus', detail: planDetail },
                 ] : [
-                    { id: 'route', label: 'Analyzing complaint & safety check', detail: 'Red-flag screening · patient attribution · intent routing' },
-                    { id: 'plan',  label: 'Preparing focused questions & nearby care', detail: 'Adaptive intake planning · parallel IP/device facility lookup' },
+                    { id: 'route', label: 'Analyzing complaint & safety check', detail: routeDetail },
+                    { id: 'plan',  label: 'Preparing focused clinical questions', detail: planDetail },
                 ];
             },
 
@@ -1032,9 +1109,21 @@
                 this.perspectiveCache = { patient: null, doctor: null };
                 this.role = this.perspective || 'patient';
                 this.cancelKiosk();
+                // Abort any stale request before starting fresh
+                if (this._screeningAbort) {
+                    try { this._screeningAbort.abort(); } catch (e) {}
+                }
                 // Pre-load IP/GPS coordinates + nearest facilities while AI classifies
                 this.prefetchNearbyFacilities('all');
-                this.$nextTick(() => this.scrollToEl('mc-intake-loading', 'smooth'));
+                this.$nextTick(() => {
+                    const el = document.getElementById('mc-intake-loading');
+                    if (el) {
+                        const rect = el.getBoundingClientRect();
+                        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }
+                });
 
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
                 const uiLang = window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en';
@@ -1089,10 +1178,11 @@
                         }
                     }
                 } catch (e) {
-                    if (e.name === 'AbortError') return; // user cancelled — silent exit
+                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled — silent exit
                     classification = 'medi_check';
                     this.mcData = null;
                 }
+                if (signal.aborted) return;
 
                 // ── Step 2: Route based on classification ────────────────────────
                 if (classification === 'emergency_alert') {
@@ -1104,7 +1194,7 @@
                     this.phase = 'emergency';
                     this.pushNavState('emergency', 0);
                     this.persistDraft();
-                    this.$nextTick(() => setTimeout(() => this.scrollToEl('mc-emergency-panel', 'smooth'), 80));
+                    this.focusEmergencyPanel('smooth');
                     return;
                 }
 
@@ -1219,7 +1309,7 @@
                         this.$nextTick(() => setTimeout(() => this.scrollToEl('screening-panel', 'smooth'), 80));
                     }
                 } catch (e) {
-                    if (e.name === 'AbortError') return; // user cancelled — silent exit
+                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled — silent exit
                     this.error = 'Network error. Please try again.';
                     if (classification !== 'medi_combo') this.phase = 'intake';
                 } finally {
@@ -1229,6 +1319,20 @@
                     this.screeningStageText = '';
                     this.screeningStep = 0;
                 }
+            },
+
+            /* Focus and anchor emergency view cleanly below navbar without vertical centering jumps */
+            focusEmergencyPanel(behavior = 'smooth') {
+                this.prefetchNearbyFacilities('emergency');
+                this.$nextTick(() => setTimeout(() => {
+                    const panelId = this.mcData?.triage ? 'mc-triage-panel' : 'mc-emergency-panel';
+                    this.scrollToEl('ceksehat-section', behavior);
+                    const el = document.getElementById(panelId);
+                    if (el) {
+                        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+                        el.focus({ preventScroll: true });
+                    }
+                }, 60));
             },
 
             /* Rule-based emergency: save pre-emergency state so user can safely return without losing answers. */
@@ -1244,7 +1348,7 @@
                 this.phase = 'emergency';
                 this.pushNavState('emergency', this.currentQ);
                 this.persistDraft();
-                this.$nextTick(() => setTimeout(() => this.scrollToEl('mc-triage-panel', 'smooth'), 80));
+                this.focusEmergencyPanel('smooth');
             },
 
             returnFromEmergency(fromPopstate = false) {
@@ -1272,9 +1376,25 @@
                 });
             },
 
+            /* Abort any active AI fetch requests */
+            abortInflightRequests() {
+                ['_screeningAbort', '_replanAbort', '_concludeAbort', '_perspectiveAbort'].forEach(key => {
+                    if (this[key]) {
+                        try { this[key].abort(); } catch (e) {}
+                        this[key] = null;
+                    }
+                });
+            },
+
             /* Reset from medicore/emergency panel back to a clean intake */
             resetMcPanel() {
+                this.abortInflightRequests();
                 this.stopProcessingTimer();
+                this.screening = false;
+                this.transcribing = false;
+                this.analyzing = false;
+                this.replanning = false;
+                this.perspectiveSwitching = false;
                 this.screeningStep = 0;
                 this.prefetchedFacilities = null;
                 this._facilityPrefetchPromise = null;
@@ -1301,19 +1421,14 @@
 
             /* Cancel any active screening cycle (loading, questions, concluding) and reset to clean intake */
             cancelAndReset() {
-                if (this._screeningAbort) {
-                    try { this._screeningAbort.abort(); } catch (e) {}
-                    this._screeningAbort = null;
-                }
-                if (this._concludeAbort) {
-                    try { this._concludeAbort.abort(); } catch (e) {}
-                    this._concludeAbort = null;
-                }
+                this.abortInflightRequests();
                 this.cancelKiosk();
                 this.stopProcessingTimer();
                 this.screening = false;
+                this.transcribing = false;
                 this.analyzing = false;
                 this.replanning = false;
+                this.perspectiveSwitching = false;
                 this.screeningStageText = '';
                 this.screeningStep = 0;
                 this.phase = 'intake';
@@ -1354,16 +1469,47 @@
             /* Start a clean new assessment for normal users WITHOUT reloading or wiping saved history */
             startFreshAssessment() {
                 this.cancelKiosk();
+                this.abortRecordingCleanly();
                 this.resetMcPanel();
                 this.result = null;
                 this.conclusion = null;
                 this.symptoms = '';
                 this.firstPrompt = '';
                 this.error = '';
+                this.lastRetryFn = null;
+                this.activeTab = 'text';
+                this.perspective = 'patient';
+                this.role = 'patient';
+                this.showProfilePanel = false;
+                this.showContextEditor = false;
+                this.showResultTranscript = false;
+                this.drawerOpen = false;
+                this.drawerTitle = '';
+                this.drawerData = null;
+                this.copyFeedback = '';
+                this.medDraft = { name: '', dose: '', status: 'current' };
+                this.medSuggestions = [];
+                this.allergyDraft = { name: '', reaction: '' };
+                this.patientContext = {
+                    patient_relation: 'self',
+                    age: '',
+                    duration: '',
+                    severity: '',
+                    ignored_inferred: [],
+                    medications: [],
+                    allergies: [],
+                    allergies_status: 'unknown',
+                    conditions: '',
+                };
                 localStorage.removeItem('medicheckCurrentResult');
                 localStorage.removeItem('ceksehatCurrentResult');
+                sessionStorage.removeItem('medicheckActiveDraft');
                 this.pushNavState('intake', 0);
-                this.$nextTick(() => this.scrollToEl('ceksehat-section', 'smooth'));
+                this.$nextTick(() => {
+                    const ta = this.$refs?.symptomTextarea;
+                    if (ta) ta.style.height = 'auto';
+                    this.scrollToEl('ceksehat-section', 'smooth');
+                });
             },
 
             /* ══════════════ Phase 2: question stepper ══════════════ */
@@ -1455,6 +1601,11 @@
 
             /* Ask the server to re-plan. Surface errors explicitly instead of failing silently. */
             async replan() {
+                if (this._replanAbort) {
+                    try { this._replanAbort.abort(); } catch (e) {}
+                }
+                this._replanAbort = new AbortController();
+                const replanSignal = this._replanAbort.signal;
                 try {
                     // Send QA through the last question of the current step group
                     const stepEndIdx = this.currentStepGroup ? this.currentStepGroup.endIdx : this.currentQ;
@@ -1474,8 +1625,10 @@
                             patient_context: this.patientContext,
                             perspective: this.perspective || 'patient',
                         }),
+                        signal: replanSignal,
                     });
                     const data = await res.json().catch(() => ({}));
+                    if (replanSignal.aborted) return false;
                     if (!res.ok || !data.success) {
                         this.error = data.error || data.message || 'Could not refresh follow-up questions; continuing with current list.';
                         return true;
@@ -1496,7 +1649,10 @@
                     if (data.known) this.knownFacts = data.known;
                     this.persistDraft();
                 } catch (e) {
+                    if (e.name === 'AbortError' || replanSignal.aborted) return false;
                     this.error = 'Network issue while updating questions. Your answers are preserved.';
+                } finally {
+                    this._replanAbort = null;
                 }
                 return true;
             },
@@ -1558,6 +1714,9 @@
 
                 this.perspectiveSwitching = true;
                 this.error = '';
+                this.startProcessingTimer();
+                this._perspectiveAbort = new AbortController();
+                const perspSignal = this._perspectiveAbort.signal;
                 try {
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
                     const uiLang = window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : (document.documentElement.lang || 'en');
@@ -1578,8 +1737,10 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
                         body: JSON.stringify(payload),
+                        signal: perspSignal,
                     });
                     const data = await res.json().catch(() => ({}));
+                    if (perspSignal.aborted) return;
                     if (res.ok && data.success && data.data) {
                         this.role = targetRole;
                         this.perspective = targetRole;
@@ -1594,8 +1755,11 @@
                         this.error = data.error || data.message || 'Could not switch perspective. Please try again.';
                     }
                 } catch (e) {
+                    if (e.name === 'AbortError' || perspSignal.aborted) return;
                     this.error = 'Network error switching perspective.';
                 } finally {
+                    this._perspectiveAbort = null;
+                    this.stopProcessingTimer();
                     this.perspectiveSwitching = false;
                 }
             },
@@ -1669,7 +1833,7 @@
                 this.prefetchNearbyFacilities(this.recommendedFacilityCategory);
 
                 this.persistDraft();
-                this.$nextTick(() => setTimeout(() => this.scrollToEl('mc-concluding-card', 'smooth'), 80));
+                this.$nextTick(() => setTimeout(() => this.scrollToEl('screening-panel', 'smooth'), 60));
 
                 this._concludeAbort = new AbortController();
                 const concludeSignal = this._concludeAbort.signal;
@@ -1783,6 +1947,20 @@
                 if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') this.mediaRecorder.stop();
                 this.recording = false;
             },
+            abortRecordingCleanly() {
+                if (this.mediaRecorder) {
+                    try { this.mediaRecorder.onstop = null; } catch (e) {}
+                    try {
+                        if (this.mediaRecorder.state !== 'inactive') this.mediaRecorder.stop();
+                    } catch (e) {}
+                    try {
+                        this.mediaRecorder.stream?.getTracks().forEach(t => t.stop());
+                    } catch (e) {}
+                }
+                this.stopWaveform();
+                this.recording = false;
+                this.audioChunks = [];
+            },
             getAudioExt() {
                 const mime = this.mediaRecorder?.mimeType || '';
                 if (mime.includes('ogg')) return 'ogg';
@@ -1792,7 +1970,7 @@
             /* Voice → text via Whisper (POST /medicheck/transcribe), ALWAYS requiring user review & edit before screening. */
             async transcribeAudio() {
                 if (this.audioChunks.length === 0) return;
-                this.screening = true;
+                this.transcribing = true;
                 this.error = '';
                 const blob = new Blob(this.audioChunks, { type: this.mediaRecorder?.mimeType || 'audio/webm' });
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -1824,7 +2002,7 @@
                 } catch (e) {
                     this.error = 'Failed to transcribe audio. Please type your symptoms instead.';
                 } finally {
-                    this.screening = false;
+                    this.transcribing = false;
                 }
             },
             startWaveform(stream) {
@@ -1919,14 +2097,31 @@
                 const el = document.getElementById(id);
                 if (!el) return;
                 const wrapper = document.getElementById('scroll-wrapper');
-                if (wrapper) {
+                const wrapperStyle = wrapper ? window.getComputedStyle(wrapper).overflowY : '';
+                const useWrapper = Boolean(
+                    wrapper &&
+                    (wrapperStyle === 'auto' || wrapperStyle === 'scroll') &&
+                    wrapper.scrollHeight > wrapper.clientHeight + 2
+                );
+                const nav = document.getElementById('nav-shell');
+                const navClearance = (nav ? Math.ceil(nav.getBoundingClientRect().height) : 64) + 16;
+                if (useWrapper) {
                     const elTop = el.getBoundingClientRect().top;
                     const wrapperTop = wrapper.getBoundingClientRect().top;
-                    const offset = Math.max(0, elTop - wrapperTop + wrapper.scrollTop - 24);
+                    if (id === 'ceksehat-section' || id === 'medicheck-output-page') {
+                        const rawOffset = Math.max(0, elTop - wrapperTop + wrapper.scrollTop);
+                        const offset = rawOffset <= 24 ? 0 : rawOffset;
+                        wrapper.scrollTo({ top: offset, behavior: behavior || 'smooth' });
+                        return;
+                    }
+                    const rawOffset = Math.max(0, elTop - wrapperTop + wrapper.scrollTop - navClearance);
+                    const offset = rawOffset <= 24 ? 0 : rawOffset;
                     wrapper.scrollTo({ top: offset, behavior: behavior || 'smooth' });
                 } else {
-                    const y = el.getBoundingClientRect().top + window.scrollY - 20;
-                    window.scrollTo({ top: y, behavior: behavior || 'smooth' });
+                    const rawY = (id === 'ceksehat-section' || id === 'medicheck-output-page')
+                        ? Math.max(0, el.getBoundingClientRect().top + window.scrollY)
+                        : Math.max(0, el.getBoundingClientRect().top + window.scrollY - navClearance);
+                    window.scrollTo({ top: rawY <= 24 ? 0 : rawY, behavior: behavior || 'smooth' });
                 }
             },
             scrollToResult(behavior) {
@@ -2038,9 +2233,9 @@
                     if (tri) {
                         et += `URGENCY: ${tri.title}\n${tri.meaning}\n`;
                         [...(tri.next_steps || []), tri.watch_for].filter(Boolean).forEach(x => et += `- ${x}\n`);
-                    } else if (ea.title) {
-                        et += `${ea.title}\n${ea.message || ''}\n`;
-                        (ea.actions || []).forEach(x => et += `- ${x}\n`);
+                    } else if (ea.title || this.cleanEmergencyTitle) {
+                        et += `${this.stripEmojis(ea.title) || this.cleanEmergencyTitle}\n${this.stripEmojis(ea.message) || this.cleanEmergencyMessage}\n`;
+                        (ea.actions || []).forEach(x => et += `- ${this.stripEmojis(x)}\n`);
                     }
                     return et + '\nGenerated by Pharmasis MediCore\nhttps://pharmasis.id\n';
                 }

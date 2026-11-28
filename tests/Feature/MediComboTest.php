@@ -174,13 +174,15 @@ class MediComboTest extends TestCase
         config(['triage.enabled' => true, 'triage.allow_unreviewed' => true]);
         Http::fake();
 
-        $this->postJson('/medicheck/route', [
+        $res = $this->postJson('/medicheck/route', [
             'input' => 'I have crushing chest pain radiating to my arm',
             'lang' => 'en',
         ])->assertOk()
             ->assertJsonPath('data.classification', 'emergency_alert')
             ->assertJsonPath('data.is_emergency', true)
             ->assertJsonPath('data.triage.category', 'emergency');
+
+        $this->assertStringNotContainsString('🚨', (string) $res->json('data.emergency_alert.title'));
 
         Http::assertNothingSent();
     }
@@ -282,10 +284,27 @@ class MediComboTest extends TestCase
         $this->assertStringContainsString('prefetchedFacilities', $heroHtml);
         $this->assertStringContainsString('prefetchNearbyFacilities(', $scriptsHtml);
 
-        // Cancel & reset capability across intake loading, questions, and concluding phases
-        $this->assertSame(3, substr_count($heroHtml, 'cancelAndReset()'), 'Cancel button must appear in intake loading, questions nav, and concluding card');
+        // Cancel & reset capability across intake loading, medicore combo loading, questions, and concluding phases
+        $this->assertGreaterThanOrEqual(4, substr_count($heroHtml, 'cancelAndReset()'), 'Cancel/Reset must appear in intake loading, medicore panel, questions nav, and concluding card');
+        $this->assertStringContainsString("phase === 'intake' && !screening", $heroHtml);
+        $this->assertStringContainsString('mc-progress-indeterminate', $heroHtml);
+        $this->assertStringContainsString('facilityPrefetchStatus', $heroHtml);
+        $this->assertStringContainsString('facilityPrefetchStatus', $scriptsHtml);
+        $this->assertStringContainsString('transcribing', $scriptsHtml);
         $this->assertStringContainsString('cancelAndReset()', $scriptsHtml);
         $this->assertStringContainsString('_screeningAbort', $scriptsHtml);
+        $this->assertStringContainsString('_replanAbort', $scriptsHtml);
         $this->assertStringContainsString('_concludeAbort', $scriptsHtml);
+        $this->assertStringContainsString('_perspectiveAbort', $scriptsHtml);
+
+        // Professional emergency card (zero sirens/emojis), top-aligned emergency focus, & clean Start Over reset
+        $triageHtml = view('partials.triage-card', ['expr' => 'mcData?.triage'])->render();
+        $this->assertStringNotContainsString('🚨', $heroHtml);
+        $this->assertStringNotContainsString('🚨', $triageHtml);
+        $this->assertStringContainsString("phase === 'emergency' ? 'items-start' : 'items-center'", $heroHtml);
+        $this->assertStringContainsString('focusEmergencyPanel(', $scriptsHtml);
+        $this->assertStringContainsString('mc-triage-panel', $scriptsHtml);
+        $this->assertStringNotContainsString('@click="resetMcPanel()"', $heroHtml);
+        $this->assertGreaterThanOrEqual(4, substr_count($heroHtml, 'startFreshAssessment()'));
     }
 }
