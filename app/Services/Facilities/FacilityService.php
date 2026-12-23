@@ -2,6 +2,7 @@
 
 namespace App\Services\Facilities;
 
+use App\Support\RequestBudget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -121,7 +122,14 @@ class FacilityService
             throw new \RuntimeException('busy');
         }
 
-        $response = Http::timeout(8)->withHeaders(['User-Agent' => config('facilities.user_agent')])
+        $timeout = RequestBudget::clamp(6, 2);
+        if ($timeout === 0) {
+            throw new \RuntimeException('busy');
+        }
+
+        $response = Http::connectTimeout(RequestBudget::connectTimeout(3))
+            ->timeout($timeout)
+            ->withHeaders(['User-Agent' => config('facilities.user_agent')])
             ->get(config('facilities.geocoder_url'), [
                 'q' => $query, 'format' => 'jsonv2', 'limit' => 5, 'addressdetails' => 1,
                 'accept-language' => $lang === 'id' ? 'id' : 'en',
@@ -181,12 +189,17 @@ class FacilityService
             'care'  => array_merge(self::SELECTORS['hospital'], self::SELECTORS['clinic'], self::SELECTORS['doctor'], self::SELECTORS['puskesmas']),
             default => self::SELECTORS[$type],
         };
-        $query = '[out:json][timeout:12];(' . implode('', array_map(fn ($s) => "nwr{$s}{$around}", $selectors))
+        $query = '[out:json][timeout:8];(' . implode('', array_map(fn ($s) => "nwr{$s}{$around}", $selectors))
             . ');out center meta ' . (int) config('facilities.fetch_limit') . ';';
 
         foreach (config('facilities.overpass_urls') as $url) {
+            $timeout = RequestBudget::clamp(8, 2);
+            if ($timeout < 2) {
+                Log::warning('Facility map search stopped: insufficient time budget');
+                break;
+            }
             try {
-                $response = Http::timeout(15)->connectTimeout(4)
+                $response = Http::timeout($timeout)->connectTimeout(RequestBudget::connectTimeout(3))
                     ->withHeaders(['User-Agent' => config('facilities.user_agent')])
                     ->asForm()->post($url, ['data' => $query]);
                 // A "remark" means the server gave up part way: the list would be incomplete.

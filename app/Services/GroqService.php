@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\RequestBudget;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -13,13 +14,13 @@ class GroqService
 
     public function __construct()
     {
-        // Load all available API keys — rotate across them to avoid rate limits
+        // Load API keys from config cache (never call env() directly at runtime).
         $keys = array_filter([
-            config('services.groq.key', env('GROQ_API_KEY', '')),
-            config('services.groq.key_2', env('GROQ_API_KEY_2', '')),
-            config('services.groq.key_3', env('GROQ_API_KEY_3', '')),
-            config('services.groq.key_4', env('GROQ_API_KEY_4', '')),
-            config('services.groq.key_5', env('GROQ_API_KEY_5', '')),
+            config('services.groq.key', ''),
+            config('services.groq.key_2', ''),
+            config('services.groq.key_3', ''),
+            config('services.groq.key_4', ''),
+            config('services.groq.key_5', ''),
         ]);
 
         $this->apiKeys = array_values($keys);
@@ -57,15 +58,29 @@ class GroqService
             'max_tokens'  => 2048,
         ], $options);
 
-        $response = Http::timeout(60)
+        $timeout = RequestBudget::clamp(18, 2);
+        if ($timeout === 0) {
+            throw new \RuntimeException('Request time budget exhausted before calling AI service.');
+        }
+
+        $connectTimeout = RequestBudget::connectTimeout(4);
+
+        $response = Http::connectTimeout($connectTimeout)
+            ->timeout($timeout)
             ->withToken($key)
             ->post("{$this->apiBase}/chat/completions", $payload);
 
         if ($response->failed()) {
-            // If rate limited, try each remaining key once
+            // If rate limited, try each remaining key once only while time budget allows
             for ($try = 1; $try < count($this->apiKeys) && $response->status() === 429; $try++) {
+                $retryTimeout = RequestBudget::clamp(12, 2);
+                if ($retryTimeout < 3) {
+                    Log::warning('GroqService stopping key rotation: insufficient time budget', ['model' => $model]);
+                    break;
+                }
                 Log::warning("GroqService rate limited on key, trying next key", ['model' => $model]);
-                $response = Http::timeout(60)
+                $response = Http::connectTimeout(RequestBudget::connectTimeout(3))
+                    ->timeout($retryTimeout)
                     ->withToken($this->getNextKey())
                     ->post("{$this->apiBase}/chat/completions", $payload);
             }
@@ -73,10 +88,10 @@ class GroqService
             if ($response->failed()) {
                 Log::error('GroqService chat error', [
                     'status' => $response->status(),
-                    'body'   => $response->body(),
+                    'body'   => mb_substr($response->body(), 0, 500),
                     'model'  => $model,
                 ]);
-                throw new \RuntimeException("Groq API error: " . $response->body());
+                throw new \RuntimeException("Groq API error (HTTP {$response->status()}).");
             }
         }
 
@@ -108,7 +123,13 @@ class GroqService
 
         $fileName = "recording.{$extension}";
 
-        $response = Http::timeout(60)
+        $timeout = RequestBudget::clamp(20, 2);
+        if ($timeout === 0) {
+            throw new \RuntimeException('Request time budget exhausted before calling transcription service.');
+        }
+
+        $response = Http::connectTimeout(RequestBudget::connectTimeout(4))
+            ->timeout($timeout)
             ->withToken($key)
             ->attach('file', file_get_contents($audioPath), $fileName)
             ->post("{$this->apiBase}/audio/transcriptions", [
@@ -121,9 +142,9 @@ class GroqService
         if ($response->failed()) {
             Log::error('GroqService transcribe error', [
                 'status' => $response->status(),
-                'body'   => $response->body(),
+                'body'   => mb_substr($response->body(), 0, 500),
             ]);
-            throw new \RuntimeException("Groq Whisper error: " . $response->body());
+            throw new \RuntimeException("Groq Whisper error (HTTP {$response->status()}).");
         }
 
         return $response->json('text');

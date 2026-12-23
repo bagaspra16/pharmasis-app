@@ -64,6 +64,7 @@
                perspective phase: upfront selector shown BEFORE questions start */
             phase: 'intake',
             screening: false,      // loading (routing + questions)
+            securityChecking: false, // preflight uses no clinical content
             transcribing: false,   // loading voice transcription before intake review
             analyzing: false,      // loading conclusion
             questions: [],
@@ -71,7 +72,7 @@
             adaptive: false,
             replanning: false,
             answers: {},           // { [questionId]: { chips: [], text: '' } }
-            role: 'patient',       // 'doctor' | 'patient' — set upfront, default patient
+            role: 'patient',       // 'doctor' | 'patient': set upfront, default patient
 
             /* ── Perspective (= role, selected at start, defaults safely to Patient Mode) ── */
             perspective: 'patient',          // 'patient' | 'doctor'
@@ -144,22 +145,20 @@
             lastRetryFn: null,
             _inflightKeys: {},
 
+            intakeLocale: window.PharmasisI18n?.getLanguage() || 'en',
+            intakeLabel(key, fallback = '') {
+                const dict = window.PharmasisI18n?.translations;
+                return dict?.[this.intakeLocale]?.[key] || dict?.en?.[key] || fallback || key;
+            },
             get patientRelationOptions() {
-                const t = (k, f) => window.PharmasisI18n ? window.PharmasisI18n.t(k, f) : f;
                 return [
-                    { value: 'self', label: t('patient_rel_self', 'Myself') },
-                    { value: 'child', label: t('patient_rel_child', 'Child') },
-                    { value: 'parent', label: t('patient_rel_other', 'Family / Other') },
+                    { value: 'self', label: this.intakeLabel('patient_rel_self', 'Myself') },
+                    { value: 'child', label: this.intakeLabel('patient_rel_child', 'Child') },
+                    { value: 'parent', label: this.intakeLabel('patient_rel_other', 'Family / Other') },
                 ];
             },
             get ageGroupOptions() {
-                return [
-                    { value: 'under_3_months', label: '< 3 mos' },
-                    { value: '3_months_to_4', label: '3m – 4y' },
-                    { value: '5_to_17', label: '5 – 17y' },
-                    { value: '18_to_64', label: '18 – 64y' },
-                    { value: '65_plus', label: '65+' },
-                ];
+                return ['under_3_months','3_months_to_4','5_to_17','18_to_64','65_plus'].map((value,index) => ({value,label:this.intakeLabel('age_' + index)}));
             },
             get profileSummaryCount() {
                 return (this.patientContext.age ? 1 : 0)
@@ -217,7 +216,7 @@
                 const isId = (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id';
                 const elapsed = this.processingElapsed || 0;
                 const aiDetail = elapsed >= 12
-                    ? (isId ? 'Menyusun format laporan klinis akhir — hampir siap...' : 'Finalizing structured clinical dossier — almost ready...')
+                    ? (isId ? 'Menyiapkan ringkasan akhir…' : 'Preparing your final summary…')
                     : (elapsed >= 5
                         ? (isId ? 'Mengevaluasi diagnosis banding, tanda bahaya & keamanan obat...' : 'Evaluating differentials, red flags & medication safety...')
                         : (window.PharmasisI18n ? window.PharmasisI18n.t('concluding_step2_detail', 'Differential diagnosis · safety rules · literature grounding') : 'Differential diagnosis · safety rules · literature grounding'));
@@ -439,28 +438,28 @@
                 const cat = this.recommendedFacilityCategory;
                 if (cat === 'emergency') {
                     return isId
-                        ? 'Terdeteksi kondisi darurat / mendesak — memprioritaskan rumah sakit terdekat dengan layanan IGD/UGD.'
-                        : 'Urgent or emergency signs detected — prioritizing the closest hospitals with emergency care.';
+                        ? 'Tanda darurat atau mendesak terdeteksi. Rumah sakit dengan layanan IGD diprioritaskan.'
+                        : 'Urgent or emergency signs detected. Nearby hospitals with emergency services are prioritized.';
                 }
                 if (cat === 'care') {
                     return isId
-                        ? 'Keluhan perlu pemeriksaan segera — menampilkan rumah sakit, puskesmas, klinik, dan praktik dokter terdekat.'
-                        : 'Prompt medical review recommended — showing closest hospitals, puskesmas, clinics, and doctors.';
+                        ? 'Keluhan perlu pemeriksaan segera. Daftar menunjukkan fasilitas kesehatan terdekat.'
+                        : 'Prompt medical review is recommended. Nearby healthcare facilities are shown.';
                 }
                 if (cat === 'dentist') {
                     return isId
-                        ? 'Konteks keluhan gigi/gusi terdeteksi — menampilkan dokter gigi terdekat (dapat diganti kapan saja).'
-                        : 'Dental symptoms detected — highlighting closest dentists (switch category anytime).';
+                        ? 'Daftar menunjukkan dokter gigi terdekat sesuai konteks keluhan. Kategori dapat diubah.'
+                        : 'Dental symptoms detected. Nearby dentists are prioritized. You can change the category.';
                 }
                 if (cat === 'laboratory') {
                     return isId
-                        ? 'Konteks pemeriksaan lab/penunjang terdeteksi — menampilkan laboratorium terdekat.'
-                        : 'Diagnostic or lab check context detected — showing closest laboratories.';
+                        ? 'Daftar menunjukkan laboratorium terdekat sesuai konteks pemeriksaan.'
+                        : 'The search highlights nearby laboratories.';
                 }
                 if (cat === 'pharmacy') {
                     return isId
-                        ? 'Konteks obat / perawatan mandiri — menampilkan apotek terdekat dari perangkat Anda.'
-                        : 'Medication or self-care context — showing the closest pharmacies to your device.';
+                        ? 'Daftar menunjukkan apotek terdekat sesuai konteks obat.'
+                        : 'The search highlights nearby pharmacies.';
                 }
                 return isId
                     ? 'Menampilkan rumah sakit, puskesmas, klinik, dan apotek terdekat yang diurutkan paling dekat dari lokasi Anda.'
@@ -514,7 +513,7 @@
 
                             if (draft.phase === 'concluding') {
                                 this.phase = this.questions.length ? 'questions' : 'intake';
-                                this.error = 'Your previous submission was interrupted. Your answers have been preserved — please continue.';
+                                this.error = 'Your previous submission was interrupted. Your answers are preserved. You can continue.';
                             } else if (draft.phase && ['intake', 'questions', 'medicore', 'emergency', 'result'].includes(draft.phase)) {
                                 this.phase = draft.phase;
                             }
@@ -565,7 +564,8 @@
                 });
 
                 // Re-trigger placeholder animation when user switches language
-                window.addEventListener('pharmasis:languageChanged', () => {
+                window.addEventListener('pharmasis:languageChanged', (event) => {
+                    this.intakeLocale = event.detail?.lang || window.PharmasisI18n?.getLanguage() || 'en';
                     this.currentPlaceholderIdx = 0;
                     this.initPlaceholder();
                 });
@@ -1087,7 +1087,19 @@
 
             async startScreening(submissionId = null) {
                 const prompt = (this.symptoms || '').trim();
-                if (!prompt || this.screening) return;
+                if (!prompt || this.screening || this.securityChecking) return;
+                // Do not send any clinical form content before the risk preflight finishes.
+                if (window.PharmasisBotGuard) {
+                    this.securityChecking = true;
+                    this.error = '';
+                    const allowed = await window.PharmasisBotGuard.preflight(this.$refs.botguardInline);
+                    this.securityChecking = false;
+                    if (!allowed) {
+                        this.error = window.PharmasisBotGuard.fallback();
+                        return;
+                    }
+                    if ((this.symptoms || '').trim() !== prompt || this.phase !== 'intake' || this.activeTab !== 'text') return;
+                }
                 const subId = submissionId || this.newSubmissionId();
                 const samePrompt = this.firstPrompt === prompt && this.questions.length > 0;
                 this.error = '';
@@ -1165,6 +1177,15 @@
                         this.stopProcessingTimer();
                         this.screening = false;
                         this.screeningStageText = '';
+                        // A risk detected only on the final submission has been stopped by server middleware.
+                        // Restore intake; confirm inline and let the user explicitly retry.
+                        if (errJson.bot_challenge && window.PharmasisBotGuard) {
+                            this.securityChecking = true;
+                            await this.$nextTick();
+                            const verified = await window.PharmasisBotGuard.verifyInline(errJson.bot_challenge, this.$refs.botguardInline);
+                            this.securityChecking = false;
+                            this.error = verified ? (this.intakeLocale === 'id' ? 'Verifikasi berhasil. Tekan kirim kembali untuk melanjutkan.' : 'Verification successful. Submit again to continue.') : window.PharmasisBotGuard.fallback();
+                        }
                         return;
                     }
                     if (routeRes.ok) {
@@ -1178,7 +1199,7 @@
                         }
                     }
                 } catch (e) {
-                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled — silent exit
+                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled: silent exit
                     classification = 'medi_check';
                     this.mcData = null;
                 }
@@ -1309,7 +1330,7 @@
                         this.$nextTick(() => setTimeout(() => this.scrollToEl('screening-panel', 'smooth'), 80));
                     }
                 } catch (e) {
-                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled — silent exit
+                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled: silent exit
                     this.error = 'Network error. Please try again.';
                     if (classification !== 'medi_combo') this.phase = 'intake';
                 } finally {
@@ -1789,7 +1810,7 @@
                             id: q.id,
                             type: q.triage_key || q.id,
                             question: q.question,
-                            answer: parts.join(' — ') || '(not answered)',
+                            answer: parts.join('; ') || '(not answered)',
                         };
                     });
             },
@@ -1891,9 +1912,9 @@
                         this.$nextTick(() => setTimeout(() => this.scrollToResult('smooth'), 120));
                     }
                 } catch (e) {
-                    if (e.name === 'AbortError') return; // user cancelled — silent exit
+                    if (e.name === 'AbortError') return; // user cancelled: silent exit
                     this.stopProcessingTimer();
-                    this.error = 'Network error. Your answers are saved — please retry.';
+                    this.error = 'The connection was interrupted. Your answers are saved. Please try again.';
                     this.phase = 'questions';
                     this.persistDraft();
                 } finally {
@@ -2248,7 +2269,7 @@
                 let t = 'PHARMASIS MEDICORE DOSSIER\n';
                 t += `Type: ${clsLabel}\n`;
                 t += `Date: ${new Date().toLocaleString('en-US')}\n`;
-                t += `Perspective: ${r.role === 'doctor' ? 'Clinician Dossier (Professional Reference Material Only — Not Personal Prescribing Advice)' : 'Patient Brief'}\n`;
+                t += `Perspective: ${r.role === 'doctor' ? 'Clinician Dossier (Professional reference material only. Not personal prescribing advice.)' : 'Patient Brief'}\n`;
                 t += `Initial Query / Symptoms: ${r.symptoms || 'N/A'}\n\n`;
 
                 // 1. Urgency & Immediate Action
@@ -2261,7 +2282,7 @@
 
                 // 2. Primary Clinical Assessment / Educational Facts
                 if (r.role === 'doctor') {
-                    t += '[PROFESSIONAL REFERENCE MATERIAL — Validate clinically against local formulary & patient status.]\n\n';
+                    t += '[PROFESSIONAL REFERENCE MATERIAL: Verify clinically against local formulary & patient status.]\n\n';
                     if (c.clinical_summary) t += `CLINICAL SUMMARY${c.icd10 ? ` (ICD-10: ${c.icd10})` : ''}\n${c.clinical_summary}\n\n`;
                     if (c.differential?.length) {
                         t += 'DIFFERENTIAL DIAGNOSIS\n';
@@ -2272,7 +2293,7 @@
                         t += 'PHARMACOLOGIC REGIMEN\n';
                         c.drugs.forEach(d => {
                             const spec = [d.dose, d.frequency, d.duration, d.route].filter(Boolean).join(', ');
-                            t += `${d.name}${d.generic ? ` (${d.generic})` : ''}${spec ? ` — ${spec}` : ''} [${d.db_found ? 'Catalog Match' : 'AI Reference'}]\n`;
+                            t += `${d.name}${d.generic ? ` (${d.generic})` : ''}${spec ? `: ${spec}` : ''} [${d.db_found ? 'Catalog Match' : 'AI Reference'}]\n`;
                             if (d.drug_class) t += `  Class: ${d.drug_class}\n`;
                             if (d.mechanism) t += `  MoA: ${d.mechanism}\n`;
                             if (d.contraindications?.length) t += `  Contraindications: ${d.contraindications.join(', ')}\n`;
@@ -2300,7 +2321,7 @@
                 // 3. MediFacts / MediCombo Educational Context + Dual-Mode Facts Conclusions
                 if (fd?.medical_facts_payload) {
                     const fp = fd.medical_facts_payload;
-                    t += `MEDICAL FACTS BRIEF${fd.summary_title ? ` — ${fd.summary_title}` : ''}\n`;
+                    t += `MEDICAL FACTS BRIEF${fd.summary_title ? `: ${fd.summary_title}` : ''}\n`;
                     if (fp.core_explanation) t += `${fp.core_explanation}\n`;
                     (fp.key_points || []).forEach(kp => { t += `- ${kp.heading}: ${kp.content}\n`; });
                     t += '\n';
@@ -2416,7 +2437,7 @@
                 html += '</div>';
 
                 if (isDoctor) {
-                    html += '<div style="background:#fefce8;border:1px solid #fde047;border-radius:0.5rem;padding:0.6rem 0.75rem;margin-bottom:1rem;font-size:0.75rem;color:#854d0e;"><strong>Clinician Reference Material:</strong> Educational clinical synthesis for qualified professionals — verify prescribing against local guidelines &amp; patient allergies before clinical action.</div>';
+                    html += '<div style="background:#fefce8;border:1px solid #fde047;border-radius:0.5rem;padding:0.6rem 0.75rem;margin-bottom:1rem;font-size:0.75rem;color:#854d0e;"><strong>Clinician Reference Material:</strong> Educational clinical synthesis for qualified professionals: verify prescribing against local guidelines &amp; patient allergies before clinical action.</div>';
                 }
 
                 // 1. Urgency first
@@ -2452,7 +2473,7 @@
                     }
                     if (c.interactions?.length) {
                         html += '<h2 style="font-size:0.95rem;color:#0f172a;border-left:3px solid #dc2626;padding-left:0.5rem;margin:1rem 0 0.5rem;">Drug Interactions</h2>';
-                        c.interactions.forEach(i => html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;color:#991b1b;"><strong>[' + this._esc(this.severityLabel(i.severity)) + ']</strong> ' + this._esc(i.drug_a) + ' + ' + this._esc(i.drug_b) + ': ' + this._esc(i.effect) + (i.management ? ' — ' + this._esc(i.management) : '') + '</p>');
+                        c.interactions.forEach(i => html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;color:#991b1b;"><strong>[' + this._esc(this.severityLabel(i.severity)) + ']</strong> ' + this._esc(i.drug_a) + ' + ' + this._esc(i.drug_b) + ': ' + this._esc(i.effect) + (i.management ? ': ' + this._esc(i.management) : '') + '</p>');
                     }
                     if (c.management?.length) { html += '<h2 style="font-size:0.95rem;color:#0f172a;border-left:3px solid ' + accent + ';padding-left:0.5rem;margin:1rem 0 0.5rem;">Management</h2>'; c.management.forEach(m => html += '<p style="font-size:0.82rem;margin:0 0 0.25rem;">&bull; ' + this._esc(m) + '</p>'); }
                     if (c.red_flags?.length) { html += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:0.5rem;padding:0.75rem;margin:0.75rem 0;"><p style="font-size:0.7rem;font-weight:700;color:#dc2626;text-transform:uppercase;margin:0 0 0.4rem;">Red Flags</p>'; c.red_flags.forEach(m => html += '<p style="font-size:0.8rem;color:#991b1b;margin:0 0 0.25rem;">&bull; ' + this._esc(m) + '</p>'); html += '</div>'; }

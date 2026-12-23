@@ -20,6 +20,15 @@ const PHARMASIS_LANGUAGES = [
 const PHARMASIS_TRANSLATIONS = {
     // ── 1. ENGLISH ──
     en: {
+        partner_concept: "Healthcare partnerships",
+        partner_supported: "Supported by",
+        partner_pending: "Partnership concept · No partners announced",
+        partner_hospitals: "Hospitals",
+        partner_clinics: "Primary care clinics",
+        partner_pharmacies: "Pharmacies",
+        partner_health_centres: "Community health centers",
+        partner_pause: "Pause",
+        partner_resume: "Resume",
         hero_step_1: 'Describe what you feel',
         hero_step_2: 'Answer AI screening',
         hero_step_3: 'Get your conclusion',
@@ -240,6 +249,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 2. INDONESIAN ──
     id: {
+        partner_concept: "Kemitraan fasilitas kesehatan",
+        partner_supported: "Didukung oleh",
+        partner_pending: "Konsep kemitraan · Belum ada mitra yang diumumkan",
+        partner_hospitals: "Rumah sakit",
+        partner_clinics: "Klinik layanan primer",
+        partner_pharmacies: "Apotek",
+        partner_health_centres: "Pusat kesehatan masyarakat",
+        partner_pause: "Jeda",
+        partner_resume: "Lanjutkan",
         hero_step_1: 'Jelaskan keluhan Anda',
         hero_step_2: 'Jawab skrining AI',
         hero_step_3: 'Dapatkan kesimpulan klinis',
@@ -459,6 +477,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 3. JAPANESE ──
     ja: {
+        partner_concept: "医療機関との連携",
+        partner_supported: "協力機関",
+        partner_pending: "連携構想 · 提携先未発表",
+        partner_hospitals: "病院",
+        partner_clinics: "診療所",
+        partner_pharmacies: "薬局",
+        partner_health_centres: "地域保健センター",
+        partner_pause: "一時停止",
+        partner_resume: "再開",
         hero_step_1: '症状を入力する',
         hero_step_2: 'AI問診に回答する',
         hero_step_3: '臨床評価を確認する',
@@ -637,6 +664,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 4. SPANISH ──
     es: {
+        partner_concept: "Alianzas sanitarias",
+        partner_supported: "Con el apoyo de",
+        partner_pending: "Proyecto de colaboración · Sin socios anunciados",
+        partner_hospitals: "Hospitales",
+        partner_clinics: "Clínicas de atención primaria",
+        partner_pharmacies: "Farmacias",
+        partner_health_centres: "Centros comunitarios de salud",
+        partner_pause: "Pausar",
+        partner_resume: "Reanudar",
         hero_step_1: 'Describe lo que sientes',
         hero_step_2: 'Responde al triaje AI',
         hero_step_3: 'Obtén tu conclusión clínica',
@@ -815,6 +851,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 5. CHINESE ──
     zh: {
+        partner_concept: "医疗合作",
+        partner_supported: "支持机构",
+        partner_pending: "合作构想 · 尚未公布合作方",
+        partner_hospitals: "医院",
+        partner_clinics: "基层诊所",
+        partner_pharmacies: "药房",
+        partner_health_centres: "社区卫生中心",
+        partner_pause: "暂停",
+        partner_resume: "继续",
         hero_step_1: '描述身体感受',
         hero_step_2: '回答 AI 问诊',
         hero_step_3: '获取临床评估结论',
@@ -993,6 +1038,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 6. ARABIC ──
     ar: {
+        partner_concept: "شراكات الرعاية الصحية",
+        partner_supported: "بدعم من",
+        partner_pending: "تصور للشراكة · لم يُعلن عن شركاء",
+        partner_hospitals: "المستشفيات",
+        partner_clinics: "عيادات الرعاية الأولية",
+        partner_pharmacies: "الصيدليات",
+        partner_health_centres: "مراكز الصحة المجتمعية",
+        partner_pause: "إيقاف مؤقت",
+        partner_resume: "متابعة",
         hero_step_1: 'صف ما تشعر به',
         hero_step_2: 'أجب عن فحص الذكاء الاصطناعي',
         hero_step_3: 'احصل على التقييم السريري',
@@ -1171,6 +1225,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 7. FRENCH ──
     fr: {
+        partner_concept: "Partenariats de santé",
+        partner_supported: "Avec le soutien de",
+        partner_pending: "Projet de partenariat · Aucun partenaire annoncé",
+        partner_hospitals: "Hôpitaux",
+        partner_clinics: "Centres de soins primaires",
+        partner_pharmacies: "Pharmacies",
+        partner_health_centres: "Centres de santé communautaires",
+        partner_pause: "Pause",
+        partner_resume: "Reprendre",
         hero_step_1: 'Décrivez ce que vous ressentez',
         hero_step_2: 'Répondez au triage IA',
         hero_step_3: 'Obtenez votre bilan clinique',
@@ -1349,6 +1412,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 8. GERMAN ──
     de: {
+        partner_concept: "Gesundheitspartnerschaften",
+        partner_supported: "Unterstützt von",
+        partner_pending: "Partnerschaftskonzept · Noch keine Partner bekanntgegeben",
+        partner_hospitals: "Krankenhäuser",
+        partner_clinics: "Hausarztpraxen",
+        partner_pharmacies: "Apotheken",
+        partner_health_centres: "Gemeindegesundheitszentren",
+        partner_pause: "Pause",
+        partner_resume: "Fortsetzen",
         hero_step_1: 'Beschreiben Sie Ihre Symptome',
         hero_step_2: 'Beantworten Sie die AI-Fragen',
         hero_step_3: 'Erhalten Sie Ihr Ergebnis',
@@ -1527,6 +1599,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 9. KOREAN ──
     ko: {
+        partner_concept: "의료기관 협력",
+        partner_supported: "지원 기관",
+        partner_pending: "협력 구상 · 발표된 파트너 없음",
+        partner_hospitals: "병원",
+        partner_clinics: "일차 진료기관",
+        partner_pharmacies: "약국",
+        partner_health_centres: "지역 보건센터",
+        partner_pause: "일시 정지",
+        partner_resume: "계속",
         hero_step_1: '증상 설명하기',
         hero_step_2: 'AI 문진 답변하기',
         hero_step_3: '임상 분석 결과 확인',
@@ -1705,6 +1786,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 10. PORTUGUESE ──
     pt: {
+        partner_concept: "Parcerias de saúde",
+        partner_supported: "Com o apoio de",
+        partner_pending: "Conceito de parceria · Nenhum parceiro anunciado",
+        partner_hospitals: "Hospitais",
+        partner_clinics: "Clínicas de atenção primária",
+        partner_pharmacies: "Farmácias",
+        partner_health_centres: "Centros de saúde comunitários",
+        partner_pause: "Pausar",
+        partner_resume: "Retomar",
         hero_step_1: 'Descreva o que sente',
         hero_step_2: 'Responda à triagem IA',
         hero_step_3: 'Obtenha sua conclusão clínica',
@@ -1883,6 +1973,15 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 11. RUSSIAN ──
     ru: {
+        partner_concept: "Партнёрства в здравоохранении",
+        partner_supported: "При поддержке",
+        partner_pending: "Концепция партнёрства · Партнёры пока не объявлены",
+        partner_hospitals: "Больницы",
+        partner_clinics: "Клиники первичной помощи",
+        partner_pharmacies: "Аптеки",
+        partner_health_centres: "Общественные центры здоровья",
+        partner_pause: "Пауза",
+        partner_resume: "Продолжить",
         hero_step_1: 'Опишите ваши симптомы',
         hero_step_2: 'Ответьте на вопросы ИИ',
         hero_step_3: 'Получите заключение врача',

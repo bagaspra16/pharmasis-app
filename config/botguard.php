@@ -3,8 +3,20 @@
 // Risk-based protection against automated abuse. Guide: docs/BOTGUARD.md
 // All numbers are developer estimates, not tuned on real traffic.
 return [
-    // off | monitor (log what would happen, block nothing) | enforce
-    'mode' => env('BOTGUARD_MODE', 'monitor'),
+    // off | monitor | adaptive (enforce selected public forms) | enforce
+    'mode' => env('BOTGUARD_MODE', 'adaptive'),
+    // Set real keys in production; test keys are accepted only in local/testing.
+    'turnstile' => [
+        'enabled' => env('BOTGUARD_TURNSTILE_ENABLED', false),
+        'site_key' => env('TURNSTILE_SITE_KEY', ''),
+        'secret_key' => env('TURNSTILE_SECRET_KEY', ''),
+        'hostnames' => array_values(array_filter(array_map('trim', explode(',', env('TURNSTILE_HOSTNAMES', ''))))),
+    ],
+    'adaptive_paths' => [
+        'medicheck/route', 'medicheck/screen', 'medicheck/next', 'medicheck/conclude',
+        'medicheck/analyze', 'medicheck/transcribe', 'api/v1/ai/*',
+        'api/v1/interactions/check', 'bot/verify', 'bot/preflight',
+    ],
 
     /*
      | Endpoint classes. "client" is one address and browser; "address" is everyone
@@ -32,6 +44,12 @@ return [
             'address' => [[5, 3600]],
             'burst'   => [3, 10],
             'always'  => true,
+        ],
+        'preflight' => [
+            'paths' => ['bot/preflight'],
+            'client' => [[30, 60], [300, 3600]],
+            'address' => [[120, 60], [1500, 3600]],
+            'burst' => [8, 10],
         ],
         'verify' => [
             'paths'   => ['bot/verify'],
@@ -66,13 +84,13 @@ return [
     'strict_difficulty' => 17,
     'challenge_seconds' => 120,
     // Requests a passed check is good for, and how long it lasts.
-    'pass'              => ['work' => 30, 'question' => 5],
+    'pass'              => ['work' => 30, 'question' => 5, 'turnstile' => 30],
     'pass_seconds'      => 900,
 
     /*
      | A message containing emergency wording is never challenged, up to this
      | allowance per client. Paths whose text is checked: the symptom endpoints.
      */
-    'emergency_paths'     => ['medicheck/route', 'medicheck/screen', 'medicheck/conclude', 'medicheck/next'],
+    'emergency_paths'     => ['medicheck/route', 'medicheck/screen', 'medicheck/conclude', 'medicheck/next', 'medicheck/analyze'],
     'emergency_allowance' => [10, 600],
 ];

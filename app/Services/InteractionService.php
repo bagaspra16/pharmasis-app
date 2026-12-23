@@ -30,27 +30,21 @@ class InteractionService
         $drugs = collect();
         $dbOffline = false;
 
-        // 1. Resolve drugs (Local DB or OpenFDA)
-        foreach ($drugIds as $id) {
+        // 1. Deduplicate IDs and resolve drugs (Local DB or OpenFDA)
+        $seenIds = [];
+        foreach ($drugIds as $rawId) {
+            $id = trim((string) $rawId);
+            if ($id === '' || isset($seenIds[strtolower($id)])) {
+                continue;
+            }
+            $seenIds[strtolower($id)] = true;
+
             if (Str::startsWith($id, 'fda-')) {
                 // Remove 'fda-' prefix to get the slug
                 $slug = substr($id, 4);
                 $fdaData = $this->openFdaService->getBySlug($slug);
                 if ($fdaData) {
-                    // Create a simulated Drug model so AiInteractionService can process it normally
-                    $drug = new Drug([
-                        'id' => $fdaData['id'],
-                        'name' => $fdaData['name'],
-                        'generic_name' => $fdaData['generic_name'],
-                        'drug_class' => $fdaData['drug_class'],
-                    ]);
-                    $drug->setAttribute('uses', $fdaData['uses'] ?? null);
-                    $drug->setAttribute('warnings', $fdaData['warnings'] ?? null);
-                    $drug->setAttribute('side_effects', $fdaData['side_effects'] ?? null);
-
-                    // Temporarily store the clean interactions string for lookup
-                    $drug->setAttribute('clean_interactions', $fdaData['interactions'] ?? '');
-                    $drugs->push($drug);
+                    $drugs->push($this->makeSimulatedDrug($fdaData));
                 }
             }
             else {
@@ -68,7 +62,7 @@ class InteractionService
                 }
 
                 // If DB is unavailable (or ID not found) and UI provided metadata, try OpenFDA
-                $meta = $metaById[(string)$id] ?? null;
+                $meta = $metaById[$id] ?? null;
                 $fallbackSlug = $meta['slug'] ?? null;
                 if (!$fallbackSlug) {
                     $name = $meta['name'] ?? null;
@@ -81,21 +75,14 @@ class InteractionService
                 if ($fallbackSlug) {
                     $fdaData = $this->openFdaService->getBySlug($fallbackSlug);
                     if ($fdaData) {
-                        $drug = new Drug([
-                            'id' => $fdaData['id'],
-                            'name' => $fdaData['name'],
-                            'generic_name' => $fdaData['generic_name'],
-                            'drug_class' => $fdaData['drug_class'],
-                        ]);
-                        $drug->setAttribute('uses', $fdaData['uses'] ?? null);
-                        $drug->setAttribute('warnings', $fdaData['warnings'] ?? null);
-                        $drug->setAttribute('side_effects', $fdaData['side_effects'] ?? null);
-                        $drug->setAttribute('clean_interactions', $fdaData['interactions'] ?? '');
-                        $drugs->push($drug);
+                        $drugs->push($this->makeSimulatedDrug($fdaData));
                     }
                 }
             }
         }
+
+        // Detect duplicate active ingredients (same canonical generic/name selected twice)
+        $duplicateIngredients = $this->detectDuplicateIngredients($drugs);
 
         // Must have at least 2 resolved drugs to compare
         if ($drugs->count() < 2) {
@@ -104,6 +91,7 @@ class InteractionService
                 'overall_risk' => 'unknown',
                 'coverage_status' => 'none',
                 'disclaimer_required' => true,
+                'duplicate_ingredients' => $duplicateIngredients,
                 'error' => 'Not enough valid drugs found to check interactions.'
             ];
         }
@@ -166,6 +154,8 @@ class InteractionService
 
         return [
             'pairs' => $results,
+            'pair_count' => count($pairs),
+            'duplicate_ingredients' => $duplicateIngredients,
             'overall_risk' => $overallRisk,
             'coverage_status' => $coverageStatus,
             'disclaimer_required' => true,
@@ -173,6 +163,57 @@ class InteractionService
             'db_offline' => $dbOffline,
             'evidence' => $this->assessEvidence($drugs, $results),
         ];
+    }
+
+    /**
+     * Build a simulated Drug model for OpenFDA records.
+     * Sets the raw `interactions` attribute so Drug::getCleanInteractionsAttribute()
+     * returns the label text instead of null.
+     */
+    private function makeSimulatedDrug(array $fdaData): Drug
+    {
+        $drug = new Drug([
+            'id' => $fdaData['id'],
+            'name' => $fdaData['name'],
+            'generic_name' => $fdaData['generic_name'],
+            'drug_class' => $fdaData['drug_class'],
+        ]);
+        $drug->setAttribute('uses', $fdaData['uses'] ?? null);
+        $drug->setAttribute('warnings', $fdaData['warnings'] ?? null);
+        $drug->setAttribute('side_effects', $fdaData['side_effects'] ?? null);
+        $drug->setAttribute('interactions', $fdaData['interactions'] ?? '');
+
+        return $drug;
+    }
+
+    /**
+     * Normalize ingredient key using known INN/USAN synonyms and identify duplicates.
+     */
+    private function detectDuplicateIngredients(Collection $drugs): array
+    {
+        $synonyms = config('evidence.drug_synonyms', []);
+        $byIngredient = [];
+
+        foreach ($drugs as $drug) {
+            $raw = strtolower(trim((string) ($drug->generic_name ?: $drug->name ?: '')));
+            if ($raw === '') {
+                continue;
+            }
+            $canonical = $synonyms[$raw] ?? $raw;
+            $byIngredient[$canonical][] = (string) ($drug->name ?: $raw);
+        }
+
+        $duplicates = [];
+        foreach ($byIngredient as $ingredient => $names) {
+            if (count($names) > 1) {
+                $duplicates[] = [
+                    'ingredient' => $ingredient,
+                    'drugs' => array_values($names),
+                ];
+            }
+        }
+
+        return $duplicates;
     }
 
     private function assessEvidence(Collection $drugs, array $results): array
@@ -219,21 +260,27 @@ class InteractionService
         $bInteractions = strip_tags($drugB->clean_interactions ?? '');
 
         // Safe regex quote handles potential nulls and weird characters
-        $nameA = preg_quote(strtolower($drugA->name ?? ''), '/');
-        $genericA = preg_quote(strtolower($drugA->generic_name ?? ''), '/');
+        $termsA = array_filter([
+            strtolower(trim((string) ($drugA->name ?? ''))),
+            strtolower(trim((string) ($drugA->generic_name ?? ''))),
+        ]);
+        $termsB = array_filter([
+            strtolower(trim((string) ($drugB->name ?? ''))),
+            strtolower(trim((string) ($drugB->generic_name ?? ''))),
+        ]);
 
-        $nameB = preg_quote(strtolower($drugB->name ?? ''), '/');
-        $genericB = preg_quote(strtolower($drugB->generic_name ?? ''), '/');
-
-        $patternA = "/\b(" . trim("$nameB" . ($genericB ? "|$genericB" : ""), '|') . ")\b/i";
-        $patternB = "/\b(" . trim("$nameA" . ($genericA ? "|$genericA" : ""), '|') . ")\b/i";
-
-        if (!empty($aInteractions) && !empty($nameB) && preg_match($patternA, $aInteractions)) {
-            $combinedText .= "Interactions on {$drugA->name} label: " . $this->extractContext($aInteractions, $patternA) . "\n";
+        if (!empty($aInteractions) && !empty($termsB)) {
+            $patternA = '/\b(' . implode('|', array_map(fn ($t) => preg_quote($t, '/'), array_unique($termsB))) . ')\b/i';
+            if (preg_match($patternA, $aInteractions)) {
+                $combinedText .= "Interactions on {$drugA->name} label: " . $this->extractContext($aInteractions, $patternA) . "\n";
+            }
         }
 
-        if (!empty($bInteractions) && !empty($nameA) && preg_match($patternB, $bInteractions)) {
-            $combinedText .= "Interactions on {$drugB->name} label: " . $this->extractContext($bInteractions, $patternB) . "\n";
+        if (!empty($bInteractions) && !empty($termsA)) {
+            $patternB = '/\b(' . implode('|', array_map(fn ($t) => preg_quote($t, '/'), array_unique($termsA))) . ')\b/i';
+            if (preg_match($patternB, $bInteractions)) {
+                $combinedText .= "Interactions on {$drugB->name} label: " . $this->extractContext($bInteractions, $patternB) . "\n";
+            }
         }
 
         return empty($combinedText) ? null : trim($combinedText);
@@ -245,7 +292,7 @@ class InteractionService
     private function extractContext(string $text, string $pattern): string
     {
         // Split text into sentences roughly
-        $sentences = preg_split('/(?<=[.!?])\s+/', $text);
+        $sentences = preg_split('/(?<=[.!?])\s+/', $text) ?: [$text];
 
         $matchedContexts = [];
         foreach ($sentences as $sentence) {

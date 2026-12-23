@@ -120,9 +120,9 @@
     </template>
 
     {{-- Error banner --}}
-    <p x-show="error" role="alert" class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-900">
+    <p x-show="error" role="alert" class="rounded-xl bg-white border border-slate-200 px-3 py-2.5 text-xs leading-relaxed text-slate-700">
         <span x-text="error ? l.errors[error] : ''"></span>
-        <a x-show="error === 'unavailable'" :href="mapsSearch" target="_blank" rel="noopener noreferrer" class="underline font-semibold ml-1" x-text="l.maps_fallback"></a>
+        <a x-show="error === 'unavailable'" :href="mapsSearch" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 font-semibold text-teal-800 ml-1" x-text="l.maps_fallback"></a>
     </p>
 
     {{-- Loading state --}}

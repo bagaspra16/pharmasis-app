@@ -35,7 +35,9 @@ class GuardAgainstBots
                 $this->guard->record($decision['action'], $class, $request, $decision['score'], $decision['signals']);
             }
 
-            $enforced = $mode === 'enforce' || config("botguard.classes.{$class}.always");
+            $enforced = $mode === 'enforce'
+                || ($mode === 'adaptive' && $request->is(...config('botguard.adaptive_paths', [])))
+                || config("botguard.classes.{$class}.always");
             if ($enforced && in_array($decision['action'], ['challenge', 'restrict', 'limit'], true)) {
                 return $this->refuse($request, $decision);
             }

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -211,6 +212,13 @@ class BotGuard
     public function challenge(Request $request, bool $strict): array
     {
         $id = Str::random(32);
+        if (config('botguard.turnstile.enabled')) {
+            Cache::put("bg:challenge:{$id}", [
+                'client' => $this->client($request), 'provider' => 'turnstile',
+            ], (int) config('botguard.challenge_seconds'));
+            return ['id' => $id, 'provider' => 'turnstile',
+                'site_key' => $this->turnstileReady() ? config('botguard.turnstile.site_key') : ''];
+        }
         $nonce = Str::random(24);
         $bits = (int) config($strict ? 'botguard.strict_difficulty' : 'botguard.difficulty');
         // The question is the alternative for browsers that cannot do the calculation.
@@ -227,7 +235,7 @@ class BotGuard
     }
 
     /** @return string|null A pass token, or null when the answer is wrong or used up. */
-    public function verify(Request $request, string $id, ?string $solution, ?string $answer): ?string
+    public function verify(Request $request, string $id, ?string $solution, ?string $answer, ?string $turnstileToken = null): ?string
     {
         // Pulled, so each challenge can be tried once.
         $challenge = Cache::pull("bg:challenge:{$id}");
@@ -235,7 +243,11 @@ class BotGuard
         $method = null;
 
         if ($challenge && $challenge['client'] === $client) {
-            if ($solution !== null && $this->zeroBits(hash('sha256', $challenge['nonce'] . ':' . $solution, true)) >= $challenge['bits']) {
+            if (($challenge['provider'] ?? 'native') === 'turnstile') {
+                if ($turnstileToken !== null && $this->validateTurnstile($turnstileToken, $id)) {
+                    $method = 'turnstile';
+                }
+            } elseif ($solution !== null && $this->zeroBits(hash('sha256', $challenge['nonce'] . ':' . $solution, true)) >= $challenge['bits']) {
                 $method = 'work';
             } elseif ($answer !== null && $challenge['answer'] !== null && trim($answer) === (string) $challenge['answer']) {
                 $method = 'question';
@@ -253,6 +265,46 @@ class BotGuard
         $this->record("check_passed_{$method}", 'verify', $request, 0, []);
 
         return $token;
+    }
+
+    private function turnstileTestKeys(): bool
+    {
+        $site = (string) config('botguard.turnstile.site_key');
+        $secret = (string) config('botguard.turnstile.secret_key');
+        return in_array($site, ['1x00000000000000000000AA', '2x00000000000000000000AB',
+            '3x00000000000000000000FF', '1x00000000000000000000BB', '2x00000000000000000000BB'], true)
+            && in_array($secret, ['1x0000000000000000000000000000000AA',
+                '2x0000000000000000000000000000000AA', '3x0000000000000000000000000000000AA'], true);
+    }
+
+    private function turnstileReady(): bool
+    {
+        $site = (string) config('botguard.turnstile.site_key');
+        $secret = (string) config('botguard.turnstile.secret_key');
+        if ($site === '' || $secret === '') return false;
+        if ($this->turnstileTestKeys()) return app()->environment('local', 'testing');
+        // Reject mixed/live test keys, including most obvious dummy prefixes.
+        if (preg_match('/^[123]x0{10,}/', $site) || preg_match('/^[123]x0{10,}/', $secret)) return false;
+        return count(config('botguard.turnstile.hostnames', [])) > 0;
+    }
+
+    private function validateTurnstile(string $token, string $id): bool
+    {
+        if (!$this->turnstileReady() || strlen($token) > 2048 || trim($token) === '') return false;
+        try {
+            // Send only the provider token and secret, never symptoms, patient data, or IP.
+            $reply = Http::asForm()->connectTimeout(3)->timeout(8)
+                ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                    'secret' => config('botguard.turnstile.secret_key'), 'response' => $token,
+                ]);
+            if (!$reply->ok() || $reply->json('success') !== true) return false;
+            if ($this->turnstileTestKeys()) return app()->environment('local', 'testing');
+            return in_array(strtolower((string) $reply->json('hostname')), array_map('strtolower', config('botguard.turnstile.hostnames', [])), true)
+                && $reply->json('action') === 'pharmasis_check'
+                && hash_equals($id, (string) $reply->json('cdata'));
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public function zeroBits(string $binary): int

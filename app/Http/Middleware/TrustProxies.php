@@ -12,7 +12,11 @@ class TrustProxies extends Middleware
      *
      * @var array<int, string>|string|null
      */
-    protected $proxies = '*';
+    /**
+     * Do not trust arbitrary proxy headers by default.
+     * Set TRUSTED_PROXIES to your explicit proxy/CDN IP ranges in production.
+     */
+    protected $proxies = null;
 
     /**
      * Set TRUSTED_PROXIES to the real proxy addresses. With '*', a server reachable

@@ -75,15 +75,22 @@ class InteractionController extends Controller
     {
         $allowed = ['none', 'minor', 'moderate', 'major', 'contraindicated'];
         $rank = array_flip($allowed);
-        $best = -1;
 
-        $items = is_array($result) ? ($result['interactions'] ?? $result['data']['interactions'] ?? []) : [];
+        if (is_array($result)) {
+            $overall = strtolower((string) ($result['overall_risk'] ?? ''));
+            if ($overall !== '' && isset($rank[$overall])) {
+                return $overall;
+            }
+        }
+
+        $best = -1;
+        $items = is_array($result) ? ($result['pairs'] ?? $result['interactions'] ?? $result['data']['pairs'] ?? $result['data']['interactions'] ?? []) : [];
         if (! is_array($items)) {
             return 'unknown';
         }
 
         foreach ($items as $item) {
-            $sev = strtolower((string) ($item['severity'] ?? $item['level'] ?? ''));
+            $sev = strtolower((string) ($item['risk_level'] ?? $item['severity'] ?? $item['level'] ?? ''));
             if (isset($rank[$sev]) && $rank[$sev] > $best) {
                 $best = $rank[$sev];
             }
@@ -97,7 +104,7 @@ class InteractionController extends Controller
         if (! is_array($result)) {
             return null;
         }
-        $items = $result['interactions'] ?? $result['data']['interactions'] ?? null;
+        $items = $result['pairs'] ?? $result['interactions'] ?? $result['data']['pairs'] ?? $result['data']['interactions'] ?? null;
         return is_array($items) ? count($items) : null;
     }
 }

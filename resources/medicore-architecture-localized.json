@@ -1,0 +1,1575 @@
+{
+  "en": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Educational medicine information with traceable source entries.",
+      "sampleInput": "Patient in mid-50s on long-term Lisinopril for hypertension presents with new-onset dry nagging cough persisting for 4 weeks.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Identify the request",
+          "desc": "Recognize the medicine name and the information requested."
+        },
+        {
+          "num": "02",
+          "title": "Find reference entries",
+          "desc": "Search available medication references and identify their origin."
+        },
+        {
+          "num": "03",
+          "title": "Review evidence limits",
+          "desc": "Separate documented information from missing or uncertain evidence."
+        },
+        {
+          "num": "04",
+          "title": "Prepare information",
+          "desc": "Organize the source text and questions for professional review."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Patient information",
+          "title": "Understanding medicine information",
+          "summary": "This example demonstrates how a medicine question could be organized, not a personalized assessment.",
+          "points": [
+            "Review the original source and its date.",
+            "Ask a pharmacist or physician about individual concerns."
+          ]
+        },
+        {
+          "role": "Clinician information",
+          "title": "Reference review",
+          "summary": "An illustrative summary for discussion, not a validated clinical report.",
+          "points": [
+            "Compare the relevant reference text and its coverage.",
+            "Confirm applicability before making clinical decisions."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Structured symptom intake and pre-consultation preparation.",
+      "sampleInput": "42yo female reporting 3 days of progressive right upper quadrant abdominal pain postprandially, with mild nausea and low-grade fever.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Record the complaint",
+          "desc": "Capture the reported location, timing and associated symptoms."
+        },
+        {
+          "num": "02",
+          "title": "Ask follow-up questions",
+          "desc": "Identify missing details while keeping patient-reported information distinct."
+        },
+        {
+          "num": "03",
+          "title": "Organize findings",
+          "desc": "Arrange the reported symptoms and mark uncertainty without assigning a diagnosis."
+        },
+        {
+          "num": "04",
+          "title": "Prepare consultation",
+          "desc": "Summarize the information for a healthcare professional, including unresolved questions."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Patient information",
+          "title": "Preparing for consultation",
+          "summary": "A fictional example that organizes symptom details for a healthcare conversation.",
+          "points": [
+            "Review the symptom timeline and correct any missing details.",
+            "Seek direct professional assessment for personal medical concerns."
+          ]
+        },
+        {
+          "role": "Clinician information",
+          "title": "Structured intake summary",
+          "summary": "An illustrative summary of reported complaints for clinical review.",
+          "points": [
+            "Distinguish patient statements from unconfirmed interpretations.",
+            "Additional examination and professional judgment may be needed."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Combined review of reported symptoms and medicine information.",
+      "sampleInput": "70yo male taking Warfarin for atrial fibrillation started on high-dose Fluconazole for oral candidiasis.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Record medicines and symptoms",
+          "desc": "Capture reported medication names and symptom chronology."
+        },
+        {
+          "num": "02",
+          "title": "Locate relevant references",
+          "desc": "Search for available label or reference information and note the source."
+        },
+        {
+          "num": "03",
+          "title": "Separate reference and inference",
+          "desc": "Flag uncertain relationships, incomplete data and missing direct evidence."
+        },
+        {
+          "num": "04",
+          "title": "Prepare review summary",
+          "desc": "Present the reported details and questions for the prescribing professional."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Patient information",
+          "title": "Medicine and symptom review",
+          "summary": "This example organizes a possible medicine-related concern without determining its cause.",
+          "points": [
+            "Check the medication names against their packaging or prescription.",
+            "Discuss the concern with a pharmacist or physician before changing treatment."
+          ]
+        },
+        {
+          "role": "Clinician information",
+          "title": "Combined information summary",
+          "summary": "An illustrative summary for professional review of the reported medicines and symptoms.",
+          "points": [
+            "Identify the reference source and unresolved questions.",
+            "Clinical interpretation requires professional verification."
+          ]
+        }
+      ]
+    }
+  },
+  "id": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Informasi obat edukatif dengan entri sumber yang dapat ditelusuri.",
+      "sampleInput": "Pasien usia 50-an tahun mengonsumsi Lisinopril jangka panjang untuk hipertensi mengeluhkan batuk kering menetap selama 4 minggu.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Identifikasi permintaan",
+          "desc": "Kenali nama obat dan informasi yang diminta."
+        },
+        {
+          "num": "02",
+          "title": "Temukan referensi",
+          "desc": "Telusuri referensi obat yang tersedia dan identifikasi asalnya."
+        },
+        {
+          "num": "03",
+          "title": "Tinjau batas bukti",
+          "desc": "Pisahkan informasi terdokumentasi dari bukti yang belum tersedia atau tidak pasti."
+        },
+        {
+          "num": "04",
+          "title": "Siapkan informasi",
+          "desc": "Susun teks sumber dan pertanyaan untuk ditinjau tenaga kesehatan."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Informasi pasien",
+          "title": "Memahami informasi obat",
+          "summary": "Contoh ini memperlihatkan cara menyusun pertanyaan obat, bukan penilaian pribadi.",
+          "points": [
+            "Tinjau sumber asli dan tanggalnya.",
+            "Tanyakan kekhawatiran pribadi kepada apoteker atau dokter."
+          ]
+        },
+        {
+          "role": "Informasi klinisi",
+          "title": "Tinjauan referensi",
+          "summary": "Ringkasan ilustratif untuk diskusi, bukan laporan klinis tervalidasi.",
+          "points": [
+            "Bandingkan teks referensi yang relevan beserta cakupannya.",
+            "Pastikan kesesuaiannya sebelum mengambil keputusan klinis."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Pencatatan gejala terstruktur dan persiapan pra-konsultasi.",
+      "sampleInput": "Wanita 42 tahun mengeluhkan nyeri perut kanan atas progresif pasca-makan selama 3 hari, mual ringan, dan demam subfebris.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Catat keluhan",
+          "desc": "Rekam lokasi, waktu, dan gejala penyerta yang dilaporkan."
+        },
+        {
+          "num": "02",
+          "title": "Ajukan pertanyaan lanjutan",
+          "desc": "Identifikasi detail yang kurang sambil membedakan informasi yang dilaporkan pasien."
+        },
+        {
+          "num": "03",
+          "title": "Susun temuan",
+          "desc": "Urutkan gejala yang dilaporkan dan tandai ketidakpastian tanpa menetapkan diagnosis."
+        },
+        {
+          "num": "04",
+          "title": "Siapkan konsultasi",
+          "desc": "Rangkum informasi untuk tenaga kesehatan, termasuk pertanyaan yang belum terjawab."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Informasi pasien",
+          "title": "Persiapan konsultasi",
+          "summary": "Contoh fiktif untuk menyusun rincian gejala sebelum berdiskusi dengan tenaga kesehatan.",
+          "points": [
+            "Tinjau kronologi gejala dan lengkapi detail yang kurang.",
+            "Dapatkan pemeriksaan langsung oleh tenaga kesehatan untuk keluhan pribadi."
+          ]
+        },
+        {
+          "role": "Informasi klinisi",
+          "title": "Ringkasan keluhan terstruktur",
+          "summary": "Ringkasan ilustratif dari keluhan yang dilaporkan untuk tinjauan klinis.",
+          "points": [
+            "Bedakan pernyataan pasien dari interpretasi yang belum terkonfirmasi.",
+            "Pemeriksaan tambahan dan pertimbangan profesional mungkin diperlukan."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Tinjauan gabungan gejala yang dilaporkan dan informasi obat.",
+      "sampleInput": "Pria 70 tahun pengguna Warfarin untuk fibrilasi atrium baru saja diresepkan Flukonazol dosis tinggi untuk kandidiasis oral.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Catat obat dan gejala",
+          "desc": "Rekam nama obat yang dilaporkan dan kronologi gejala."
+        },
+        {
+          "num": "02",
+          "title": "Temukan referensi relevan",
+          "desc": "Telusuri label atau referensi yang tersedia dan catat sumbernya."
+        },
+        {
+          "num": "03",
+          "title": "Pisahkan referensi dan inferensi",
+          "desc": "Tandai hubungan yang tidak pasti, data yang kurang, dan ketiadaan bukti langsung."
+        },
+        {
+          "num": "04",
+          "title": "Siapkan ringkasan tinjauan",
+          "desc": "Sajikan detail keluhan dan pertanyaan kepada tenaga kesehatan yang meresepkan."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Informasi pasien",
+          "title": "Tinjauan obat dan gejala",
+          "summary": "Contoh ini menyusun kekhawatiran yang mungkin berkaitan dengan obat tanpa menentukan penyebabnya.",
+          "points": [
+            "Cocokkan nama obat dengan kemasan atau resepnya.",
+            "Diskusikan keluhan dengan apoteker atau dokter sebelum mengubah pengobatan."
+          ]
+        },
+        {
+          "role": "Informasi klinisi",
+          "title": "Ringkasan informasi gabungan",
+          "summary": "Ringkasan ilustratif untuk tinjauan profesional atas obat dan gejala yang dilaporkan.",
+          "points": [
+            "Identifikasi sumber referensi dan pertanyaan yang belum terjawab.",
+            "Interpretasi klinis memerlukan verifikasi tenaga kesehatan."
+          ]
+        }
+      ]
+    }
+  },
+  "es": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Información educativa sobre medicamentos con referencias rastreables.",
+      "sampleInput": "Paciente de 50 años en tratamiento prolongado con Lisinopril para la hipertensión presenta tos seca persistente de 4 semanas.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Identificar la consulta",
+          "desc": "Reconocer el medicamento y la información solicitada."
+        },
+        {
+          "num": "02",
+          "title": "Buscar referencias",
+          "desc": "Consultar fuentes disponibles e identificar su procedencia."
+        },
+        {
+          "num": "03",
+          "title": "Revisar los límites de la evidencia",
+          "desc": "Distinguir lo documentado de lo incierto o ausente."
+        },
+        {
+          "num": "04",
+          "title": "Preparar la información",
+          "desc": "Organizar el texto y las preguntas para una revisión profesional."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Información para pacientes",
+          "title": "Comprender el medicamento",
+          "summary": "Ejemplo de cómo organizar una consulta sobre medicamentos; no es una valoración personalizada.",
+          "points": [
+            "Consultar la fuente original y su fecha.",
+            "Comentar las dudas personales con un farmacéutico o médico."
+          ]
+        },
+        {
+          "role": "Información para profesionales",
+          "title": "Revisión de referencias",
+          "summary": "Resumen ilustrativo para el diálogo, no un informe clínico validado.",
+          "points": [
+            "Comparar el texto y la cobertura de las referencias pertinentes.",
+            "Confirmar su aplicabilidad antes de tomar decisiones clínicas."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Registro estructurado de síntomas y preparación de la consulta.",
+      "sampleInput": "Mujer de 42 años con dolor progresivo en hipocondrio derecho posprandial de 3 días, náuseas leves y febrícula.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Registrar el motivo",
+          "desc": "Recoger ubicación, cronología y síntomas asociados que se han comunicado."
+        },
+        {
+          "num": "02",
+          "title": "Hacer preguntas de seguimiento",
+          "desc": "Identificar los datos que faltan y distinguir los datos aportados por el paciente."
+        },
+        {
+          "num": "03",
+          "title": "Organizar los hallazgos",
+          "desc": "Ordenar los síntomas e indicar incertidumbres sin asignar un diagnóstico."
+        },
+        {
+          "num": "04",
+          "title": "Preparar la consulta",
+          "desc": "Resumir la información y las preguntas pendientes para un profesional sanitario."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Información para pacientes",
+          "title": "Preparación de la consulta",
+          "summary": "Ejemplo ficticio que organiza los síntomas para conversar con un profesional.",
+          "points": [
+            "Revisar la cronología y completar los detalles que falten.",
+            "Solicitar una evaluación profesional directa de las molestias personales."
+          ]
+        },
+        {
+          "role": "Información para profesionales",
+          "title": "Resumen estructurado de la consulta",
+          "summary": "Resumen ilustrativo de las molestias comunicadas para su revisión clínica.",
+          "points": [
+            "Distinguir las declaraciones del paciente de interpretaciones no confirmadas.",
+            "Pueden ser necesarios exámenes adicionales y juicio profesional."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Revisión conjunta de síntomas comunicados e información sobre medicamentos.",
+      "sampleInput": "Varón de 70 años en tratamiento con Warfarina al que se le prescribe Fluconazol a dosis altas para candidiasis oral.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Registrar medicamentos y síntomas",
+          "desc": "Recoger los nombres facilitados y la cronología de los síntomas."
+        },
+        {
+          "num": "02",
+          "title": "Buscar referencias pertinentes",
+          "desc": "Consultar etiquetas o referencias disponibles y anotar su procedencia."
+        },
+        {
+          "num": "03",
+          "title": "Separar referencias e inferencias",
+          "desc": "Señalar relaciones inciertas, datos incompletos y falta de evidencia directa."
+        },
+        {
+          "num": "04",
+          "title": "Preparar el resumen",
+          "desc": "Presentar los detalles y preguntas al profesional prescriptor."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Información para pacientes",
+          "title": "Revisión de medicamentos y síntomas",
+          "summary": "Este ejemplo organiza una posible inquietud sobre medicamentos sin determinar su causa.",
+          "points": [
+            "Comparar los nombres con los envases o la receta.",
+            "Comentar la inquietud con un farmacéutico o médico antes de cambiar el tratamiento."
+          ]
+        },
+        {
+          "role": "Información para profesionales",
+          "title": "Resumen combinado",
+          "summary": "Resumen ilustrativo de los medicamentos y síntomas comunicados para revisión profesional.",
+          "points": [
+            "Identificar la fuente y las preguntas sin resolver.",
+            "La interpretación clínica requiere verificación profesional."
+          ]
+        }
+      ]
+    }
+  },
+  "fr": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Information pédagogique sur les médicaments avec des références traçables.",
+      "sampleInput": "Patient d’une cinquantaine d’années sous Lisinopril au long cours pour HTA, présentant une toux sèche depuis 4 semaines.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Identifier la demande",
+          "desc": "Repérer le médicament et les informations demandées."
+        },
+        {
+          "num": "02",
+          "title": "Rechercher les références",
+          "desc": "Consulter les sources disponibles et identifier leur provenance."
+        },
+        {
+          "num": "03",
+          "title": "Examiner les limites des preuves",
+          "desc": "Distinguer les informations documentées des éléments manquants ou incertains."
+        },
+        {
+          "num": "04",
+          "title": "Préparer les informations",
+          "desc": "Organiser les textes de référence et les questions pour une revue professionnelle."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Information patient",
+          "title": "Comprendre le médicament",
+          "summary": "Exemple d’organisation d’une question sur un médicament, et non évaluation personnalisée.",
+          "points": [
+            "Consulter la source originale et sa date.",
+            "Aborder les inquiétudes personnelles avec un pharmacien ou un médecin."
+          ]
+        },
+        {
+          "role": "Information professionnelle",
+          "title": "Revue des références",
+          "summary": "Résumé illustratif destiné à la discussion, non rapport clinique validé.",
+          "points": [
+            "Comparer le texte et la couverture des références pertinentes.",
+            "Confirmer leur applicabilité avant toute décision clinique."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Recueil structuré des symptômes et préparation de la consultation.",
+      "sampleInput": "Femme de 42 ans se plaignant de douleurs de l’hypochondre droit postprandiales depuis 3 jours avec nausées et fébricule.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Recueillir le motif",
+          "desc": "Noter la localisation, la chronologie et les symptômes associés signalés."
+        },
+        {
+          "num": "02",
+          "title": "Poser des questions complémentaires",
+          "desc": "Repérer les données manquantes en distinguant les déclarations du patient."
+        },
+        {
+          "num": "03",
+          "title": "Organiser les constatations",
+          "desc": "Structurer les symptômes signalés et indiquer les incertitudes sans poser de diagnostic."
+        },
+        {
+          "num": "04",
+          "title": "Préparer la consultation",
+          "desc": "Résumer les informations et les questions en suspens pour un professionnel de santé."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Information patient",
+          "title": "Préparation de la consultation",
+          "summary": "Exemple fictif organisant les symptômes pour un échange avec un professionnel.",
+          "points": [
+            "Vérifier la chronologie et compléter les détails manquants.",
+            "Solliciter une évaluation professionnelle directe pour les préoccupations individuelles."
+          ]
+        },
+        {
+          "role": "Information professionnelle",
+          "title": "Résumé structuré du recueil",
+          "summary": "Résumé illustratif des symptômes signalés pour revue clinique.",
+          "points": [
+            "Distinguer les déclarations du patient des interprétations non confirmées.",
+            "Un examen complémentaire et le jugement professionnel peuvent être nécessaires."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Revue conjointe des symptômes signalés et des informations sur les médicaments.",
+      "sampleInput": "Homme de 70 ans sous Warfarine pour FA chez qui on prescrit du Fluconazole à forte dose pour candidose buccale.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Recueillir médicaments et symptômes",
+          "desc": "Noter les noms médicaux signalés et la chronologie des symptômes."
+        },
+        {
+          "num": "02",
+          "title": "Rechercher les références pertinentes",
+          "desc": "Consulter les notices ou références disponibles et noter la source."
+        },
+        {
+          "num": "03",
+          "title": "Séparer les références des inférences",
+          "desc": "Signaler les liens incertains, les données incomplètes et l’absence de preuve directe."
+        },
+        {
+          "num": "04",
+          "title": "Préparer le résumé",
+          "desc": "Présenter les détails signalés et les questions au professionnel prescripteur."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Information patient",
+          "title": "Revue des médicaments et symptômes",
+          "summary": "Cet exemple organise une inquiétude potentiellement liée aux médicaments sans en déterminer la cause.",
+          "points": [
+            "Vérifier les noms des médicaments sur leur emballage ou ordonnance.",
+            "Aborder l’inquiétude avec un pharmacien ou un médecin avant de modifier le traitement."
+          ]
+        },
+        {
+          "role": "Information professionnelle",
+          "title": "Résumé combiné",
+          "summary": "Résumé illustratif des médicaments et des symptômes signalés pour revue professionnelle.",
+          "points": [
+            "Identifier les sources et les questions en suspens.",
+            "L’interprétation clinique nécessite une vérification professionnelle."
+          ]
+        }
+      ]
+    }
+  },
+  "pt": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Informação educativa sobre medicamentos com referências rastreáveis.",
+      "sampleInput": "Paciente de 55 anos em uso contínuo de Lisinopril para hipertensão relata tosse seca persistente há 4 semanas.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Identificar a consulta",
+          "desc": "Reconhecer o nome do medicamento e a informação solicitada."
+        },
+        {
+          "num": "02",
+          "title": "Procurar referências",
+          "desc": "Consultar as fontes disponíveis e identificar sua origem."
+        },
+        {
+          "num": "03",
+          "title": "Rever os limites das evidências",
+          "desc": "Separar informações documentadas de dados ausentes ou incertos."
+        },
+        {
+          "num": "04",
+          "title": "Preparar informações",
+          "desc": "Organizar os textos e as dúvidas para revisão profissional."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Informação ao paciente",
+          "title": "Compreender o medicamento",
+          "summary": "Exemplo de organização de uma pergunta sobre medicamentos, não uma avaliação personalizada.",
+          "points": [
+            "Consultar a fonte original e sua data.",
+            "Discutir questões individuais com um farmacêutico ou médico."
+          ]
+        },
+        {
+          "role": "Informação ao profissional",
+          "title": "Revisão de referências",
+          "summary": "Resumo ilustrativo para discussão, não um relatório clínico validado.",
+          "points": [
+            "Comparar o texto e a cobertura das referências relevantes.",
+            "Confirmar a aplicabilidade antes de tomar decisões clínicas."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Coleta estruturada de sintomas e preparação para consulta.",
+      "sampleInput": "Mulher de 42 anos relata dor progressiva em hipocôndrio direito após refeições há 3 dias, náuseas leves e febre baixa.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Registrar a queixa",
+          "desc": "Recolher localização, cronologia e sintomas associados relatados."
+        },
+        {
+          "num": "02",
+          "title": "Fazer perguntas complementares",
+          "desc": "Identificar dados faltantes, distinguindo as informações relatadas pelo paciente."
+        },
+        {
+          "num": "03",
+          "title": "Organizar os achados",
+          "desc": "Ordenar os sintomas e indicar as incertezas sem estabelecer um diagnóstico."
+        },
+        {
+          "num": "04",
+          "title": "Preparar a consulta",
+          "desc": "Resumir as informações e questões pendentes para o profissional de saúde."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Informação ao paciente",
+          "title": "Preparação para consulta",
+          "summary": "Exemplo fictício que organiza os sintomas para uma conversa com um profissional de saúde.",
+          "points": [
+            "Rever a cronologia e completar os detalhes faltantes.",
+            "Solicitar uma avaliação profissional direta para questões pessoais."
+          ]
+        },
+        {
+          "role": "Informação ao profissional",
+          "title": "Resumo estruturado da coleta",
+          "summary": "Resumo ilustrativo das queixas relatadas para revisão clínica.",
+          "points": [
+            "Distinguir relatos do paciente das interpretações não confirmadas.",
+            "Podem ser necessários exames adicionais e julgamento profissional."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Revisão conjunta de sintomas relatados e informações sobre medicamentos.",
+      "sampleInput": "Homem de 70 anos em uso de Varfarina para fibrilação atrial inicia tratamento com Fluconazol em alta dose para candidíase oral.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Registrar medicamentos e sintomas",
+          "desc": "Recolher os nomes relatados e a cronologia dos sintomas."
+        },
+        {
+          "num": "02",
+          "title": "Procurar referências relevantes",
+          "desc": "Consultar bulas ou referências disponíveis e anotar sua origem."
+        },
+        {
+          "num": "03",
+          "title": "Separar referência e inferência",
+          "desc": "Sinalizar relações incertas, dados incompletos e ausência de evidência direta."
+        },
+        {
+          "num": "04",
+          "title": "Preparar o resumo",
+          "desc": "Apresentar os detalhes e as dúvidas ao profissional prescritor."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Informação ao paciente",
+          "title": "Revisão de medicamentos e sintomas",
+          "summary": "Este exemplo organiza uma possível preocupação relacionada a medicamentos sem determinar sua causa.",
+          "points": [
+            "Conferir os nomes dos medicamentos na embalagem ou prescrição.",
+            "Conversar com um farmacêutico ou médico antes de alterar o tratamento."
+          ]
+        },
+        {
+          "role": "Informação ao profissional",
+          "title": "Resumo combinado",
+          "summary": "Resumo ilustrativo dos medicamentos e sintomas relatados para revisão profissional.",
+          "points": [
+            "Identificar a fonte e as questões pendentes.",
+            "A interpretação clínica necessita de verificação profissional."
+          ]
+        }
+      ]
+    }
+  },
+  "zh": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "提供可追溯来源的教育性药品信息。",
+      "sampleInput": "50多岁高血压患者，长期服用赖诺普利，主诉出现持续4周的干咳。",
+      "stages": [
+        {
+          "num": "01",
+          "title": "识别咨询需求",
+          "desc": "识别药品名称和所需信息。"
+        },
+        {
+          "num": "02",
+          "title": "查找参考资料",
+          "desc": "检索可用药品资料并注明来源。"
+        },
+        {
+          "num": "03",
+          "title": "审查证据局限",
+          "desc": "区分有文献记录的信息与缺失或不确定的证据。"
+        },
+        {
+          "num": "04",
+          "title": "整理信息",
+          "desc": "组织来源文本和问题，供专业人员审阅。"
+        }
+      ],
+      "outputs": [
+        {
+          "role": "患者信息",
+          "title": "了解药品信息",
+          "summary": "此例展示如何整理药品咨询问题，并非个人医疗评估。",
+          "points": [
+            "查看原始来源及日期。",
+            "向药师或医生咨询个人疑虑。"
+          ]
+        },
+        {
+          "role": "专业人员信息",
+          "title": "参考资料审阅",
+          "summary": "仅供讨论的示例摘要，并非经过临床验证的报告。",
+          "points": [
+            "对照相关参考文本及其覆盖范围。",
+            "临床决策前应确认资料适用性。"
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "结构化症状记录和就诊前准备。",
+      "sampleInput": "42岁女性，进食后右上腹部持续加重疼痛3天，伴轻度恶心及低烧。",
+      "stages": [
+        {
+          "num": "01",
+          "title": "记录主诉",
+          "desc": "采集所报告的部位、时间及伴随症状。"
+        },
+        {
+          "num": "02",
+          "title": "提出后续问题",
+          "desc": "识别缺失细节，区分患者自述信息。"
+        },
+        {
+          "num": "03",
+          "title": "整理发现",
+          "desc": "排列所报告的症状，标记不确定性，不作诊断。"
+        },
+        {
+          "num": "04",
+          "title": "准备就诊",
+          "desc": "为医疗专业人员总结信息，包含未解决的问题。"
+        }
+      ],
+      "outputs": [
+        {
+          "role": "患者信息",
+          "title": "就诊准备",
+          "summary": "用于整理症状以便与医疗专业人员沟通的虚构示例。",
+          "points": [
+            "核对症状时间线，补充遗漏细节。",
+            "个人医疗疑虑应接受专业人员直接评估。"
+          ]
+        },
+        {
+          "role": "专业人员信息",
+          "title": "结构化主诉摘要",
+          "summary": "所报告症状的示例摘要，供临床审阅。",
+          "points": [
+            "区分患者陈述与尚未证实的解释。",
+            "可能需要进一步检查和专业判断。"
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "综合审阅所报告的症状与药品资料。",
+      "sampleInput": "70岁男性，因房颤服用华法林，近期因口腔念珠菌病加用大剂量氟康唑。",
+      "stages": [
+        {
+          "num": "01",
+          "title": "记录药品和症状",
+          "desc": "记录所报告的药品名称及症状时间线。"
+        },
+        {
+          "num": "02",
+          "title": "查找相关参考资料",
+          "desc": "检索可用标签或参考资料，并注明出处。"
+        },
+        {
+          "num": "03",
+          "title": "区分参考资料与推断",
+          "desc": "标记不确定的关联、不完整的数据和缺失的直接证据。"
+        },
+        {
+          "num": "04",
+          "title": "准备审阅摘要",
+          "desc": "向处方专业人员呈现所报告的细节和问题。"
+        }
+      ],
+      "outputs": [
+        {
+          "role": "患者信息",
+          "title": "药品与症状审阅",
+          "summary": "此例整理可能与药品有关的疑虑，不确定其病因。",
+          "points": [
+            "根据药品包装或处方核对药名。",
+            "改变治疗前，与药师或医生讨论疑虑。"
+          ]
+        },
+        {
+          "role": "专业人员信息",
+          "title": "综合信息摘要",
+          "summary": "仅供专业审阅所报告药品及症状的示例摘要。",
+          "points": [
+            "识别参考来源和未解决的问题。",
+            "临床解释需要专业人员核实。"
+          ]
+        }
+      ]
+    }
+  },
+  "ja": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "参照元を確認できる教育目的の医薬品情報。",
+      "sampleInput": "高血圧でリシノプリルを長期服用中の50代患者。4週間持続する空咳を主訴に来院。",
+      "stages": [
+        {
+          "num": "01",
+          "title": "問い合わせを特定",
+          "desc": "薬の名称と求められている情報を把握する。"
+        },
+        {
+          "num": "02",
+          "title": "資料を検索",
+          "desc": "利用可能な医薬品資料を検索し、出典を確認する。"
+        },
+        {
+          "num": "03",
+          "title": "根拠の限界を確認",
+          "desc": "記載された情報と、欠落または不確かな根拠を区別する。"
+        },
+        {
+          "num": "04",
+          "title": "情報を整理",
+          "desc": "専門家の確認に向けて資料と質問を整理する。"
+        }
+      ],
+      "outputs": [
+        {
+          "role": "患者向け情報",
+          "title": "医薬品情報を理解する",
+          "summary": "薬に関する質問を整理する例であり、個別の評価ではない。",
+          "points": [
+            "原資料とその日付を確認する。",
+            "個人的な疑問は薬剤師や医師に相談する。"
+          ]
+        },
+        {
+          "role": "医療従事者向け情報",
+          "title": "資料の確認",
+          "summary": "議論のための例示的な要約で、臨床的に検証された報告書ではない。",
+          "points": [
+            "関連資料の記載内容と対象範囲を比較する。",
+            "臨床判断の前に適用可能性を確認する。"
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "構造化された症状記録と受診前の準備。",
+      "sampleInput": "42歳女性。食後に増悪する右季肋部痛が3日間持続、軽度の悪心および微熱を伴う。",
+      "stages": [
+        {
+          "num": "01",
+          "title": "訴えを記録",
+          "desc": "報告された症状の部位、時期、随伴症状を記録する。"
+        },
+        {
+          "num": "02",
+          "title": "追加の質問",
+          "desc": "不足する詳細を確認し、患者の申告情報を区別する。"
+        },
+        {
+          "num": "03",
+          "title": "所見を整理",
+          "desc": "報告された症状を整理し、診断を付けずに不確実性を示す。"
+        },
+        {
+          "num": "04",
+          "title": "受診を準備",
+          "desc": "未解決の質問を含め、医療従事者向けに情報をまとめる。"
+        }
+      ],
+      "outputs": [
+        {
+          "role": "患者向け情報",
+          "title": "受診の準備",
+          "summary": "医療従事者と話すため症状を整理する架空の例。",
+          "points": [
+            "症状の経過を確認し、不足する詳細を補う。",
+            "個別の健康上の懸念は専門家による直接の評価を受ける。"
+          ]
+        },
+        {
+          "role": "医療従事者向け情報",
+          "title": "構造化された問診要約",
+          "summary": "報告された訴えを臨床的に確認するための例示的な要約。",
+          "points": [
+            "患者の申告と未確認の解釈を区別する。",
+            "追加の診察と専門的判断が必要な場合がある。"
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "報告された症状と医薬品情報を合わせて確認する。",
+      "sampleInput": "心房細動でワルファリン服用中の70歳男性。口腔カンジダ症に対しフルコナゾール高用量が処方された。",
+      "stages": [
+        {
+          "num": "01",
+          "title": "薬と症状を記録",
+          "desc": "報告された薬の名称と症状の経過を記録する。"
+        },
+        {
+          "num": "02",
+          "title": "関連資料を検索",
+          "desc": "利用可能な添付文書や資料を検索し、出典を記録する。"
+        },
+        {
+          "num": "03",
+          "title": "資料と推論を区別",
+          "desc": "不確かな関連、不完全なデータ、直接的な根拠の欠如を示す。"
+        },
+        {
+          "num": "04",
+          "title": "確認用の要約を準備",
+          "desc": "報告された内容と質問を処方した医療従事者に提示する。"
+        }
+      ],
+      "outputs": [
+        {
+          "role": "患者向け情報",
+          "title": "薬と症状の確認",
+          "summary": "薬に関連する可能性のある懸念を整理するが、原因は特定しない。",
+          "points": [
+            "薬の名称を包装や処方箋で確認する。",
+            "治療を変更する前に薬剤師や医師に相談する。"
+          ]
+        },
+        {
+          "role": "医療従事者向け情報",
+          "title": "情報の統合要約",
+          "summary": "報告された薬と症状について専門家が確認するための例示的な要約。",
+          "points": [
+            "資料の出典と未解決の質問を特定する。",
+            "臨床的な解釈には専門家の確認が必要。"
+          ]
+        }
+      ]
+    }
+  },
+  "ko": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "출처를 추적할 수 있는 교육용 의약품 정보.",
+      "sampleInput": "고혈압으로 리시노프릴을 장기 복용 중인 50대 환자가 4주간 지속되는 마른기침을 호소.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "문의 내용 파악",
+          "desc": "의약품 이름과 요청된 정보를 파악한다."
+        },
+        {
+          "num": "02",
+          "title": "참고자료 검색",
+          "desc": "이용 가능한 의약품 자료를 검색하고 출처를 확인한다."
+        },
+        {
+          "num": "03",
+          "title": "근거의 한계 검토",
+          "desc": "문서에 기록된 정보와 누락되거나 불확실한 근거를 구분한다."
+        },
+        {
+          "num": "04",
+          "title": "정보 정리",
+          "desc": "전문가 검토를 위해 출처의 내용과 질문을 정리한다."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "환자용 정보",
+          "title": "의약품 정보 이해하기",
+          "summary": "의약품 관련 질문을 정리하는 예시이며 개인별 평가가 아니다.",
+          "points": [
+            "원본 출처와 작성 날짜를 확인한다.",
+            "개인적인 우려 사항은 약사 또는 의사에게 문의한다."
+          ]
+        },
+        {
+          "role": "의료진용 정보",
+          "title": "참고자료 검토",
+          "summary": "논의를 위한 예시 요약이며 임상적으로 검증된 보고서가 아니다.",
+          "points": [
+            "관련 참고자료의 내용과 범위를 비교한다.",
+            "임상적 판단을 하기 전에 적용 가능성을 확인한다."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "구조화된 증상 기록과 진료 전 준비.",
+      "sampleInput": "42세 여성이 3일간 식후 우상복부 통증 악화, 미열 및 경미한 구역감을 호소.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "증상 호소 기록",
+          "desc": "보고된 증상의 위치, 시기 및 동반 증상을 기록한다."
+        },
+        {
+          "num": "02",
+          "title": "추가 질문",
+          "desc": "누락된 세부사항을 확인하고 환자 보고 정보를 구분한다."
+        },
+        {
+          "num": "03",
+          "title": "정보 정리",
+          "desc": "보고된 증상을 정리하고 진단 없이 불확실성을 표시한다."
+        },
+        {
+          "num": "04",
+          "title": "진료 준비",
+          "desc": "해결되지 않은 질문을 포함하여 의료진에게 정보를 요약한다."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "환자용 정보",
+          "title": "진료 준비",
+          "summary": "의료진과 상담하기 위해 증상을 정리한 가상의 예시.",
+          "points": [
+            "증상의 시간 순서를 확인하고 누락된 세부사항을 보완한다.",
+            "개인 건강 문제는 의료진의 직접 평가를 받는다."
+          ]
+        },
+        {
+          "role": "의료진용 정보",
+          "title": "구조화된 문진 요약",
+          "summary": "임상적 검토를 위해 보고된 증상을 정리한 예시 요약.",
+          "points": [
+            "환자의 진술과 확인되지 않은 해석을 구분한다.",
+            "추가 검사와 전문가의 판단이 필요할 수 있다."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "보고된 증상과 의약품 정보를 함께 검토한다.",
+      "sampleInput": "심방세동으로 와파린을 복용 중인 70세 남성에게 구강 칸디다증 치료를 위한 고용량 플루코나졸이 처방됨.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "약물과 증상 기록",
+          "desc": "보고된 약물 이름과 증상의 시간 순서를 기록한다."
+        },
+        {
+          "num": "02",
+          "title": "관련 참고자료 검색",
+          "desc": "이용 가능한 의약품 설명서나 참고자료를 검색하고 출처를 기록한다."
+        },
+        {
+          "num": "03",
+          "title": "참고자료와 추론의 구분",
+          "desc": "불확실한 연관성, 불완전한 데이터, 직접 근거의 부재를 표시한다."
+        },
+        {
+          "num": "04",
+          "title": "검토 요약 작성",
+          "desc": "처방한 의료진에게 보고된 세부사항과 질문을 제공한다."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "환자용 정보",
+          "title": "약물 및 증상 검토",
+          "summary": "약물과 관련되었을 가능성이 있는 우려를 정리하며 원인을 규명하지 않는다.",
+          "points": [
+            "포장이나 처방전에서 의약품 이름을 확인한다.",
+            "치료를 변경하기 전에 약사 또는 의사와 상의한다."
+          ]
+        },
+        {
+          "role": "의료진용 정보",
+          "title": "정보 통합 요약",
+          "summary": "보고된 의약품 및 증상을 전문가가 검토하기 위한 예시 요약.",
+          "points": [
+            "참고자료의 출처와 해결되지 않은 질문을 확인한다.",
+            "임상적 해석에는 전문가의 검증이 필요하다."
+          ]
+        }
+      ]
+    }
+  },
+  "de": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Aufklärende Arzneimittelinformation mit nachvollziehbaren Quellen.",
+      "sampleInput": "Patient (Mitte 50) unter Lisinopril-Dauertherapie wegen Hypertonie klagt über seit 4 Wochen anhaltenden trockenen Reizhusten.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Anfrage erfassen",
+          "desc": "Arzneimittelname und gesuchte Informationen identifizieren."
+        },
+        {
+          "num": "02",
+          "title": "Referenzen recherchieren",
+          "desc": "Verfügbare Arzneimittelquellen durchsuchen und ihren Ursprung angeben."
+        },
+        {
+          "num": "03",
+          "title": "Grenzen der Evidenz prüfen",
+          "desc": "Dokumentierte Informationen von fehlenden oder unsicheren Belegen unterscheiden."
+        },
+        {
+          "num": "04",
+          "title": "Informationen aufbereiten",
+          "desc": "Quellentexte und Fragen für die fachliche Prüfung ordnen."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Patienteninformation",
+          "title": "Arzneimittelinformation verstehen",
+          "summary": "Dieses Beispiel veranschaulicht die Aufbereitung einer Arzneimittelfrage, keine individuelle Beurteilung.",
+          "points": [
+            "Originalquelle und Datum prüfen.",
+            "Individuelle Anliegen mit einem Apotheker oder Arzt besprechen."
+          ]
+        },
+        {
+          "role": "Fachinformation",
+          "title": "Referenzprüfung",
+          "summary": "Beispielhafte Zusammenfassung zur Diskussion, kein klinisch validierter Bericht.",
+          "points": [
+            "Relevante Referenztexte und ihre Abdeckung vergleichen.",
+            "Vor klinischen Entscheidungen die Anwendbarkeit prüfen."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Strukturierte Symptomerfassung und Vorbereitung des Arztgesprächs.",
+      "sampleInput": "42-jährige Frau berichtet über seit 3 Tagen progrediente postprandiale Schmerzen im rechten Oberbauch mit Übelkeit und subfebrilen Temperaturen.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Beschwerden erfassen",
+          "desc": "Berichtete Lokalisation, zeitlichen Verlauf und Begleitsymptome dokumentieren."
+        },
+        {
+          "num": "02",
+          "title": "Rückfragen stellen",
+          "desc": "Fehlende Angaben ermitteln und die Patientenberichte getrennt halten."
+        },
+        {
+          "num": "03",
+          "title": "Angaben strukturieren",
+          "desc": "Berichtete Symptome ordnen, Unsicherheiten kennzeichnen und keine Diagnose stellen."
+        },
+        {
+          "num": "04",
+          "title": "Konsultation vorbereiten",
+          "desc": "Informationen und offene Fragen für medizinisches Fachpersonal zusammenfassen."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Patienteninformation",
+          "title": "Vorbereitung der Konsultation",
+          "summary": "Fiktives Beispiel zur Strukturierung der Symptome für ein Gespräch mit medizinischem Fachpersonal.",
+          "points": [
+            "Symptomverlauf prüfen und fehlende Angaben ergänzen.",
+            "Bei persönlichen medizinischen Beschwerden eine direkte fachliche Beurteilung einholen."
+          ]
+        },
+        {
+          "role": "Fachinformation",
+          "title": "Strukturierte Anamnesezusammenfassung",
+          "summary": "Beispielhafte Zusammenfassung berichteter Beschwerden zur klinischen Prüfung.",
+          "points": [
+            "Patientenaussagen von unbestätigten Interpretationen unterscheiden.",
+            "Zusätzliche Untersuchungen und fachliches Urteil können erforderlich sein."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Gemeinsame Prüfung berichteter Symptome und Arzneimittelinformationen.",
+      "sampleInput": "70-jähriger Mann unter Warfarin-Therapie erhält hochdosiertes Fluconazol wegen oraler Candidose.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Medikamente und Symptome erfassen",
+          "desc": "Berichtete Medikamentennamen und den Symptomverlauf dokumentieren."
+        },
+        {
+          "num": "02",
+          "title": "Relevante Referenzen recherchieren",
+          "desc": "Verfügbare Fach- oder Gebrauchsinformationen suchen und Quellen notieren."
+        },
+        {
+          "num": "03",
+          "title": "Referenzen und Schlussfolgerungen trennen",
+          "desc": "Unsichere Zusammenhänge, unvollständige Daten und fehlende direkte Belege kennzeichnen."
+        },
+        {
+          "num": "04",
+          "title": "Prüfzusammenfassung vorbereiten",
+          "desc": "Berichtete Details und Fragen für die verschreibende Fachperson darstellen."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Patienteninformation",
+          "title": "Medikamente und Symptome besprechen",
+          "summary": "Dieses Beispiel ordnet ein möglicherweise arzneimittelbezogenes Anliegen, ohne dessen Ursache festzustellen.",
+          "points": [
+            "Medikamentennamen auf Packung oder Rezept prüfen.",
+            "Vor einer Behandlungsänderung das Anliegen mit einem Apotheker oder Arzt besprechen."
+          ]
+        },
+        {
+          "role": "Fachinformation",
+          "title": "Kombinierte Informationsübersicht",
+          "summary": "Beispielhafte Zusammenfassung zur fachlichen Prüfung berichteter Medikamente und Symptome.",
+          "points": [
+            "Quellen und ungeklärte Fragen benennen.",
+            "Die klinische Interpretation erfordert fachliche Verifizierung."
+          ]
+        }
+      ]
+    }
+  },
+  "ar": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "معلومات دوائية تعليمية بمراجع قابلة للتتبع.",
+      "sampleInput": "مريض في منتصف الخمسينيات يتناول ليسينوبريل لضغط الدم يعاني من سعال جاف مستمر منذ 4 أسابيع.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "تحديد الطلب",
+          "desc": "التعرف على اسم الدواء والمعلومات المطلوبة."
+        },
+        {
+          "num": "02",
+          "title": "البحث عن المراجع",
+          "desc": "البحث في المراجع الدوائية المتاحة وتحديد مصدرها."
+        },
+        {
+          "num": "03",
+          "title": "مراجعة حدود الأدلة",
+          "desc": "التمييز بين المعلومات الموثقة والأدلة الناقصة أو غير المؤكدة."
+        },
+        {
+          "num": "04",
+          "title": "إعداد المعلومات",
+          "desc": "تنظيم نصوص المصادر والأسئلة للمراجعة المهنية."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "معلومات للمريض",
+          "title": "فهم المعلومات الدوائية",
+          "summary": "يوضح هذا المثال كيفية تنظيم سؤال عن دواء وليس تقييمًا فرديًا.",
+          "points": [
+            "راجع المصدر الأصلي وتاريخه.",
+            "ناقش مخاوفك الفردية مع صيدلي أو طبيب."
+          ]
+        },
+        {
+          "role": "معلومات للممارس الصحي",
+          "title": "مراجعة المراجع",
+          "summary": "ملخص توضيحي للمناقشة وليس تقريرًا سريريًا معتمدًا.",
+          "points": [
+            "قارن نصوص المراجع ذات الصلة ونطاقها.",
+            "تحقق من انطباقها قبل اتخاذ القرارات السريرية."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "تسجيل منظم للأعراض والتحضير قبل الاستشارة.",
+      "sampleInput": "سيدة تبلغ 42 عاماً تعاني من ألم متصاعد في الجزء العلوي الأيمن من البطن بعد الأكل منذ 3 أيام مع غثيان وحمى خفيفة.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "تسجيل الشكوى",
+          "desc": "تسجيل موضع الأعراض وتوقيتها والأعراض المصاحبة التي أبلغ عنها المريض."
+        },
+        {
+          "num": "02",
+          "title": "طرح أسئلة متابعة",
+          "desc": "تحديد التفاصيل الناقصة مع التمييز بين المعلومات التي أبلغ عنها المريض."
+        },
+        {
+          "num": "03",
+          "title": "تنظيم النتائج",
+          "desc": "ترتيب الأعراض المبلغ عنها والإشارة إلى عدم اليقين دون وضع تشخيص."
+        },
+        {
+          "num": "04",
+          "title": "التحضير للاستشارة",
+          "desc": "تلخيص المعلومات والأسئلة التي لم تُحل للممارس الصحي."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "معلومات للمريض",
+          "title": "التحضير للاستشارة",
+          "summary": "مثال افتراضي لتنظيم تفاصيل الأعراض للنقاش مع ممارس صحي.",
+          "points": [
+            "راجع التسلسل الزمني للأعراض وأكمل التفاصيل الناقصة.",
+            "اطلب تقييمًا مهنيًا مباشرًا للمخاوف الصحية الفردية."
+          ]
+        },
+        {
+          "role": "معلومات للممارس الصحي",
+          "title": "ملخص منظم للتاريخ المرضي",
+          "summary": "ملخص توضيحي للشكاوى المبلغ عنها للمراجعة السريرية.",
+          "points": [
+            "ميّز بين أقوال المريض والتفسيرات غير المؤكدة.",
+            "قد يلزم فحص إضافي وحكم مهني."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "مراجعة مشتركة للأعراض المبلغ عنها ومعلومات الأدوية.",
+      "sampleInput": "مريض عمره 70 عاماً يتناول وارفارين ورُصف له فلوكونازول بجرعة عالية لعلاج داء المبيضات الفموي.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "تسجيل الأدوية والأعراض",
+          "desc": "تسجيل أسماء الأدوية المبلغ عنها والتسلسل الزمني للأعراض."
+        },
+        {
+          "num": "02",
+          "title": "البحث عن مراجع ذات صلة",
+          "desc": "البحث عن معلومات الملصقات الدوائية أو المراجع المتاحة وتسجيل المصدر."
+        },
+        {
+          "num": "03",
+          "title": "الفصل بين المرجع والاستنتاج",
+          "desc": "الإشارة إلى العلاقات غير المؤكدة والبيانات الناقصة وغياب الدليل المباشر."
+        },
+        {
+          "num": "04",
+          "title": "إعداد ملخص للمراجعة",
+          "desc": "عرض التفاصيل المبلغ عنها والأسئلة على الممارس الواصف للدواء."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "معلومات للمريض",
+          "title": "مراجعة الأدوية والأعراض",
+          "summary": "ينظم هذا المثال مخاوف قد تتعلق بالأدوية دون تحديد سببها.",
+          "points": [
+            "تحقق من أسماء الأدوية على العبوة أو الوصفة.",
+            "ناقش المخاوف مع صيدلي أو طبيب قبل تغيير العلاج."
+          ]
+        },
+        {
+          "role": "معلومات للممارس الصحي",
+          "title": "ملخص معلومات مشترك",
+          "summary": "ملخص توضيحي للمراجعة المهنية للأدوية والأعراض المبلغ عنها.",
+          "points": [
+            "حدد مصادر المراجع والأسئلة غير المحسومة.",
+            "يتطلب التفسير السريري تحققًا مهنيًا."
+          ]
+        }
+      ]
+    }
+  },
+  "ru": {
+    "medi_facts": {
+      "title": "MediFacts",
+      "summary": "Образовательная информация о лекарствах с прослеживаемыми источниками.",
+      "sampleInput": "Пациент в возрасте 50+ лет, принимающий Лизиноприл от гипертонии, жалуется на сухой кашель в течение 4 недель.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Определить запрос",
+          "desc": "Выявить название лекарства и необходимую информацию."
+        },
+        {
+          "num": "02",
+          "title": "Найти справочные материалы",
+          "desc": "Просмотреть доступные источники о лекарствах и указать их происхождение."
+        },
+        {
+          "num": "03",
+          "title": "Оценить ограничения доказательств",
+          "desc": "Отделить документированные сведения от отсутствующих или неопределённых данных."
+        },
+        {
+          "num": "04",
+          "title": "Подготовить информацию",
+          "desc": "Упорядочить тексты источников и вопросы для проверки специалистом."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Информация для пациента",
+          "title": "Понимание лекарственной информации",
+          "summary": "Пример организации вопроса о лекарстве, а не индивидуальная оценка.",
+          "points": [
+            "Проверить первоисточник и его дату.",
+            "Обсудить личные вопросы с фармацевтом или врачом."
+          ]
+        },
+        {
+          "role": "Информация для специалиста",
+          "title": "Проверка справочных материалов",
+          "summary": "Иллюстративная сводка для обсуждения, не клинически валидированный отчёт.",
+          "points": [
+            "Сопоставить содержание и охват соответствующих справочных материалов.",
+            "Перед клиническим решением подтвердить применимость сведений."
+          ]
+        }
+      ]
+    },
+    "medi_check": {
+      "title": "MediCheck",
+      "summary": "Структурированная регистрация симптомов и подготовка к консультации.",
+      "sampleInput": "Женщина 42 лет с прогрессирующей болью в правом подреберье после еды в течение 3 дней, тошнотой и субфебрилитетом.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Записать жалобы",
+          "desc": "Зафиксировать указанные локализацию, время появления и сопутствующие симптомы."
+        },
+        {
+          "num": "02",
+          "title": "Задать уточняющие вопросы",
+          "desc": "Выявить недостающие детали, отделяя сообщения пациента от других данных."
+        },
+        {
+          "num": "03",
+          "title": "Упорядочить сведения",
+          "desc": "Систематизировать сообщённые симптомы и обозначить неопределённость без постановки диагноза."
+        },
+        {
+          "num": "04",
+          "title": "Подготовить консультацию",
+          "desc": "Обобщить информацию и нерешённые вопросы для медицинского специалиста."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Информация для пациента",
+          "title": "Подготовка к консультации",
+          "summary": "Вымышленный пример организации сведений о симптомах для разговора с медицинским специалистом.",
+          "points": [
+            "Проверить хронологию симптомов и дополнить недостающие детали.",
+            "При личных медицинских проблемах обратиться за непосредственной профессиональной оценкой."
+          ]
+        },
+        {
+          "role": "Информация для специалиста",
+          "title": "Структурированная сводка жалоб",
+          "summary": "Иллюстративная сводка сообщённых жалоб для клинического рассмотрения.",
+          "points": [
+            "Отделить заявления пациента от неподтверждённых интерпретаций.",
+            "Могут потребоваться дополнительное обследование и профессиональное заключение."
+          ]
+        }
+      ]
+    },
+    "medi_combo": {
+      "title": "MediCombo",
+      "summary": "Совместное рассмотрение сообщённых симптомов и лекарственной информации.",
+      "sampleInput": "Мужчина 70 лет, принимающий Варфарин при фибрилляции предсердий, начал прием высоких доз Флуконазола при кандидозе полости рта.",
+      "stages": [
+        {
+          "num": "01",
+          "title": "Записать лекарства и симптомы",
+          "desc": "Зафиксировать названия сообщённых препаратов и хронологию симптомов."
+        },
+        {
+          "num": "02",
+          "title": "Найти релевантные источники",
+          "desc": "Просмотреть доступные инструкции или справочные материалы и указать источник."
+        },
+        {
+          "num": "03",
+          "title": "Разделить источники и предположения",
+          "desc": "Отметить неопределённые связи, неполные данные и отсутствие прямых доказательств."
+        },
+        {
+          "num": "04",
+          "title": "Подготовить сводку",
+          "desc": "Представить сообщённые детали и вопросы назначившему лечение специалисту."
+        }
+      ],
+      "outputs": [
+        {
+          "role": "Информация для пациента",
+          "title": "Рассмотрение лекарств и симптомов",
+          "summary": "Этот пример систематизирует возможную проблему, связанную с лекарством, не устанавливая её причины.",
+          "points": [
+            "Сверить названия лекарств с упаковкой или рецептом.",
+            "Перед изменением лечения обсудить проблему с фармацевтом или врачом."
+          ]
+        },
+        {
+          "role": "Информация для специалиста",
+          "title": "Объединённая информационная сводка",
+          "summary": "Иллюстративная сводка сообщённых лекарств и симптомов для профессионального рассмотрения.",
+          "points": [
+            "Определить источники и нерешённые вопросы.",
+            "Клиническая интерпретация требует профессиональной проверки."
+          ]
+        }
+      ]
+    }
+  }
+}

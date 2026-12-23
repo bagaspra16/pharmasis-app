@@ -13,9 +13,10 @@ class BotChallengeController extends Controller
             'id'       => 'required|string|size:32',
             'solution' => 'nullable|string|max:20',
             'answer'   => 'nullable|string|max:10',
+            'turnstile_token' => 'nullable|string|max:2048',
         ]);
 
-        $token = $guard->verify($request, $data['id'], $data['solution'] ?? null, $data['answer'] ?? null);
+        $token = $guard->verify($request, $data['id'], $data['solution'] ?? null, $data['answer'] ?? null, $data['turnstile_token'] ?? null);
         if (!$token) {
             return response()->json(['success' => false], 422);
         }

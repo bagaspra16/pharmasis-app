@@ -2,8 +2,8 @@
 
 @section('title', 'AI-Powered Symptom Screening & Medicine Directory')
 @section('meta_description', (!empty($dbOffline) || !empty($fdaMode))
-    ? 'Pharmasis helps you understand medical symptoms and drug information clearly. AI symptom screening, 67,000+ medicines, and three intelligent classification methods built for patients and clinicians.'
-: 'Pharmasis helps you understand medical symptoms and drug information clearly. AI symptom screening, 16,000+ medicines, and three intelligent classification methods built for patients and clinicians.')
+    ? 'Pharmasis helps you prepare structured pre-consultation symptom notes and explore OpenFDA drug label references. For educational support only. Consult a qualified healthcare professional.'
+: 'Pharmasis helps you prepare structured pre-consultation symptom notes and explore medicine reference entries. For educational support only. Consult a qualified healthcare professional.')
 
 @push('head')
     <style>
@@ -239,25 +239,7 @@
 
 @section('content')
 
-    {{-- ── DB Offline Notice ── --}}
-    @if(!empty($dbOffline))
-        <div class="border-b border-amber-200/60" style="background: rgba(254,243,199,0.7); backdrop-filter: blur(10px);"
-            x-data="{ show: true }" x-init="setTimeout(() => show = false, 8000)" x-show="show" x-transition.opacity>
-            <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-3">
-                <svg class="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7" />
-                </svg>
-                <p class="text-xs text-amber-800 flex-1">
-                    <strong>OpenFDA Data Mode.</strong> Results are currently retrieved directly from the OpenFDA clinical
-                    registry.
-                </p>
-                <button onclick="window.location.reload()"
-                    class="text-xs text-amber-700 border border-amber-200 px-2.5 py-1 rounded-lg hover:bg-amber-100 transition-colors">Reload</button>
-                <button @click="show=false" class="text-amber-400 hover:text-amber-700 ml-1">✕</button>
-            </div>
-        </div>
-    @endif
+    @include('partials.catalog-source-toast', ['hasCatalogResults' => $featured->isNotEmpty()])
 
     {{-- ══════════════════════ HERO SECTION ══════════════════════ --}}
     @include('partials.hero-medicheck-id')
@@ -267,17 +249,16 @@
 
         <div class="text-center mb-8 sm:mb-10 reveal" data-delay="0">
             <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-semibold mb-3.5 glass-soft text-teal-800 uppercase tracking-[0.16em]"
-                data-i18n="inquiries_badge">
-                Clinical Inquiries Overview
+                data-case-static="badge">
+                Illustrative symptom examples
             </div>
             <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight max-w-2xl mx-auto"
-                data-i18n="inquiries_title">
-                Symptom Case Studies & Real-Time Triage
+                data-case-static="heading">
+                Explore symptom scenarios
             </h2>
             <p class="text-xs sm:text-sm md:text-base text-slate-500 mt-2 sm:mt-3 max-w-xl mx-auto leading-relaxed"
-                data-i18n="inquiries_desc">
-                Explore authentic patient presentations processed through the MediCore multi-tier clinical verification
-                engine.
+                data-case-static="description">
+                Explore sample symptom descriptions. Select one to fill MediCheck, then review and edit it before continuing.
             </p>
         </div>
 
@@ -452,6 +433,13 @@
                 ],
             ];
 
+            $localizedCasePath = resource_path('clinical-cases-localized.json');
+            $localizedCaseData = is_file($localizedCasePath)
+                ? (json_decode(file_get_contents($localizedCasePath), true) ?: []) : [];
+            $clinicalCaseData = collect($allClinicalTopics)->mapWithKeys(function ($topic) use ($localizedCaseData) {
+                return [$topic['title'] => ['en' => $topic] + ($localizedCaseData[$topic['title']] ?? [])];
+            })->all();
+
             // Randomize topics on each load to keep content fresh and dynamic
             $displayedTopics = collect($allClinicalTopics)->shuffle()->take(12);
         @endphp
@@ -459,14 +447,14 @@
         {{-- Document Dossier Cards with Raised Top-Left Tab --}}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 reveal" data-delay="100">
             @foreach($displayedTopics as $topic)
-                <button onclick="pharmasisFillCondition({{ json_encode($topic['query']) }})" class="doc-inquiry-card group"
-                    aria-label="Screen for {{ $topic['title'] }}">
+                <button type="button" data-case-key="{{ $topic['title'] }}" onclick="pharmasisSelectCase(this)" class="doc-inquiry-card group"
+                    aria-label="Select example: {{ $topic['title'] }}">
 
                     {{-- Raised Top-Left Document Tab / Ear --}}
                     <div class="flex items-end">
                         <div class="doc-tab-ear">
                             <span
-                                class="text-[9px] font-bold tracking-wider uppercase text-slate-600 group-hover:text-teal-900 transition-colors">
+                                class="text-[9px] font-bold tracking-wider uppercase text-slate-600 group-hover:text-teal-900 transition-colors" data-case-field="specialty">
                                 {{ $topic['specialty'] }}
                             </span>
                         </div>
@@ -477,34 +465,33 @@
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-2.5">
                                 <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
-                                    style="color: {{ $topic['badge_color'] }}; background: {{ $topic['badge_bg'] }};">
+                                    style="color: {{ $topic['badge_color'] }}; background: {{ $topic['badge_bg'] }};" data-case-field="severity_label">
                                     {{ $topic['severity_label'] }}
                                 </span>
                                 <span class="text-[10px] font-mono font-semibold text-slate-400">
-                                    FILE #{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}
+                                    <span data-case-static="file">FILE</span> #{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}
                                 </span>
                             </div>
                             <h3
-                                class="text-xs font-bold text-slate-900 leading-snug mb-1.5 group-hover:text-teal-800 transition-colors">
+                                class="text-xs font-bold text-slate-900 leading-snug mb-1.5 group-hover:text-teal-800 transition-colors" data-case-field="title">
                                 {{ $topic['title'] }}
                             </h3>
-                            <p class="text-[11px] text-slate-500 leading-relaxed line-clamp-3">
+                            <p class="text-[11px] text-slate-600 leading-relaxed line-clamp-3" data-case-field="symptom">
                                 {{ $topic['symptom'] }}
                             </p>
                         </div>
                         <div
                             class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-semibold text-slate-400 group-hover:text-teal-700 transition-colors">
-                            <span>Clinical Intake</span>
-                            <span class="flex items-center gap-1 font-bold text-teal-800">Select File →</span>
+                            <span data-case-static="intake">Example intake</span>
+                            <span class="flex items-center gap-1 font-bold text-teal-800" data-case-static="action">Select file →</span>
                         </div>
                     </div>
                 </button>
             @endforeach
         </div>
 
-        <p class="text-center text-xs text-slate-400 mt-8 reveal" data-delay="200">
-            Clinical screening is intended for educational orientation. Always consult a licensed medical professional for
-            formal clinical diagnosis.
+        <p class="text-center text-xs text-slate-600 mt-8 reveal" data-delay="200" data-case-static="disclaimer">
+            Illustrative examples, not validated diagnoses or patient records. Consult a licensed clinician for medical decisions.
         </p>
 
     </section>
@@ -574,6 +561,9 @@
             </div>
         </div>
 
+        @include('partials.catalog-source-status', ['hasCatalogResults' => $featured->isNotEmpty()])
+
+        @if($featured->isNotEmpty())
         {{-- Infinite Smooth Auto-Scroll Track (Glassmorphism Cards) --}}
         <div class="med-marquee-container reveal" data-delay="100">
             <div class="med-marquee-track">
@@ -598,7 +588,7 @@
                             'name' => $name,
                             'generic' => $generic,
                             'class' => $drugClass,
-                            'uses' => $usesText,
+                            'uses' => $rawUses,
                             'side_effects' => $sideEffects,
                             'url' => $href,
                             'is_fda' => !empty($drug->is_fda),
@@ -655,6 +645,8 @@
                 @endforeach
             </div>
         </div>
+
+        @endif
 
         {{-- Quick View Modal (Alpine) — AI Humanized + In-Modal Language Switcher --}}
         <div x-show="quickModalOpen" x-transition:enter="transition ease-out duration-200"
@@ -731,10 +723,11 @@
                             </div>
                         </div>
 
+                        <p x-show="humanizedDrug.sourceTextNotLocalized" class="text-xs text-slate-600 mt-2" x-text="window.PharmasisI18n?.translations[contextLang]?.med_repo_original_language || 'Medical reference text is displayed in its original language.'"></p>
                         {{-- Essential Compact 2-Column Grid --}}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 my-4">
                             {{-- Card 1: Therapeutic Indications --}}
-                            <div class="p-4 rounded-xl bg-gradient-to-br from-teal-50/90 via-emerald-50/30 to-white border border-teal-200/80 shadow-sm flex flex-col">
+                            <div class="p-4 rounded-xl bg-white border border-slate-200 flex flex-col">
                                 <div class="flex items-center gap-2 mb-2">
                                     <div class="w-6 h-6 rounded-md bg-teal-600/10 text-teal-700 flex items-center justify-center flex-shrink-0">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -750,7 +743,7 @@
                             </div>
 
                             {{-- Card 2: Adverse Effects & Precautions --}}
-                            <div class="p-4 rounded-xl bg-gradient-to-br from-amber-50/90 via-orange-50/30 to-white border border-amber-200/80 shadow-sm flex flex-col">
+                            <div class="p-4 rounded-xl bg-white border border-slate-200 flex flex-col">
                                 <div class="flex items-center gap-2 mb-2">
                                     <div class="w-6 h-6 rounded-md bg-amber-600/10 text-amber-700 flex items-center justify-center flex-shrink-0">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -774,7 +767,7 @@
                                         d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
                                         clip-rule="evenodd" />
                                 </svg>
-                                <span>Clinical Intelligence Verified</span>
+                                <span data-i18n="med_repo_reference_only">Reference excerpt · not clinically verified</span>
                             </div>
 
                             <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -801,246 +794,159 @@
 
     </section>
 
-    {{-- ══════════════════════ MEDICORE ARCHITECTURE & INTERACTIVE TIMELINE ══════════════════════ --}}
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 overflow-hidden" id="section-how" x-data="{
-                    activeMode: 0,
-                    activeStage: 0,
-                    modes: [],
-                    updateModes() {
-                        const i18n = window.PharmasisI18n;
-                        const t = (k, f) => i18n ? i18n.t(k, f) : f;
-                        this.modes = [
-                            {
-                                id: 'medi_facts',
-                                title: t('tab_medifacts_name', 'MediFacts'),
-                                summary: t('tab_medifacts_desc', 'Deterministic retrieval of validated pharmacological monographs.'),
-                                sampleInput: t('case1_query', 'What is the precise cellular mechanism of Metformin and what renal parameters require dosage titration?'),
-                                stages: [
-                                    { num: '01', title: 'Intent Identification', desc: 'Identifies active drug ingredients without diagnostic assumptions.' },
-                                    { num: '02', title: 'Monograph Retrieval', desc: 'Queries drug databases for clearance, dosing, and mechanism of action.' },
-                                    { num: '03', title: 'Safety Stratification', desc: 'Evaluates black box warnings, eGFR renal thresholds, and interactions.' },
-                                    { num: '04', title: 'Structured Knowledge', desc: 'Synthesizes plain-language patient summaries alongside clinician profiles.' }
-                                ],
-                                outputs: [
-                                    {
-                                        role: 'Patient Educational Brief',
-                                        title: 'Plain-Language Therapeutic Orientation',
-                                        summary: t('case1_patient_out', 'Dry cough is a known, non-allergic effect of ACE inhibitors occurring in 10-20% of patients due to bradykinin accumulation. Not infectious.'),
-                                        points: [
-                                            'Primary Action: Reduces blood pressure by preventing angiotensin conversion',
-                                            'Standard Administration: Taken with or without food at consistent daily time',
-                                            'Safety Note: Periodic kidney function and potassium checks recommended'
-                                        ]
-                                    },
-                                    {
-                                        role: 'Clinician Pharmacological Monograph',
-                                        title: 'Cellular Mechanism & Dosing Parameters',
-                                        summary: t('case1_clinician_out', 'Etiology: ACEI-induced bradykinin/substance-P accumulation. Recommendation: Discontinue Lisinopril, switch to ARB (e.g., Losartan).'),
-                                        points: [
-                                            'Renal Parameters: Obtain baseline eGFR prior to therapy initiation',
-                                            'Titration Protocol: eGFR 30-44 mL/min requires maximum daily dose reduction',
-                                            'Absolute Contraindications: eGFR <30 mL/min or history of angioedema'
-                                        ]
-                                    }
-                                ]
-                            },
-                            {
-                                id: 'medi_check',
-                                title: t('tab_medicheck_name', 'MediCheck'),
-                                summary: t('tab_medicheck_desc', 'Adaptive clinical screening with targeted follow-up probing and triage.'),
-                                sampleInput: t('case2_query', '42yo female reporting 3 days of progressive right upper quadrant abdominal pain postprandially, with mild nausea and low-grade fever.'),
-                                stages: [
-                                    { num: '01', title: 'Complaint Intake', desc: 'Extracts symptom duration, localization, severity, and red flags.' },
-                                    { num: '02', title: 'Dynamic Probing', desc: 'Generates targeted questions to evaluate aggravating triggers and differentials.' },
-                                    { num: '03', title: 'Clinical Reasoning', desc: 'Maps symptom clusters against diagnostic criteria to establish hypotheses.' },
-                                    { num: '04', title: 'Triage Synthesis', desc: 'Delivers guidance on emergency versus scheduled outpatient consultation.' }
-                                ],
-                                outputs: [
-                                    {
-                                        role: 'Patient Clinical Guidance',
-                                        title: 'Immediate Action & Red Flag Orientation',
-                                        summary: t('case2_patient_out', 'Symptoms indicate gallbladder inflammation (biliary colic or cholecystitis). Requires direct physical exam and ultrasound.'),
-                                        points: [
-                                            'Suspected Context: Biliary or upper gastrointestinal inflammation',
-                                            'Recommended Step: Schedule in-person clinical consultation with physical exam',
-                                            'Emergency Warning: Seek emergency care if pain becomes unremitting or yellowing appears'
-                                        ]
-                                    },
-                                    {
-                                        role: 'Clinician Differential Matrix',
-                                        title: 'ICD-10 Aligned Triage Assessment',
-                                        summary: t('case2_clinician_out', 'Differential: Acute cholecystitis vs symptomatic cholelithiasis. Recommended labs: CBC, LFTs, Lipase, Right upper quadrant ultrasound.'),
-                                        points: [
-                                            'Primary Differential: Acute Cholecystitis / Biliary Colic (ICD-10 K81.0 / K80.20)',
-                                            'Secondary Hypotheses: Peptic Ulcer Disease (K27.9), Acute Pancreatitis (K85.9)',
-                                            'Recommended Workup: CBC, LFTs, Serum Amylase/Lipase, Abdominal Ultrasound'
-                                        ]
-                                    }
-                                ]
-                            },
-                            {
-                                id: 'medi_combo',
-                                title: t('tab_medicombo_name', 'MediCombo'),
-                                summary: t('tab_medicombo_desc', 'Dual-track analysis linking active symptoms with ongoing drug regimens.'),
-                                sampleInput: t('case3_query', '70yo male taking Warfarin for atrial fibrillation started on high-dose Fluconazole for oral candidiasis.'),
-                                stages: [
-                                    { num: '01', title: 'Entity Extraction', desc: 'Captures active bodily symptoms alongside specific medication regimens.' },
-                                    { num: '02', title: 'Pharmacovigilance', desc: 'Cross-checks Adverse Drug Reaction frequencies against onset timeline.' },
-                                    { num: '03', title: 'Dual-Track Analysis', desc: 'Differentiates direct drug side effects from separate emergent pathology.' },
-                                    { num: '04', title: 'Consultation Brief', desc: 'Produces a cohesive report detailing potential modifications or alternatives.' }
-                                ],
-                                outputs: [
-                                    {
-                                        role: 'Patient Medication Safety Report',
-                                        title: 'Adverse Effect Verification',
-                                        summary: t('case3_patient_out', 'Major interaction alert: Fluconazole significantly amplifies Warfarin blood-thinning potency, creating dangerous bleeding risk.'),
-                                        points: [
-                                            'Key Risk: Elevated probability of significant abnormal bruising or bleeding',
-                                            'Important Precaution: Do not discontinue or alter doses without physician supervision',
-                                            'Next Action: Contact prescribing physician immediately to review concurrent therapy'
-                                        ]
-                                    },
-                                    {
-                                        role: 'Clinician Pharmacovigilance Summary',
-                                        title: 'Therapeutic Review & Management Strategy',
-                                        summary: t('case3_clinician_out', 'Mechanism: CYP2C9 inhibition by Fluconazole slows S-warfarin metabolism. Action: Reduce Warfarin dose by 50% & monitor INR closely.'),
-                                        points: [
-                                            'Pharmacological Mechanism: CYP2C9/3A4 competitive inhibition reducing S-warfarin clearance',
-                                            'Clinical Consequence: S-warfarin AUC increased 2-3 fold with significant INR elevation',
-                                            'Management Options: Reduce Warfarin dose by 50% with serial INR monitoring or switch antifungal'
-                                        ]
-                                    }
-                                ]
-                            }
-                        ];
-                    },
-                    init() {
-                        this.updateModes();
-                        window.addEventListener('pharmasis:languageChanged', () => {
-                            this.updateModes();
-                        });
-                    }
-                }">
+    {{-- MediCore architecture uses a reviewed illustrative catalog, not treatment instructions. --}}
+    @php
+        $architecturePath = resource_path('medicore-architecture-localized.json');
+        $architectureData = is_file($architecturePath)
+            ? (json_decode(file_get_contents($architecturePath), true) ?: []) : [];
+    @endphp
 
-        {{-- Section Header --}}
-        <div class="text-center mb-8 sm:mb-10 reveal" data-delay="0">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-semibold mb-3.5 glass-soft text-teal-800 uppercase tracking-[0.16em]"
-                data-i18n="arch_badge">
-                MediCore Architecture
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 overflow-hidden" id="section-how" x-data="medicoreArchitecture()">
+        <style>
+            #section-how .mc-workflow { max-width: 1050px; margin-inline: auto; }
+            #section-how .mc-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 0 18px; border-bottom: 1px solid #dbe5e5; }
+            #section-how .mc-mode-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 28px; }
+            #section-how .mc-mode { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; position: relative; color: #64748b; font-size: 13px; font-weight: 600; text-align: start; }
+            #section-how .mc-mode::after { position: absolute; content: ""; height: 2px; inset-inline: 0; bottom: 0; background: transparent; border-radius: 2px; }
+            #section-how .mc-mode.is-current { color: #0f766e; }
+            #section-how .mc-mode.is-current::after { background: #0f766e; }
+            #section-how .mc-flow-controls { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 0 8px 12px; font-size: 12px; font-weight: 600; color: #145e59; white-space: nowrap; }
+            #section-how button:focus-visible { outline: 2px solid #0f766e; outline-offset: 5px; border-radius: 4px; }
+            #section-how .mc-canvas { position: relative; height: 320px; isolation: isolate; margin-block: 12px 4px; }
+            #section-how .mc-orbit { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+            #section-how .mc-orbit-mobile { display: none; }
+            #section-how .mc-track { fill: none; stroke: #b8ceca; stroke-width: 1.7; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+            #section-how .mc-track.is-passed { stroke: #448e82; stroke-width: 2; }
+            #section-how .mc-track.is-next { stroke: #0f766e; stroke-dasharray: 5 7; animation: mc-stream 1.4s linear infinite; }
+            #section-how .mc-canvas.is-paused .mc-track { animation-play-state: paused; }
+            @keyframes mc-stream { to { stroke-dashoffset: -24; } }
+            #section-how .mc-step { position: absolute; inset-inline-start: var(--x); top: var(--y); transform: translate(-50%, -25px); width: 23%; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: #475569; background: transparent; z-index: 1; }
+            [dir=rtl] #section-how .mc-step { transform: translate(50%, -25px); }
+            [dir=rtl] #section-how .mc-orbit { transform: scaleX(-1); }
+            #section-how .mc-step:nth-of-type(1) { --x: 12.5%; --y: 25%; }
+            #section-how .mc-step:nth-of-type(2) { --x: 37.5%; --y: 60%; }
+            #section-how .mc-step:nth-of-type(3) { --x: 62.5%; --y: 25%; }
+            #section-how .mc-step:nth-of-type(4) { --x: 87.5%; --y: 60%; }
+            #section-how .mc-node { width: 50px; height: 50px; border: 1px solid #b8ceca; background: #fcfefd; color: #547a75; display: grid; place-items: center; border-radius: 50%; font: 600 13px ui-monospace, monospace; transition: background .3s ease, color .3s ease, box-shadow .3s ease, transform .3s ease; flex-shrink: 0; }
+            #section-how .mc-stage-title { font-size: 13px; line-height: 1.45; font-weight: 600; overflow-wrap: anywhere; max-width: 100%; background: #fcfefd; padding: 3px 6px; border-radius: 4px; }
+            #section-how .mc-step.is-active .mc-node { background: #0f766e; color: #fff; border-color: #0f766e; box-shadow: 0 0 0 7px #d7ebe6; transform: scale(1.05); }
+            #section-how .mc-step.is-active .mc-stage-title { color: #115e59; }
+            #section-how .mc-step.is-passed .mc-node { color: #115e59; background: #eaf5f1; border-color: #7eb3a8; }
+            #section-how .mc-details { padding-block: 24px 6px; border-top: 1px solid #dbe5e5; }
+            #section-how .mc-detail-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px 42px; }
+            #section-how .mc-detail-heading { display: flex; align-items: start; gap: 12px; }
+            #section-how .mc-detail-heading .mc-node { width: 34px; height: 34px; font-size: 11px; }
+            #section-how .mc-details h4 { color: #134e4a; font-weight: 600; font-size: 13px; }
+            #section-how .mc-detail-caption { color: #64748b; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
+            #section-how .mc-output { padding-block: 12px; border-top: 1px solid #dbe5e5; }
+            #section-how .mc-output:first-of-type { border-top: 0; padding-top: 0; }
+            #section-how .mc-output ul { list-style: disc; padding-inline-start: 18px; color: #52616b; }
+            @media (max-width: 639px) {
+                #section-how .mc-toolbar { flex-wrap: wrap; gap: 8px; }
+                #section-how .mc-mode-switch { gap: 12px 18px; }
+                #section-how .mc-mode { font-size: 12px; }
+                #section-how .mc-canvas { height: 510px; margin-block: 20px 0; }
+                #section-how .mc-orbit-desktop { display: none; }
+                #section-how .mc-orbit-mobile { display: block; }
+                #section-how .mc-step { width: 48%; }
+                #section-how .mc-step:nth-of-type(1) { --x: 27%; --y: 8%; }
+                #section-how .mc-step:nth-of-type(2) { --x: 73%; --y: 31%; }
+                #section-how .mc-step:nth-of-type(3) { --x: 27%; --y: 54%; }
+                #section-how .mc-step:nth-of-type(4) { --x: 73%; --y: 77%; }
+                #section-how .mc-detail-grid { grid-template-columns: 1fr; gap: 20px; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #section-how .mc-track { animation: none; }
+                #section-how .mc-node { transition: none; }
+                #section-how .mc-dot { display: none; }
+            }
+        </style>
+
+        <header class="text-center mb-8 sm:mb-10">
+            <p class="text-[11px] font-semibold text-teal-800 uppercase tracking-[.16em] mb-3" x-text="labels[0]">MediCore Architecture</p>
+            <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight max-w-3xl mx-auto" x-text="labels[1]">MediCore Clinical Architecture</h2>
+            <p class="mt-3 text-sm leading-relaxed text-slate-600 max-w-2xl mx-auto" x-text="labels[2]">Three layers illustrate how Pharmasis organizes references and pre-consultation information. Examples are not clinical validation.</p>
+        </header>
+
+        <p x-show="!modes.length" class="text-sm text-slate-600 text-center" x-text="labels[4]"></p>
+        <div class="mc-workflow" x-show="modes.length" x-cloak>
+            <div class="mc-toolbar">
+                <div class="mc-mode-switch" role="group" :aria-label="labels[3]">
+                    <template x-for="(mode, mIdx) in modes" :key="mode.id">
+                        <button type="button" class="mc-mode" :class="{ 'is-current': activeMode === mIdx }"
+                            @click="choose(mIdx, 0)" :aria-pressed="activeMode === mIdx">
+                            <span class="font-mono text-[10px]" x-text="String(mIdx + 1).padStart(2, '0')"></span>
+                            <span x-text="['MediFacts', 'MediCheck', 'MediCombo'][mIdx]"></span>
+                        </button>
+                    </template>
+                </div>
+                <button type="button" class="mc-flow-controls" @click="togglePlay()"
+                    :aria-label="playing ? labels[5] : labels[6]">
+                    <svg x-show="playing" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    <svg x-show="!playing" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 3l8 5-8 5V3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                    <span x-text="playing ? labels[5] : labels[6]"></span>
+                </button>
             </div>
-            <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight max-w-3xl mx-auto"
-                data-i18n="arch_title">
-                MediCore Clinical Architecture
-            </h2>
-            <p class="text-xs sm:text-sm md:text-base text-slate-500 mt-2 max-w-xl mx-auto leading-relaxed"
-                data-i18n="arch_desc">
-                Three specialized layers engineered to convert unstructured human experience into validated clinical
-                insights.
-            </p>
-        </div>
-
-        {{-- Layered Document Folder System (Raised Top Tabs + Main Dossier Sheet) --}}
-        <div class="reveal" data-delay="100">
-
-            {{-- Raised Dossier Folder Tabs (Clean fit, No scrollbar) --}}
-            <div class="flex items-end gap-1.5 sm:gap-3 px-1 sm:px-4">
-                <template x-for="(m, mIdx) in modes" :key="m.id">
-                    <button @click="activeMode = mIdx; activeStage = 0"
-                        :class="activeMode === mIdx ? 'dossier-tab-ear active' : 'dossier-tab-ear'"
-                        class="px-3.5 sm:px-5 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer text-slate-800">
-                        <span x-text="m.title"></span>
+            <div class="mc-canvas" :class="{ 'is-paused': !playing }" :aria-label="active?.title">
+                <svg class="mc-orbit mc-orbit-desktop" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 0, 'is-next': activeStage === 0 && playing }" d="M125 80 C240 80 260 192 375 192"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 1, 'is-next': activeStage === 1 && playing }" d="M375 192 C490 192 510 80 625 80"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 2, 'is-next': activeStage === 2 && playing }" d="M625 80 C740 80 760 192 875 192"/>
+                    <circle class="mc-dot" x-show="playing && activeStage === 0" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M125 80 C240 80 260 192 375 192"/></circle>
+                    <circle class="mc-dot" x-show="playing && activeStage === 1" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M375 192 C490 192 510 80 625 80"/></circle>
+                    <circle class="mc-dot" x-show="playing && activeStage === 2" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M625 80 C740 80 760 192 875 192"/></circle>
+                </svg>
+                <svg class="mc-orbit mc-orbit-mobile" viewBox="0 0 400 510" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 0, 'is-next': activeStage === 0 && playing }" d="M108 40.8 C190 40.8 210 158.1 292 158.1"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 1, 'is-next': activeStage === 1 && playing }" d="M292 158.1 C210 158.1 190 275.4 108 275.4"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 2, 'is-next': activeStage === 2 && playing }" d="M108 275.4 C190 275.4 210 392.7 292 392.7"/>
+                    <circle class="mc-dot" x-show="playing && activeStage === 0" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M108 40.8 C190 40.8 210 158.1 292 158.1"/></circle>
+                    <circle class="mc-dot" x-show="playing && activeStage === 1" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M292 158.1 C210 158.1 190 275.4 108 275.4"/></circle>
+                    <circle class="mc-dot" x-show="playing && activeStage === 2" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M108 275.4 C190 275.4 210 392.7 292 392.7"/></circle>
+                </svg>
+                <template x-for="(stage, sIdx) in (active?.stages || [])" :key="active.id + ':' + stage.num">
+                    <button type="button" class="mc-step" @click="choose(activeMode, sIdx)"
+                        :class="{ 'is-active': activeStage === sIdx, 'is-passed': sIdx < activeStage }"
+                        :aria-pressed="activeStage === sIdx" :aria-label="active.title + ': ' + stage.title">
+                        <span class="mc-node" x-text="stage.num"></span>
+                        <span class="mc-stage-title" x-text="stage.title"></span>
                     </button>
                 </template>
             </div>
 
-            {{-- Main Layered Dossier Document Sheet --}}
-            <div class="dossier-binder-sheet p-4 sm:p-7 md:p-10">
-
-                {{-- Header --}}
-                <div
-                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 sm:pb-5 mb-5 sm:mb-7 border-b border-slate-200/80">
-                    <div>
-                        <h3 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-900"
-                            x-text="modes[activeMode].title + ' Workflow'"></h3>
+            <div class="mc-details" aria-live="off">
+                <div class="mc-detail-grid">
+                    <div class="min-w-0">
+                        <p class="mc-detail-caption" x-text="active?.title"></p>
+                        <p class="text-sm font-medium text-slate-800 leading-relaxed mb-4" x-text="active?.summary"></p>
+                        <div class="mc-detail-heading mb-5">
+                            <span class="mc-node flex-shrink-0" x-text="currentStage?.num"></span>
+                            <div class="min-w-0">
+                                <h4 x-text="currentStage?.title"></h4>
+                                <p class="mt-1 text-sm text-slate-600 leading-relaxed" x-text="currentStage?.desc"></p>
+                            </div>
+                        </div>
+                        <p class="mc-detail-caption" x-text="labels[7]"></p>
+                        <p class="text-sm text-slate-600 leading-relaxed" x-text="active?.sampleInput"></p>
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-600 max-w-md leading-relaxed"
-                        x-text="modes[activeMode].summary"></p>
-                </div>
-
-                {{-- 1. Sample Query --}}
-                <div class="mb-5 sm:mb-7">
-                    <h4 class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider mb-2"
-                        data-i18n="dossier_query_title">
-                        01 / Sample Query & Clinical Entry
-                    </h4>
-                    <div class="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/90 border border-slate-200/80 text-xs sm:text-sm text-slate-800 italic leading-relaxed"
-                        x-text="'“' + modes[activeMode].sampleInput + '”'">
-                    </div>
-                </div>
-
-                {{-- 2. Processing Pipeline --}}
-                <div class="mb-7 sm:mb-9">
-                    <h4 class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 sm:mb-3"
-                        data-i18n="dossier_pipeline_title">
-                        02 / Execution Pipeline
-                    </h4>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
-                        <template x-for="(stage, sIdx) in modes[activeMode].stages" :key="sIdx">
-                            <div @click="activeStage = sIdx"
-                                :class="activeStage === sIdx ? 'bg-white shadow-sm border-teal-600' : 'bg-slate-50/80 border-slate-200/80 hover:bg-white'"
-                                class="p-4 sm:p-5 rounded-xl sm:rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between">
-                                <div>
-                                    <span class="text-xs font-bold text-teal-800 font-mono mb-1.5 sm:mb-2 block"
-                                        x-text="stage.num"></span>
-                                    <h5 class="text-xs sm:text-sm font-bold text-slate-900 mb-1" x-text="stage.title"></h5>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed" x-text="stage.desc"></p>
-                                </div>
+                    <div class="min-w-0">
+                        <p class="mc-detail-caption" x-text="labels[8]"></p>
+                        <template x-for="(out, oIdx) in (active?.outputs || [])" :key="oIdx">
+                            <div class="mc-output">
+                                <p class="text-[11px] font-semibold text-teal-800" x-text="out.role"></p>
+                                <h4 class="mt-1" x-text="out.title"></h4>
+                                <p class="mt-1 text-xs leading-relaxed text-slate-600" x-text="out.summary"></p>
+                                <ul class="mt-2 space-y-1 text-xs leading-relaxed">
+                                    <template x-for="(point, pIdx) in out.points" :key="pIdx">
+                                        <li x-text="point"></li>
+                                    </template>
+                                </ul>
                             </div>
                         </template>
                     </div>
                 </div>
-
-                {{-- 3. Dual Clinical Outputs (Neutral rows, no colors/stripes) --}}
-                <div>
-                    <h4 class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 sm:mb-3"
-                        data-i18n="dossier_output_title">
-                        03 / Clinical Output Preview
-                    </h4>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                        <template x-for="(out, oIdx) in modes[activeMode].outputs" :key="oIdx">
-                            <div
-                                class="p-4 sm:p-6 md:p-7 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between">
-                                <div>
-                                    <div class="mb-3">
-                                        <span
-                                            class="text-[10px] sm:text-[11px] font-bold text-teal-800 uppercase tracking-wider block mb-1"
-                                            x-text="out.role"></span>
-                                        <h5 class="text-sm sm:text-base font-bold text-slate-900" x-text="out.title"></h5>
-                                    </div>
-                                    <p class="text-xs text-slate-600 leading-relaxed mb-3.5 sm:mb-4" x-text="out.summary">
-                                    </p>
-
-                                    {{-- Neutral List Items --}}
-                                    <div class="space-y-2">
-                                        <template x-for="(pt, pIdx) in out.points" :key="pIdx">
-                                            <div
-                                                class="p-2.5 sm:p-3 rounded-lg sm:rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-700 leading-relaxed">
-                                                <span x-text="pt"></span>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
             </div>
-
         </div>
-
     </section>
 
     {{-- ══════════════════════ CORE MISSION & VALUES (UNIFIED SINGLE GLASS PANEL) ══════════════════════ --}}
@@ -1064,12 +970,10 @@
                     </div>
                     <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight mb-3 sm:mb-4"
                         data-i18n="mission_title">
-                        Our Mission & Clinical Architecture
+                        Our approach to clinical integrity
                     </h2>
                     <p class="text-xs sm:text-base md:text-lg text-slate-600 leading-relaxed" data-i18n="mission_desc">
-                        Pharmasis was created to bridge the critical gap between confusing internet medical searches and
-                        actionable clinical understanding. We do not replace healthcare providers—we empower patients with
-                        objective triage and equip clinicians with structured summaries.
+                        Pharmasis helps people prepare for healthcare consultations and explore medicine references. Our focus is clear information, traceable sources and responsible use of AI. Clinical decisions remain with qualified healthcare professionals.
                     </p>
                 </div>
 
@@ -1078,11 +982,10 @@
                     <div>
                         <span
                             class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-teal-700 block mb-1.5 sm:mb-2">01</span>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-1.5" data-i18n="pillar_1_title">Verified
-                            Evidence</h3>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-1.5" data-i18n="pillar_1_title">Traceable
+                            Reference Sources</h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-3" data-i18n="pillar_1_desc">
-                            Cross-referenced against 16,000+ curated clinical profiles from WebMD and 67,000+ approved drug
-                            records from the U.S. FDA OpenFDA database — totaling 83,000+ verified pharmacological entries.
+                            Approximately 16,000 historical WebMD entries and 67,000 OpenFDA label records form a collection of about 83,000 raw reference entries. Deduplication, licensing and pharmacist review are pending.
                         </p>
                     </div>
 
@@ -1090,9 +993,9 @@
                         <span
                             class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-teal-700 block mb-1.5 sm:mb-2">02</span>
                         <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-1.5" data-i18n="pillar_2_title">
-                            Objective Triage</h3>
+                            Rule-Based Safety Triage</h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed" data-i18n="pillar_2_desc">
-                            Real-time severity stratification based on verified emergency triage standards.
+                            Draft urgency screening designed to surface warning signs before AI synthesis; pending formal clinician review.
                         </p>
                     </div>
 
@@ -1107,28 +1010,31 @@
                     </div>
                 </div>
 
-                {{-- Clean Metrics Bar --}}
+                {{-- Clean Metrics Bar (honest, non-fabricated scope & status) --}}
                 <div
                     class="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 pt-6 sm:pt-8 mt-6 sm:mt-8 border-t border-slate-200/60">
                     <div>
-                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">83,000+</span>
-                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_1_label">Verified
-                            Drug Records</p>
-                        <p class="text-[9px] text-slate-400 mt-0.5">WebMD + openFDA</p>
+                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">~83,000</span>
+                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_1_label">Raw
+                            Reference Entries</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5">Historical WebMD + openFDA (review pending)</p>
                     </div>
                     <div>
-                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">99.4%</span>
+                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">Draft</span>
                         <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_2_label">Triage
-                            Accuracy Target</p>
+                            Validation Status</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5">Clinician review required</p>
                     </div>
                     <div>
-                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">250K+</span>
-                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_3_label">Clinical
-                            Summaries Generated</p>
+                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">EN / ID</span>
+                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_3_label">Tested
+                            Core Languages</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5">Pre-consultation support</p>
                     </div>
                     <div>
-                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">100% Free</span>
-                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">Open Health Access</p>
+                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">Pilot</span>
+                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">Educational &amp; Pre-Consult</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5">Not medical diagnosis</p>
                     </div>
                 </div>
             </div>
@@ -1194,8 +1100,7 @@
 
                 <p class="text-xs sm:text-sm md:text-base text-teal-100/85 max-w-xl mx-auto mb-6 sm:mb-8 leading-relaxed"
                     data-i18n="cta_desc">
-                    Search our directory of over 67,000 verified medicines, analyze interactions, and access instant symptom
-                    screening.
+                    Search reference medicine entries, review potential drug interactions, and prepare structured pre-consultation symptom notes.
                 </p>
 
                 {{-- Single Action Button --}}
@@ -1221,6 +1126,141 @@
     @include('partials.facility-finder-script')
 
     <script>
+        const architectureCatalog = {!! \Illuminate\Support\Js::from($architectureData) !!};
+        const architectureLabels = {
+            en: ['MediCore Architecture','MediCore Clinical Architecture','Three layers illustrate how Pharmasis organizes references and pre-consultation information. Examples are not clinical validation.','Workflow','Illustrative workflow is not available in this language yet.'],
+            id: ['Arsitektur MediCore','Arsitektur Klinis MediCore','Tiga lapisan menggambarkan cara Pharmasis menata referensi dan informasi pra-konsultasi. Contoh ini bukan validasi klinis.','Alur kerja','Alur kerja ilustratif belum tersedia dalam bahasa ini.'],
+            ja: ['MediCore アーキテクチャ','MediCore 臨床アーキテクチャ','3つの層は参考資料と診察前の情報を整理する仕組みの例です。臨床検証ではありません。','処理フロー','この言語の例はまだ利用できません。'],
+            es: ['Arquitectura MediCore','Arquitectura clínica de MediCore','Tres capas ilustran cómo Pharmasis organiza referencias e información previa a la consulta. Los ejemplos no constituyen validación clínica.','Flujo de trabajo','El flujo ilustrativo aún no está disponible en este idioma.'],
+            zh: ['MediCore 架构','MediCore 临床架构','三个层级展示 Pharmasis 如何组织参考资料和就诊前信息。示例不代表临床验证。','工作流程','此语言的示例流程暂不可用。'],
+            ar: ['بنية MediCore','البنية السريرية لـ MediCore','توضح ثلاث طبقات كيفية تنظيم Pharmasis للمراجع ومعلومات ما قبل الاستشارة. الأمثلة ليست تحققًا سريريًا.','سير العمل','سير العمل التوضيحي غير متاح بهذه اللغة بعد.'],
+            fr: ['Architecture MediCore','Architecture clinique de MediCore','Trois couches illustrent la façon dont Pharmasis organise les références et les données préalables à la consultation. Ces exemples ne constituent pas une validation clinique.','Parcours','Le parcours illustratif n’est pas encore disponible dans cette langue.'],
+            de: ['MediCore-Architektur','Klinische MediCore-Architektur','Drei Ebenen veranschaulichen, wie Pharmasis Referenzen und Informationen vor einer Konsultation organisiert. Die Beispiele sind keine klinische Validierung.','Ablauf','Der illustrative Ablauf ist in dieser Sprache noch nicht verfügbar.'],
+            ko: ['MediCore 아키텍처','MediCore 임상 아키텍처','세 단계는 Pharmasis가 참고 자료와 상담 전 정보를 정리하는 방법을 보여 줍니다. 예시는 임상 검증이 아닙니다.','작업 흐름','이 언어의 예시 흐름은 아직 제공되지 않습니다.'],
+            pt: ['Arquitetura MediCore','Arquitetura clínica do MediCore','Três camadas ilustram como a Pharmasis organiza referências e informações pré-consulta. Os exemplos não constituem validação clínica.','Fluxo de trabalho','O fluxo ilustrativo ainda não está disponível neste idioma.'],
+            ru: ['Архитектура MediCore','Клиническая архитектура MediCore','Три уровня показывают, как Pharmasis организует справочные материалы и сведения перед консультацией. Примеры не являются клинической валидацией.','Рабочий процесс','Иллюстративный процесс пока недоступен на этом языке.'],
+        };
+
+        const workflowControls = {
+            en: ['Pause animation','Play animation','Sample query','Illustrative output'],
+            id: ['Jeda animasi','Putar animasi','Contoh pertanyaan','Luaran ilustratif'],
+            ja: ['アニメーションを一時停止','アニメーションを再生','入力例','出力例'],
+            es: ['Pausar animación','Reproducir animación','Consulta de ejemplo','Resultado ilustrativo'],
+            zh: ['暂停动画','播放动画','示例问题','示例输出'],
+            ar: ['إيقاف الحركة مؤقتًا','تشغيل الحركة','سؤال نموذجي','مخرجات توضيحية'],
+            fr: ['Mettre en pause','Reprendre l’animation','Exemple de question','Résultat illustratif'],
+            de: ['Animation pausieren','Animation abspielen','Beispielanfrage','Beispielergebnis'],
+            ko: ['애니메이션 일시 정지','애니메이션 재생','질문 예시','출력 예시'],
+            pt: ['Pausar animação','Reproduzir animação','Consulta de exemplo','Resultado ilustrativo'],
+            ru: ['Приостановить анимацию','Запустить анимацию','Пример запроса','Пример результата'],
+        };
+        function medicoreArchitecture() {
+            return {
+                activeMode: 0, activeStage: 0, modes: [], lang: 'en',
+                playing: false, visible: true, timer: null, observer: null,
+                languageListener: null, motionPreference: null, motionListener: null,
+                get labels() {
+                    return [...(architectureLabels[this.lang] || architectureLabels.en), ...(workflowControls[this.lang] || workflowControls.en)];
+                },
+                get active() { return this.modes[this.activeMode]; },
+                get currentStage() { return this.active?.stages?.[this.activeStage]; },
+                updateModes() {
+                    this.lang = window.PharmasisI18n?.getLanguage() || 'en';
+                    const catalog = architectureCatalog[this.lang] || {};
+                    this.modes = ['medi_facts','medi_check','medi_combo'].filter(key => catalog[key]).map(key => ({id: key, ...catalog[key]}));
+                    if (this.activeMode >= this.modes.length) this.activeMode = 0;
+                    if (this.activeStage >= (this.active?.stages?.length || 0)) this.activeStage = 0;
+                },
+                choose(mode, stage) {
+                    if (!this.modes[mode]?.stages?.[stage]) return;
+                    this.activeMode = mode;
+                    this.activeStage = stage;
+                    this.playing = false;
+                },
+                advance() {
+                    if (!this.modes.length || !this.active?.stages?.length) return;
+                    if (this.activeStage + 1 < this.active.stages.length) {
+                        this.activeStage += 1;
+                    } else {
+                        this.activeMode = (this.activeMode + 1) % this.modes.length;
+                        this.activeStage = 0;
+                    }
+                },
+                togglePlay() { this.playing = !this.playing; },
+                init() {
+                    this.updateModes();
+                    this.motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+                    this.playing = !this.motionPreference?.matches;
+                    this.motionListener = event => { if (event.matches) this.playing = false; };
+                    this.motionPreference?.addEventListener?.('change', this.motionListener);
+                    this.languageListener = () => this.updateModes();
+                    window.addEventListener('pharmasis:languageChanged', this.languageListener);
+                    if (window.IntersectionObserver) {
+                        this.observer = new IntersectionObserver(entries => {
+                            this.visible = entries.some(entry => entry.isIntersecting);
+                        });
+                        this.visible = false;
+                        this.observer.observe(this.$el);
+                    }
+                    this.timer = window.setInterval(() => {
+                        if (this.playing && this.visible && !document.hidden) this.advance();
+                    }, 4000);
+                },
+                destroy() {
+                    if (this.timer !== null) window.clearInterval(this.timer);
+                    this.observer?.disconnect();
+                    if (this.languageListener) window.removeEventListener('pharmasis:languageChanged', this.languageListener);
+                    if (this.motionListener) this.motionPreference?.removeEventListener?.('change', this.motionListener);
+                },
+            };
+        }
+        const clinicalCases = {!! \Illuminate\Support\Js::from($clinicalCaseData) !!};
+        const caseLabels = {
+            en: ['Illustrative symptom examples','Explore symptom scenarios','Explore sample symptom descriptions. Select one to fill MediCheck, then review and edit it before continuing.','FILE','Example intake','Select file →','Acute example','Evaluation example','Routine example','Illustrative examples, not validated diagnoses or patient records. Consult a licensed clinician for medical decisions.','Select example: '],
+            id: ['Contoh gejala ilustratif','Jelajahi skenario gejala','Pelajari contoh deskripsi gejala. Pilih satu untuk mengisi MediCheck, lalu tinjau dan sunting sebelum melanjutkan.','KASUS','Contoh keluhan','Pilih kasus →','Contoh akut','Contoh evaluasi','Contoh rutin','Contoh ilustratif, bukan diagnosis tervalidasi atau rekam medis pasien. Konsultasikan keputusan medis dengan tenaga kesehatan.','Pilih contoh: '],
+            ja: ['症状の例','症状のシナリオ','例を選ぶとMediCheckに入力されます。内容を確認し、編集してから進めてください。','症例','問診例','症例を選択 →','急性の例','評価の例','一般の例','説明用の例であり、検証済みの診断や患者記録ではありません。医療上の判断は医療専門家に相談してください。','例を選択: '],
+            es: ['Ejemplos de síntomas','Explora casos ilustrativos','Selecciona un ejemplo para rellenar MediCheck. Revisa y edita el texto antes de continuar.','CASO','Ejemplo de consulta','Seleccionar caso →','Ejemplo agudo','Ejemplo de evaluación','Ejemplo rutinario','Ejemplos ilustrativos, no diagnósticos validados ni historiales de pacientes. Consulta a un profesional sanitario.','Seleccionar ejemplo: '],
+            zh: ['症状示例','探索症状案例','选择一个示例以填写 MediCheck，继续前请核对和编辑。','案例','问诊示例','选择案例 →','急性示例','评估示例','常规示例','仅为说明性示例，不是经验证的诊断或患者病历。医疗决策请咨询专业医护人员。','选择示例：'],
+            ar: ['أمثلة توضيحية للأعراض','استكشف سيناريوهات الأعراض','اختر مثالًا لملء MediCheck، ثم راجع النص وعدّله قبل المتابعة.','حالة','مثال استشارة','اختر الحالة ←','مثال حاد','مثال تقييم','مثال روتيني','أمثلة توضيحية وليست تشخيصات مؤكدة أو سجلات مرضى. استشر مختصًا صحيًا.','اختر مثالًا: '],
+            fr: ['Exemples de symptômes','Explorer des situations de symptômes','Sélectionnez un exemple pour remplir MediCheck, puis relisez et modifiez le texte avant de continuer.','CAS','Exemple de consultation','Choisir le cas →','Exemple aigu','Exemple à évaluer','Exemple courant','Exemples illustratifs, non diagnostics validés ni dossiers de patients. Consultez un professionnel de santé.','Choisir un exemple : '],
+            de: ['Beispiele für Symptome','Symptombeispiele erkunden','Wähle ein Beispiel für MediCheck und prüfe oder bearbeite den Text vor dem Fortfahren.','FALL','Beispiel einer Anfrage','Fall auswählen →','Akutes Beispiel','Beurteilungsbeispiel','Routinebeispiel','Veranschaulichende Beispiele, keine validierten Diagnosen oder Patientenakten. Konsultiere medizinisches Fachpersonal.','Beispiel auswählen: '],
+            ko: ['증상 예시','증상 사례 살펴보기','예시를 선택해 MediCheck에 입력하고, 계속하기 전에 확인하고 수정하세요.','사례','문진 예시','사례 선택 →','급성 예시','평가 예시','일반 예시','설명용 예시이며 검증된 진단이나 환자 기록이 아닙니다. 의료 결정은 의료 전문가에게 문의하세요.','예시 선택: '],
+            pt: ['Exemplos de sintomas','Explore cenários de sintomas','Escolha um exemplo para preencher o MediCheck e revise e edite o texto antes de continuar.','CASO','Exemplo de consulta','Selecionar caso →','Exemplo agudo','Exemplo de avaliação','Exemplo de rotina','Exemplos ilustrativos, não diagnósticos validados nem prontuários de pacientes. Consulte um profissional de saúde.','Escolher exemplo: '],
+            ru: ['Примеры симптомов','Изучите примеры симптомов','Выберите пример для заполнения MediCheck, проверьте и отредактируйте текст перед продолжением.','СЛУЧАЙ','Пример обращения','Выбрать случай →','Острый пример','Пример оценки','Обычный пример','Иллюстративные примеры, а не подтверждённые диагнозы или истории болезни. Обратитесь к медицинскому специалисту.','Выбрать пример: '],
+        };
+        const caseStaticFields = ['badge','heading','description','file','intake','action','acute','moderate','routine','disclaimer','aria'];
+        function localizedClinicalCase(card) {
+            const lang = window.PharmasisI18n?.getLanguage() || 'en';
+            const variants = clinicalCases[card.dataset.caseKey];
+            return {lang, variant: variants?.[lang] || variants?.en, base: variants?.en, contentLang: variants?.[lang] ? lang : 'en'};
+        }
+        function renderClinicalCases() {
+            const lang = window.PharmasisI18n?.getLanguage() || 'en';
+            const labels = caseLabels[lang] || caseLabels.en;
+            document.querySelectorAll('[data-case-static]').forEach(el => {
+                const i = caseStaticFields.indexOf(el.dataset.caseStatic);
+                if (i >= 0) el.textContent = labels[i];
+            });
+            document.querySelectorAll('[data-case-key]').forEach(card => {
+                const {variant, base, contentLang} = localizedClinicalCase(card);
+                if (!variant || !base) return;
+                const severity = ({'Acute Triage': 6,'Moderate Eval': 7,'Routine Care': 8})[base.severity_label];
+                card.querySelectorAll('[data-case-field]').forEach(el => {
+                    const field = el.dataset.caseField;
+                    el.textContent = field === 'severity_label' ? labels[severity] : (variant[field] || base[field] || '');
+                    el.lang = field === 'severity_label' ? lang : contentLang;
+                });
+                card.setAttribute('aria-label', labels[10] + variant.title);
+            });
+        }
+        function pharmasisSelectCase(card) {
+            const {variant} = localizedClinicalCase(card);
+            if (variant?.query) pharmasisFillCondition(variant.query);
+        }
+        window.addEventListener('pharmasis:languageChanged', renderClinicalCases);
+        renderClinicalCases();
+        document.addEventListener('DOMContentLoaded', renderClinicalCases);
+
         // ── Pre-fill symptom text and scroll smoothly ──
         function pharmasisFillCondition(query) {
             const section = document.getElementById('ceksehat-section');

@@ -143,7 +143,10 @@ class Drug extends Model
 
     public function getRiskLevelAttribute(): string
     {
-        $warns = strtolower($this->warnings ?? '');
+        $warns = strtolower(trim((string) ($this->warnings ?? '')));
+        if ($warns === '') {
+            return 'unknown';
+        }
         if (str_contains($warns, 'fatal') || str_contains($warns, 'death') || str_contains($warns, 'severe')) {
             return 'major';
         }

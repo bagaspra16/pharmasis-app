@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\RequestBudget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,11 +34,17 @@ class OpenFdaService
             "openfda.generic_name:{$encoded}",
             "openfda.substance_name:{$encoded}",
             ] as $searchExpr) {
+                $timeout = RequestBudget::clamp(6, 2);
+                if ($timeout === 0) {
+                    break;
+                }
                 try {
-                    $response = Http::timeout(8)->get(self::BASE_URL, [
-                        'search' => $searchExpr,
-                        'limit' => $limit,
-                    ]);
+                    $response = Http::connectTimeout(RequestBudget::connectTimeout(3))
+                        ->timeout($timeout)
+                        ->get(self::BASE_URL, [
+                            'search' => $searchExpr,
+                            'limit' => $limit,
+                        ]);
                     if ($response->successful() && !empty($response->json('results'))) {
                         $results = array_merge($results, $response->json('results', []));
                         if (count($results) >= $limit)
@@ -88,11 +95,17 @@ class OpenFdaService
         ];
 
         foreach ($strategies as $searchExpr) {
+            $timeout = RequestBudget::clamp(6, 2);
+            if ($timeout === 0) {
+                break;
+            }
             try {
-                $response = Http::timeout(10)->get(self::BASE_URL, [
-                    'search' => $searchExpr,
-                    'limit' => 5,
-                ]);
+                $response = Http::connectTimeout(RequestBudget::connectTimeout(3))
+                    ->timeout($timeout)
+                    ->get(self::BASE_URL, [
+                        'search' => $searchExpr,
+                        'limit' => 5,
+                    ]);
 
                 if ($response->successful()) {
                     $apiResults = $response->json('results', []);
@@ -133,11 +146,17 @@ class OpenFdaService
         $cacheKey = 'openfda_instant_' . md5(strtolower($term));
 
         return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($term) {
+            $timeout = RequestBudget::clamp(4, 1);
+            if ($timeout === 0) {
+                return [];
+            }
             try {
-                $response = Http::timeout(5)->get(self::BASE_URL, [
-                    'search' => 'openfda.brand_name:' . urlencode($term),
-                    'limit' => 8,
-                ]);
+                $response = Http::connectTimeout(RequestBudget::connectTimeout(2))
+                    ->timeout($timeout)
+                    ->get(self::BASE_URL, [
+                        'search' => 'openfda.brand_name:' . urlencode($term),
+                        'limit' => 8,
+                    ]);
 
                 if ($response->successful()) {
                     $normalized = $this->normalizeResults($response->json('results', []));
@@ -175,11 +194,17 @@ class OpenFdaService
             $results = [];
 
             foreach (array_slice($names, 0, 6) as $name) {
+                $timeout = RequestBudget::clamp(4, 2);
+                if ($timeout === 0) {
+                    break;
+                }
                 try {
-                    $response = Http::timeout(6)->get(self::BASE_URL, [
-                        'search' => 'openfda.brand_name:' . urlencode($name),
-                        'limit' => 2,
-                    ]);
+                    $response = Http::connectTimeout(RequestBudget::connectTimeout(2))
+                        ->timeout($timeout)
+                        ->get(self::BASE_URL, [
+                            'search' => 'openfda.brand_name:' . urlencode($name),
+                            'limit' => 2,
+                        ]);
                     if ($response->successful()) {
                         $batch = $this->normalizeResults($response->json('results', []));
                         $results = array_merge($results, $batch);

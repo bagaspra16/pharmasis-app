@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\RequestBudget;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -255,10 +256,14 @@ class GeoIpService
 
     private function queryIpApi(string $target): ?array
     {
+        $timeout = RequestBudget::clamp(3, 1);
+        if ($timeout === 0) {
+            return null;
+        }
         try {
             $path = $target !== '' ? rawurlencode($target) : '';
             $url = "http://ip-api.com/json/{$path}";
-            $response = Http::timeout(4)->get($url, [
+            $response = Http::connectTimeout(RequestBudget::connectTimeout(2))->timeout($timeout)->get($url, [
                 'fields' => 'status,message,country,countryCode,region,regionName,city,district,zip,lat,lon,query',
             ]);
             if ($response->ok() && $response->json('status') === 'success') {
@@ -299,9 +304,13 @@ class GeoIpService
 
     private function queryIpWhoIs(string $target): ?array
     {
+        $timeout = RequestBudget::clamp(3, 1);
+        if ($timeout === 0) {
+            return null;
+        }
         try {
             $path = $target !== '' ? rawurlencode($target) : '';
-            $response = Http::timeout(4)->get("https://ipwho.is/{$path}");
+            $response = Http::connectTimeout(RequestBudget::connectTimeout(2))->timeout($timeout)->get("https://ipwho.is/{$path}");
             if ($response->ok() && ($response->json('success') === true)) {
                 $d = $response->json();
                 $lat = isset($d['latitude']) ? (float) $d['latitude'] : null;
@@ -337,9 +346,13 @@ class GeoIpService
 
     private function queryIpApiCo(string $target): ?array
     {
+        $timeout = RequestBudget::clamp(3, 1);
+        if ($timeout === 0) {
+            return null;
+        }
         try {
             $url = $target !== '' ? 'https://ipapi.co/' . rawurlencode($target) . '/json/' : 'https://ipapi.co/json/';
-            $response = Http::timeout(4)->withHeaders(['User-Agent' => config('facilities.user_agent', 'pharmasis/1.0')])->get($url);
+            $response = Http::connectTimeout(RequestBudget::connectTimeout(2))->timeout($timeout)->withHeaders(['User-Agent' => config('facilities.user_agent', 'pharmasis/1.0')])->get($url);
             if ($response->ok() && !$response->json('error')) {
                 $d = $response->json();
                 $lat = isset($d['latitude']) ? (float) $d['latitude'] : null;
@@ -376,9 +389,13 @@ class GeoIpService
 
     private function queryIpInfo(string $target): ?array
     {
+        $timeout = RequestBudget::clamp(3, 1);
+        if ($timeout === 0) {
+            return null;
+        }
         try {
             $url = $target !== '' ? 'https://ipinfo.io/' . rawurlencode($target) . '/json' : 'https://ipinfo.io/json';
-            $response = Http::timeout(4)->get($url);
+            $response = Http::connectTimeout(RequestBudget::connectTimeout(2))->timeout($timeout)->get($url);
             if ($response->ok() && is_string($response->json('loc'))) {
                 $d = $response->json();
                 $coords = explode(',', $d['loc']);

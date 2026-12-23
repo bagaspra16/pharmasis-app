@@ -2,6 +2,7 @@
 
 namespace App\Services\Evidence;
 
+use App\Support\RequestBudget;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +17,18 @@ use Illuminate\Support\Facades\Log;
  */
 class EvidenceRetriever
 {
-    private const TIMEOUT = 15;
+    private const TIMEOUT = 6;
+
+    /** Build an HTTP client bounded by the remaining request execution budget. */
+    private function http(): \Illuminate\Http\Client\PendingRequest
+    {
+        $timeout = RequestBudget::clamp(self::TIMEOUT, 2);
+        if ($timeout === 0) {
+            throw new \RuntimeException('Request time budget exhausted');
+        }
+
+        return Http::connectTimeout(RequestBudget::connectTimeout(3))->timeout($timeout);
+    }
 
     /** @var string[] Providers that failed during the last retrieve() call. */
     private array $failures = [];
@@ -110,7 +122,7 @@ class EvidenceRetriever
             $label = null;
             // Prescription labels (full interaction data) first, then any label.
             foreach (["{$match} AND _exists_:drug_interactions", $match] as $search) {
-                $response = Http::timeout(self::TIMEOUT)->get('https://api.fda.gov/drug/label.json', [
+                $response = $this->http()->get('https://api.fda.gov/drug/label.json', [
                     'search' => $search, 'sort' => 'effective_time:desc', 'limit' => 2,
                 ]);
                 // openFDA answers 404 when nothing matches.
@@ -156,7 +168,7 @@ class EvidenceRetriever
     private function healthTopic(string $topic): ?array
     {
         return $this->remember("topic_{$topic}", function () use ($topic) {
-            $response = Http::timeout(self::TIMEOUT)->get('https://wsearch.nlm.nih.gov/ws/query', [
+            $response = $this->http()->get('https://wsearch.nlm.nih.gov/ws/query', [
                 'db' => 'healthTopics', 'term' => $topic, 'retmax' => 3,
             ])->throw();
 
@@ -196,7 +208,7 @@ class EvidenceRetriever
     {
         return $this->remember("who_{$slug}", function () use ($slug) {
             $url = 'https://www.who.int/news-room/fact-sheets/detail/' . $slug;
-            $html = Http::timeout(self::TIMEOUT)->get($url)->throw()->body();
+            $html = $this->http()->get($url)->throw()->body();
 
             $dom = new \DOMDocument();
             @$dom->loadHTML('<?xml encoding="utf-8"?>' . $html);
@@ -235,7 +247,7 @@ class EvidenceRetriever
             . ' AND (systematic[sb] OR meta-analysis[pt]) AND hasabstract NOT retracted publication[pt]';
 
         return $this->remember('pubmed_' . md5($term), function () use ($term) {
-            $ids = Http::timeout(self::TIMEOUT)->get('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi', [
+            $ids = $this->http()->get('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi', [
                 'db' => 'pubmed', 'retmode' => 'json', 'retmax' => 2, 'sort' => 'relevance', 'term' => $term,
             ])->throw()->json('esearchresult.idlist', []);
 
@@ -243,7 +255,7 @@ class EvidenceRetriever
                 return [];
             }
 
-            $xml = $this->xml(Http::timeout(self::TIMEOUT)->get('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi', [
+            $xml = $this->xml($this->http()->get('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi', [
                 'db' => 'pubmed', 'retmode' => 'xml', 'id' => implode(',', $ids),
             ])->throw()->body());
 
@@ -399,6 +411,12 @@ class EvidenceRetriever
 
     private function safely(string $provider, \Closure $callback): mixed
     {
+        if (!RequestBudget::hasTime(2.5)) {
+            $this->failures[] = $provider;
+            Log::warning("Evidence provider {$provider} skipped: insufficient time budget");
+
+            return null;
+        }
         try {
             return $callback();
         } catch (\Throwable $e) {

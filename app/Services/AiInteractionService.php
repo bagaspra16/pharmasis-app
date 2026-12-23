@@ -31,6 +31,7 @@ class AiInteractionService
         $prompt = <<<PROMPT
 You are a medical safety summarizer. Summarize the known interaction risks between "{$drugA->name}" and "{$drugB->name}" using ONLY the text below.
 Do NOT invent risks not present in the text. Keep language simple and patient-friendly.
+Do NOT advise the user to independently stop, start, or change the dose of a prescribed medication; direct them to consult a doctor or pharmacist.
 Also determine the risk level: minor, moderate, or major.
 
 Text:
@@ -77,7 +78,7 @@ Drug 2: "{$drugB->name}"
 
 Based on these drug classes and their individual warnings, analyze the likelihood of an interaction or compounded adverse effect. 
 Give a cautious, conservative assessment based on the provided data.
-Clearly state this is an inference based on individual drug profiles. Avoid definitive claims. Absence of information is not evidence of safety: use unknown if the text shows no clear concern.
+Clearly state this is an inference based on individual drug profiles. Avoid definitive claims. Absence of information is not evidence of safety: use unknown if the text shows no clear concern. Do NOT advise the user to independently stop, start, or change any prescribed medication; direct them to a doctor or pharmacist.
 
 Respond ONLY in valid JSON (no markdown, no extra text):
 {"risk_level":"minor|moderate|major|unknown","summary":"AI-generated inference based on individual FDA drug profiles: [2-3 sentence explanation combining reasoning from classes and warnings]"}
