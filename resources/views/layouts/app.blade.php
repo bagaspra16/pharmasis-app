@@ -94,6 +94,7 @@
     <link rel="icon" href="{{ asset('images/icon.png') }}">
 
     <!-- Alpine.js -->
+    @include('partials.csrf-guard')
     @include('partials.bot-check')
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <!-- Markdown renderer for AI output -->
@@ -426,13 +427,19 @@
             .glass-hover { transition: none !important; }
         }
 
-        /* ── Prevent horizontal rubber-band without locking vertical scroll ── */
+        /* Stop overscroll at the document edges while retaining natural scrolling. */
         html, body {
             overflow-x: clip;
+            overscroll-behavior: none;
         }
         #scroll-wrapper {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
             -webkit-overflow-scrolling: touch;
         }
+        #scroll-wrapper > main { flex: 1 0 auto; min-width: 0; }
+        #scroll-wrapper > footer { flex-shrink: 0; }
 
         /* ── Pharmasis Dossier Card System ──
            Used by triage-card.blade.php and emergency panels.
@@ -538,7 +545,7 @@
                         <input type="text" x-model="query" @input.debounce.300ms="fetchInstant()"
                             @focus="if(query.length >= 2) open = true" @keydown.arrow-down.prevent="focusNext()"
                             @keydown.arrow-up.prevent="focusPrev()" @keydown.enter.prevent="selectFocused()"
-                            placeholder="Search medicines, generics, drug classes…"
+                            data-i18n-placeholder="nav_search_placeholder" placeholder="Search medicines, generics, drug classes…"
                             class="w-full pl-10 pr-9 py-2.5 text-sm rounded-full transition-all duration-300
                                    bg-white/85 hover:bg-white focus:bg-white
                                    border border-slate-300/90 hover:border-slate-400 focus:border-primary
@@ -548,7 +555,7 @@
                             style="backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);"
                             autocomplete="off" />
                         <button x-show="query.length > 0 && !loading" x-cloak @click="query = ''; results = []; open = false" type="button"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full transition-colors z-10" aria-label="Clear search">
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full transition-colors z-10" data-i18n-aria="intake_clear_search" aria-label="Clear search">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -819,35 +826,35 @@
                         </span>
                     </div>
                     <p class="text-sm text-teal-100/75 leading-relaxed max-w-xs">
-                        <span class="display-italic text-teal-50/90">Know your medicine.</span>
-                        Accurate, easy-to-understand medicine information — when you need it.
+                        <span class="display-italic text-teal-50/90" data-i18n="footer_tagline">Know your medicine.</span>
+                        <span data-i18n="footer_desc">Clear reference information to prepare for consultation.</span>
                     </p>
                     {{-- Stat pills --}}
                     <div class="flex gap-2 mt-6 flex-wrap">
-                        <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100">16,000+ Medicines</span>
-                        <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100">AI-Powered</span>
+                        <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100" data-i18n="footer_reference">Reference database</span>
+                        <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100" data-i18n="footer_preconsult">Pre-consultation support</span>
                     </div>
                 </div>
                 <div>
-                    <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]">Quick Links</h3>
+                    <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_links">Quick links</h3>
                     <ul class="space-y-3 text-sm">
-                        <li><a href="{{ route('home') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span>Home</a></li>
-                        <li><a href="{{ route('interactions.index') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span>Check Interactions</a></li>
-                        <li><a href="{{ route('drugs.search') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span>Browse Medicines</a></li>
+                        <li><a href="{{ route('home') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="footer_home">Home</span></a></li>
+                        <li><a href="{{ route('interactions.index') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="nav_interactions">Check interactions</span></a></li>
+                        <li><a href="{{ route('drugs.search') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="nav_browse">Browse medicines</span></a></li>
                     </ul>
                 </div>
                 <div>
-                    <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]">Disclaimer</h3>
+                    <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_disclaimer">Disclaimer</h3>
                     <div class="rounded-2xl p-4 glass-dark">
-                        <p class="text-xs text-teal-100/75 leading-relaxed">
-                            This platform provides educational information only and does not replace professional medical advice. Always consult a licensed healthcare professional before making medical decisions.
+                        <p class="text-xs text-teal-100/75 leading-relaxed" data-i18n="footer_disclaimer_text">
+                            This platform provides educational information only and does not replace professional medical advice. Consult a licensed healthcare professional before making medical decisions.
                         </p>
                     </div>
                 </div>
             </div>
             <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2" style="border-top:1px solid rgba(62,174,177,0.18);">
-                <p class="text-xs text-teal-200/45">© {{ date('Y') }} Pharmasis. For educational purposes only.</p>
-                <p class="text-xs text-teal-200/45">Data sourced from WebMD &amp; OpenFDA. Not for medical diagnosis or treatment.</p>
+                <p class="text-xs text-teal-200/45">© {{ date('Y') }} Pharmasis. <span data-i18n="footer_educational">For educational purposes only.</span></p>
+                <p class="text-xs text-teal-200/65" data-i18n="footer_sources">Historical WebMD entries and OpenFDA drug-label records; review pending. Not for diagnosis or treatment.</p>
             </div>
         </div>
     </footer>

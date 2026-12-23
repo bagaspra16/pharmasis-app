@@ -1,0 +1,1118 @@
+{
+  "Dengue Viral Infection": {
+    "id": {
+      "title": "Infeksi Virus Dengue",
+      "specialty": "Kedokteran Tropis",
+      "symptom": "Demam tinggi yang timbul mendadak, nyeri di belakang mata, nyeri otot berat, nyeri sendi, dan ruam berupa bintik perdarahan kecil.",
+      "query": "Saya tiba-tiba mengalami demam tinggi, nyeri di belakang mata, nyeri sendi, dan bintik merah kecil pada kulit."
+    },
+    "es": {
+      "title": "Infección por virus del dengue",
+      "specialty": "Medicina tropical",
+      "symptom": "Inicio súbito de fiebre alta, dolor detrás de los ojos, dolor muscular intenso, dolor articular y erupción petequial.",
+      "query": "Tengo fiebre alta repentina, dolor detrás de los ojos, dolor articular y pequeñas manchas rojas en la piel."
+    },
+    "fr": {
+      "title": "Infection par le virus de la dengue",
+      "specialty": "Médecine tropicale",
+      "symptom": "Apparition soudaine de fièvre élevée, douleur rétro-orbitaire, fortes douleurs musculaires et articulaires, et éruption pétéchiale.",
+      "query": "J’ai soudainement une forte fièvre, une douleur derrière les yeux, des douleurs articulaires et de petites taches rouges sur la peau."
+    },
+    "pt": {
+      "title": "Infecção pelo vírus da dengue",
+      "specialty": "Medicina tropical",
+      "symptom": "Início súbito de febre alta, dor atrás dos olhos, dor muscular intensa, dor articular e erupção petequial.",
+      "query": "Tenho febre alta repentina, dor atrás dos olhos, dor nas articulações e pequenas manchas vermelhas na pele."
+    },
+    "zh": {
+      "title": "登革热病毒感染",
+      "specialty": "热带医学",
+      "symptom": "突然出现高热、眼眶后疼痛、剧烈肌肉痛、关节痛及瘀点样皮疹。",
+      "query": "我突然发高烧，眼睛后方疼痛，关节疼痛，皮肤出现红色小斑点。"
+    },
+    "ja": {
+      "title": "デングウイルス感染症",
+      "specialty": "熱帯医学",
+      "symptom": "突然の高熱、眼窩後部痛、強い筋肉痛・関節痛、および点状出血性発疹。",
+      "query": "突然高熱が出て、目の奥と関節が痛み、皮膚に小さな赤い斑点が出ています。"
+    },
+    "ko": {
+      "title": "뎅기 바이러스 감염",
+      "specialty": "열대의학",
+      "symptom": "갑작스러운 고열, 안구 뒤쪽 통증, 심한 근육통, 관절통 및 점상 출혈성 발진.",
+      "query": "갑자기 고열이 나고 눈 뒤쪽과 관절이 아프며 피부에 작은 붉은 반점이 생겼어요."
+    },
+    "de": {
+      "title": "Dengue-Virusinfektion",
+      "specialty": "Tropenmedizin",
+      "symptom": "Plötzliches hohes Fieber, Schmerzen hinter den Augen, starke Muskel- und Gelenkschmerzen sowie petechialer Ausschlag.",
+      "query": "Ich habe plötzlich hohes Fieber, Schmerzen hinter den Augen, Gelenkschmerzen und kleine rote Flecken auf der Haut."
+    },
+    "ar": {
+      "title": "عدوى فيروس حمى الضنك",
+      "specialty": "طب المناطق المدارية",
+      "symptom": "ظهور مفاجئ لحمى شديدة وألم خلف العينين وآلام عضلية شديدة وآلام مفصلية وطفح جلدي نقطي نزفي.",
+      "query": "أعاني من حمى شديدة مفاجئة وألم خلف العينين وألم في المفاصل وبقع حمراء صغيرة على الجلد."
+    },
+    "ru": {
+      "title": "Инфекция вирусом денге",
+      "specialty": "Тропическая медицина",
+      "symptom": "Внезапное повышение температуры, боль за глазами, сильная мышечная и суставная боль, а также петехиальная сыпь.",
+      "query": "У меня внезапно поднялась высокая температура, болят глаза сзади и суставы, на коже появились мелкие красные пятна."
+    }
+  },
+  "Enteric Fever (Typhoid)": {
+    "id": {
+      "title": "Demam Tifoid",
+      "specialty": "Penyakit Infeksi",
+      "symptom": "Demam meningkat bertahap selama lebih dari lima hari, disertai perut kembung, lidah berselaput, dan rasa lemas berat.",
+      "query": "Saya mengalami demam yang meningkat bertahap selama lebih dari lima hari, disertai kram perut berat dan kelelahan."
+    },
+    "es": {
+      "title": "Fiebre entérica (tifoidea)",
+      "specialty": "Enfermedades infecciosas",
+      "symptom": "Fiebre de ascenso escalonado durante más de cinco días, con distensión abdominal, lengua saburral y malestar intenso.",
+      "query": "Tengo fiebre persistente que aumenta progresivamente desde hace más de cinco días, con calambres abdominales intensos y fatiga."
+    },
+    "fr": {
+      "title": "Fièvre entérique (typhoïde)",
+      "specialty": "Maladies infectieuses",
+      "symptom": "Fièvre augmentant par paliers depuis plus de cinq jours, avec ballonnement abdominal, langue chargée et malaise intense.",
+      "query": "J’ai une fièvre persistante qui augmente par paliers depuis plus de cinq jours, avec de fortes crampes abdominales et de la fatigue."
+    },
+    "pt": {
+      "title": "Febre entérica (tifoide)",
+      "specialty": "Doenças infecciosas",
+      "symptom": "Febre que aumenta em degraus há mais de cinco dias, com distensão abdominal, língua saburrosa e mal-estar intenso.",
+      "query": "Tenho febre persistente que aumenta progressivamente há mais de cinco dias, com cólicas abdominais intensas e fadiga."
+    },
+    "zh": {
+      "title": "肠热病（伤寒）",
+      "specialty": "感染性疾病",
+      "symptom": "超过五天的阶梯式升温，同时出现腹胀、舌苔及严重不适。",
+      "query": "我已经持续发烧超过五天，体温逐步升高，并伴有剧烈腹部痉挛和乏力。"
+    },
+    "ja": {
+      "title": "腸チフス（腸管熱）",
+      "specialty": "感染症",
+      "symptom": "5日を超えて階段状に上昇する発熱、腹部膨満、舌苔、および強い倦怠感。",
+      "query": "5日以上、段階的に上昇する熱が続き、強い腹部のけいれん痛と倦怠感があります。"
+    },
+    "ko": {
+      "title": "장열(장티푸스)",
+      "specialty": "감염질환",
+      "symptom": "5일 이상 계단식으로 상승하는 발열과 함께 복부 팽만, 설태 및 심한 권태감.",
+      "query": "5일 넘게 열이 점차 오르며 지속되고, 심한 복부 경련과 피로가 있어요."
+    },
+    "de": {
+      "title": "Enterisches Fieber (Typhus)",
+      "specialty": "Infektionskrankheiten",
+      "symptom": "Stufenförmig ansteigendes Fieber über mehr als fünf Tage, begleitet von Blähbauch, belegter Zunge und starkem Unwohlsein.",
+      "query": "Seit mehr als fünf Tagen habe ich anhaltendes, stufenweise ansteigendes Fieber mit starken Bauchkrämpfen und Müdigkeit."
+    },
+    "ar": {
+      "title": "الحمى المعوية (التيفوئيد)",
+      "specialty": "الأمراض المعدية",
+      "symptom": "ارتفاع تدريجي متدرج في الحرارة لأكثر من خمسة أيام مع انتفاخ البطن وطبقة على اللسان وتوعك شديد.",
+      "query": "أعاني من حمى مستمرة تزداد تدريجيًا منذ أكثر من خمسة أيام، مع تقلصات شديدة في البطن وإرهاق."
+    },
+    "ru": {
+      "title": "Энтерическая лихорадка (брюшной тиф)",
+      "specialty": "Инфекционные болезни",
+      "symptom": "Ступенчатое повышение температуры более пяти дней, вздутие живота, обложенный язык и выраженное недомогание.",
+      "query": "У меня уже более пяти дней сохраняется постепенно нарастающая лихорадка, сильные спазмы в животе и усталость."
+    }
+  },
+  "Bronchial Asthma Attack": {
+    "id": {
+      "title": "Serangan Asma Bronkial",
+      "specialty": "Pulmonologi",
+      "symptom": "Mengi saat mengembuskan napas, sesak napas yang muncul mendadak pada malam hari, dan dada terasa semakin sesak saat terpapar udara dingin.",
+      "query": "Saya mengalami mengi berulang, dada terasa sesak, dan sesak napas yang dipicu udara dingin."
+    },
+    "es": {
+      "title": "Crisis de asma bronquial",
+      "specialty": "Neumología",
+      "symptom": "Sibilancias espiratorias, disnea nocturna paroxística y opresión torácica progresiva agravada por el frío.",
+      "query": "Tengo sibilancias recurrentes, opresión en el pecho y dificultad para respirar desencadenadas por el aire frío."
+    },
+    "fr": {
+      "title": "Crise d’asthme bronchique",
+      "specialty": "Pneumologie",
+      "symptom": "Sifflements expiratoires, dyspnée nocturne paroxystique et oppression thoracique progressive aggravée par le froid.",
+      "query": "J’ai des sifflements respiratoires récurrents, une oppression thoracique et un essoufflement déclenchés par l’air froid."
+    },
+    "pt": {
+      "title": "Crise de asma brônquica",
+      "specialty": "Pneumologia",
+      "symptom": "Sibilância expiratória, dispneia noturna paroxística e aperto torácico progressivo agravado pelo frio.",
+      "query": "Tenho chiado recorrente, aperto no peito e falta de ar desencadeados pelo ar frio."
+    },
+    "zh": {
+      "title": "支气管哮喘发作",
+      "specialty": "呼吸内科",
+      "symptom": "呼气时喘鸣、夜间阵发性呼吸困难及逐渐加重的胸部紧缩感，遇冷加重。",
+      "query": "我反复出现喘鸣、胸闷和呼吸困难，冷空气会诱发这些症状。"
+    },
+    "ja": {
+      "title": "気管支喘息発作",
+      "specialty": "呼吸器内科",
+      "symptom": "呼気性喘鳴、夜間の発作性呼吸困難、および冷気で悪化する進行性の胸部圧迫感。",
+      "query": "冷たい空気を吸うと、繰り返し喘鳴、胸の圧迫感、息苦しさが起こります。"
+    },
+    "ko": {
+      "title": "기관지 천식 발작",
+      "specialty": "호흡기내과",
+      "symptom": "호기성 천명, 야간 발작성 호흡곤란 및 찬 공기에 노출될 때 악화되는 점진적인 가슴 압박감.",
+      "query": "찬 공기에 노출되면 반복적으로 쌕쌕거리고, 가슴이 답답하며 숨쉬기가 어려워요."
+    },
+    "de": {
+      "title": "Asthma-bronchiale-Anfall",
+      "specialty": "Pneumologie",
+      "symptom": "Giemen beim Ausatmen, anfallsartige nächtliche Atemnot und zunehmende Brustenge, die sich durch Kälte verschlimmert.",
+      "query": "Ich habe wiederkehrendes pfeifendes Atmen, Brustenge und Atemnot, die von kalter Luft ausgelöst werden."
+    },
+    "ar": {
+      "title": "نوبة الربو القصبي",
+      "specialty": "طب الرئة",
+      "symptom": "أزيز أثناء الزفير وضيق تنفس ليلي على شكل نوبات وضيق صدري متزايد يزداد بالتعرض للبرد.",
+      "query": "أعاني من أزيز متكرر وضيق في الصدر وصعوبة في التنفس بسبب الهواء البارد."
+    },
+    "ru": {
+      "title": "Приступ бронхиальной астмы",
+      "specialty": "Пульмонология",
+      "symptom": "Свистящее дыхание на выдохе, приступообразная ночная одышка и нарастающая стеснённость в груди, усиливающаяся на холоде.",
+      "query": "У меня повторяются свистящее дыхание, стеснение в груди и одышка, вызванные холодным воздухом."
+    }
+  },
+  "Severe Migraine with Aura": {
+    "id": {
+      "title": "Migrain Berat dengan Aura",
+      "specialty": "Neurologi",
+      "symptom": "Sakit kepala berdenyut berat di satu sisi, disertai kepekaan terhadap cahaya, gangguan penglihatan, dan mual.",
+      "query": "Saya mengalami sakit kepala berdenyut di satu sisi, disertai mual dan kepekaan terhadap cahaya."
+    },
+    "es": {
+      "title": "Migraña intensa con aura",
+      "specialty": "Neurología",
+      "symptom": "Cefalea unilateral pulsátil e intensa, acompañada de fotofobia, alteraciones visuales y náuseas.",
+      "query": "Tengo dolor de cabeza pulsátil en un lado, con náuseas y sensibilidad a la luz."
+    },
+    "fr": {
+      "title": "Migraine sévère avec aura",
+      "specialty": "Neurologie",
+      "symptom": "Céphalée pulsatile unilatérale intense, accompagnée de photophobie, de troubles visuels et de nausées.",
+      "query": "J’ai une douleur pulsatile d’un seul côté de la tête, avec des nausées et une sensibilité à la lumière."
+    },
+    "pt": {
+      "title": "Enxaqueca intensa com aura",
+      "specialty": "Neurologia",
+      "symptom": "Cefaleia pulsátil unilateral intensa, acompanhada de fotofobia, alterações visuais e náuseas.",
+      "query": "Tenho dor de cabeça pulsátil de um lado, com náuseas e sensibilidade à luz."
+    },
+    "zh": {
+      "title": "伴先兆的重度偏头痛",
+      "specialty": "神经内科",
+      "symptom": "剧烈的单侧搏动性头痛，伴畏光、视觉障碍及恶心。",
+      "query": "我一侧头部出现搏动性疼痛，并伴有恶心和对光线敏感。"
+    },
+    "ja": {
+      "title": "前兆を伴う重度の片頭痛",
+      "specialty": "神経内科",
+      "symptom": "片側性の激しい拍動性頭痛に、光過敏、視覚障害、および吐き気を伴う。",
+      "query": "頭の片側が脈打つように痛み、吐き気と光に対する過敏さがあります。"
+    },
+    "ko": {
+      "title": "전조를 동반한 심한 편두통",
+      "specialty": "신경과",
+      "symptom": "심한 한쪽의 박동성 두통과 함께 빛에 대한 과민, 시각 장애 및 메스꺼움.",
+      "query": "머리 한쪽이 욱신거리며 아프고 메스껍고 빛에 민감해요."
+    },
+    "de": {
+      "title": "Schwere Migräne mit Aura",
+      "specialty": "Neurologie",
+      "symptom": "Starke einseitige pulsierende Kopfschmerzen, begleitet von Lichtempfindlichkeit, Sehstörungen und Übelkeit.",
+      "query": "Ich habe pulsierende Kopfschmerzen auf einer Seite, Übelkeit und Lichtempfindlichkeit."
+    },
+    "ar": {
+      "title": "صداع نصفي شديد مصحوب بأورة",
+      "specialty": "طب الأعصاب",
+      "symptom": "صداع نابض شديد في جانب واحد مع حساسية للضوء واضطرابات بصرية وغثيان.",
+      "query": "أعاني من صداع نابض في أحد جانبي الرأس مع غثيان وحساسية للضوء."
+    },
+    "ru": {
+      "title": "Тяжёлая мигрень с аурой",
+      "specialty": "Неврология",
+      "symptom": "Сильная односторонняя пульсирующая головная боль, сопровождающаяся светобоязнью, нарушениями зрения и тошнотой.",
+      "query": "У меня пульсирующая головная боль с одной стороны, тошнота и повышенная чувствительность к свету."
+    }
+  },
+  "Acute Gouty Arthritis Flare": {
+    "id": {
+      "title": "Serangan Akut Artritis Gout",
+      "specialty": "Reumatologi",
+      "symptom": "Kemerahan, pembengkakan, dan nyeri tekan sangat berat pada sendi pangkal ibu jari kaki yang muncul mendadak pada malam hari.",
+      "query": "Saya mengalami nyeri berdenyut hebat, rasa panas, dan pembengkakan mendadak pada sendi ibu jari kaki sejak malam hari."
+    },
+    "es": {
+      "title": "Brote agudo de artritis gotosa",
+      "specialty": "Reumatología",
+      "symptom": "Inicio nocturno repentino de enrojecimiento, hinchazón y dolor extremo a la palpación de la primera articulación metatarsofalángica.",
+      "query": "Desde anoche tengo dolor pulsátil intenso y repentino, calor e hinchazón en la articulación del dedo gordo del pie."
+    },
+    "fr": {
+      "title": "Poussée aiguë d’arthrite goutteuse",
+      "specialty": "Rhumatologie",
+      "symptom": "Apparition nocturne soudaine d’une rougeur, d’un gonflement et d’une sensibilité extrême de la première articulation métatarso-phalangienne.",
+      "query": "Depuis cette nuit, j’ai soudainement une douleur pulsatile intense, une chaleur et un gonflement de l’articulation du gros orteil."
+    },
+    "pt": {
+      "title": "Crise aguda de artrite gotosa",
+      "specialty": "Reumatologia",
+      "symptom": "Início noturno repentino de vermelhidão, inchaço e sensibilidade extrema na primeira articulação metatarsofalângica.",
+      "query": "Desde a noite passada tenho dor latejante intensa e súbita, calor e inchaço na articulação do dedão do pé."
+    },
+    "zh": {
+      "title": "急性痛风性关节炎发作",
+      "specialty": "风湿免疫科",
+      "symptom": "夜间突然出现第一跖趾关节明显发红、肿胀以及极度触痛。",
+      "query": "我夜间突然出现大脚趾关节剧烈的搏动性疼痛、发热感和肿胀。"
+    },
+    "ja": {
+      "title": "急性痛風性関節炎の発作",
+      "specialty": "リウマチ科",
+      "symptom": "夜間に突然発症する第1中足趾節関節の強い発赤、腫脹、および著明な圧痛。",
+      "query": "夜中に足の親指の関節が突然激しく脈打つように痛み、熱感と腫れがあります。"
+    },
+    "ko": {
+      "title": "급성 통풍성 관절염 발작",
+      "specialty": "류마티스내과",
+      "symptom": "야간에 갑자기 첫 번째 중족지절관절이 심하게 붉어지고 붓고 압통이 매우 심함.",
+      "query": "밤중에 갑자기 엄지발가락 관절이 심하게 욱신거리며 뜨겁고 부었어요."
+    },
+    "de": {
+      "title": "Akuter Gichtanfall",
+      "specialty": "Rheumatologie",
+      "symptom": "Plötzlich in der Nacht einsetzende starke Rötung, Schwellung und extreme Druckempfindlichkeit des ersten Großzehengrundgelenks.",
+      "query": "Seit der Nacht habe ich plötzlich starke pochende Schmerzen, Wärme und Schwellung im Großzehengelenk."
+    },
+    "ar": {
+      "title": "نوبة حادة لالتهاب المفصل النقرسي",
+      "specialty": "طب الروماتيزم",
+      "symptom": "ظهور مفاجئ ليلًا لاحمرار شديد وتورم وألم شديد عند لمس المفصل المشطي السلامي الأول.",
+      "query": "بدأ ليلًا بشكل مفاجئ ألم نابض شديد وحرارة وتورم في مفصل إصبع القدم الكبير."
+    },
+    "ru": {
+      "title": "Острый приступ подагрического артрита",
+      "specialty": "Ревматология",
+      "symptom": "Внезапное ночное начало выраженного покраснения, отёка и крайней болезненности первого плюснефалангового сустава.",
+      "query": "Ночью у меня внезапно возникли сильная пульсирующая боль, ощущение жара и отёк сустава большого пальца ноги."
+    }
+  },
+  "Acute Infectious Gastroenteritis": {
+    "id": {
+      "title": "Gastroenteritis Infeksi Akut",
+      "specialty": "Gastroenterologi",
+      "symptom": "Buang air besar cair berulang, mual, bunyi usus yang meningkat, dan tanda dehidrasi ringan.",
+      "query": "Saya mengalami diare cair berulang, mual, demam ringan, dan kram perut sejak kemarin."
+    },
+    "es": {
+      "title": "Gastroenteritis infecciosa aguda",
+      "specialty": "Gastroenterología",
+      "symptom": "Deposiciones acuosas frecuentes, náuseas, ruidos intestinales hiperactivos y signos leves de deshidratación.",
+      "query": "Tengo diarrea acuosa frecuente, náuseas, febrícula y calambres abdominales desde ayer."
+    },
+    "fr": {
+      "title": "Gastro-entérite infectieuse aiguë",
+      "specialty": "Gastro-entérologie",
+      "symptom": "Selles aqueuses fréquentes, nausées, bruits intestinaux accrus et signes légers de déshydratation.",
+      "query": "J’ai des diarrhées aqueuses fréquentes, des nausées, une légère fièvre et des crampes abdominales depuis hier."
+    },
+    "pt": {
+      "title": "Gastroenterite infecciosa aguda",
+      "specialty": "Gastroenterologia",
+      "symptom": "Evacuações aquosas frequentes, náuseas, ruídos intestinais aumentados e sinais leves de desidratação.",
+      "query": "Tenho diarreia aquosa frequente, náuseas, febre baixa e cólicas abdominais desde ontem."
+    },
+    "zh": {
+      "title": "急性感染性胃肠炎",
+      "specialty": "消化内科",
+      "symptom": "频繁水样便、恶心、肠鸣音亢进及轻度脱水迹象。",
+      "query": "从昨天开始，我频繁出现水样腹泻、恶心、低烧和腹部绞痛。"
+    },
+    "ja": {
+      "title": "急性感染性胃腸炎",
+      "specialty": "消化器内科",
+      "symptom": "頻回の水様便、吐き気、腸蠕動音の亢進、および軽度の脱水徴候。",
+      "query": "昨日から水様性の下痢が頻回にあり、吐き気、微熱、腹部のけいれん痛もあります。"
+    },
+    "ko": {
+      "title": "급성 감염성 위장염",
+      "specialty": "소화기내과",
+      "symptom": "빈번한 물설사, 메스꺼움, 장음 증가 및 가벼운 탈수 징후.",
+      "query": "어제부터 물설사를 자주 하고 메스꺼우며 미열과 복부 경련도 있어요."
+    },
+    "de": {
+      "title": "Akute infektiöse Gastroenteritis",
+      "specialty": "Gastroenterologie",
+      "symptom": "Häufiger wässriger Stuhlgang, Übelkeit, verstärkte Darmgeräusche und leichte Austrocknungszeichen.",
+      "query": "Seit gestern habe ich häufig wässrigen Durchfall, Übelkeit, leichtes Fieber und Bauchkrämpfe."
+    },
+    "ar": {
+      "title": "التهاب المعدة والأمعاء المعدي الحاد",
+      "specialty": "طب الجهاز الهضمي",
+      "symptom": "تبرز مائي متكرر وغثيان وزيادة أصوات الأمعاء وعلامات جفاف خفيفة.",
+      "query": "أعاني منذ أمس من إسهال مائي متكرر وغثيان وحمى خفيفة وتقلصات في البطن."
+    },
+    "ru": {
+      "title": "Острый инфекционный гастроэнтерит",
+      "specialty": "Гастроэнтерология",
+      "symptom": "Частый водянистый стул, тошнота, усиленные кишечные шумы и лёгкие признаки обезвоживания.",
+      "query": "Со вчерашнего дня у меня частый водянистый понос, тошнота, небольшая температура и спазмы в животе."
+    }
+  },
+  "Hypertension & Morning Cephalea": {
+    "id": {
+      "title": "Hipertensi dan Sakit Kepala Pagi",
+      "specialty": "Kardiovaskular",
+      "symptom": "Hasil pengukuran tekanan darah meningkat, disertai sakit kepala bagian belakang pada pagi hari, pusing saat berdiri, dan leher kaku.",
+      "query": "Hasil pengukuran tekanan darah saya meningkat, disertai sakit kepala yang sering terjadi pada pagi hari dan leher kaku."
+    },
+    "es": {
+      "title": "Hipertensión y cefalea matutina",
+      "specialty": "Cardiovascular",
+      "symptom": "Presión arterial elevada, cefalea occipital matutina, mareos al ponerse de pie y rigidez de cuello.",
+      "query": "Tengo lecturas elevadas de presión arterial junto con dolor de cabeza frecuente por las mañanas y rigidez de cuello."
+    },
+    "fr": {
+      "title": "Hypertension et céphalée matinale",
+      "specialty": "Cardiovasculaire",
+      "symptom": "Pression artérielle élevée, céphalée occipitale matinale, vertiges au lever et raideur de la nuque.",
+      "query": "Ma pression artérielle est élevée, avec des maux de tête fréquents le matin et une raideur de la nuque."
+    },
+    "pt": {
+      "title": "Hipertensão e cefaleia matinal",
+      "specialty": "Cardiovascular",
+      "symptom": "Pressão arterial elevada, dor de cabeça occipital matinal, tontura ao levantar e rigidez no pescoço.",
+      "query": "Minha pressão arterial está elevada, acompanhada de dores de cabeça frequentes pela manhã e rigidez no pescoço."
+    },
+    "zh": {
+      "title": "高血压与晨起头痛",
+      "specialty": "心血管",
+      "symptom": "血压读数升高，伴晨起枕部头痛、站立时头晕和颈部僵硬。",
+      "query": "我的血压读数升高，经常晨起头痛，颈部也很僵硬。"
+    },
+    "ja": {
+      "title": "高血圧と早朝の頭痛",
+      "specialty": "循環器",
+      "symptom": "血圧測定値が高く、朝の後頭部痛、起立時のめまい、および頸部のこわばりを伴う。",
+      "query": "血圧の測定値が高く、朝に頻繁に頭痛があり、首がこわばります。"
+    },
+    "ko": {
+      "title": "고혈압과 아침 두통",
+      "specialty": "심혈관",
+      "symptom": "혈압 수치 상승과 함께 아침에 뒷머리 두통, 일어설 때 어지러움 및 목 경직.",
+      "query": "혈압 수치가 높고 아침에 머리가 자주 아프며 목이 뻣뻣해요."
+    },
+    "de": {
+      "title": "Hypertonie und morgendliche Kopfschmerzen",
+      "specialty": "Herz-Kreislauf",
+      "symptom": "Erhöhte Blutdruckwerte mit morgendlichen Hinterkopfschmerzen, Schwindel beim Aufstehen und Nackensteifigkeit.",
+      "query": "Meine Blutdruckwerte sind erhöht, und ich habe häufig morgens Kopfschmerzen sowie einen steifen Nacken."
+    },
+    "ar": {
+      "title": "ارتفاع ضغط الدم والصداع الصباحي",
+      "specialty": "القلب والأوعية الدموية",
+      "symptom": "ارتفاع قراءات ضغط الدم مع صداع صباحي في مؤخرة الرأس ودوار عند الوقوف وتيبس الرقبة.",
+      "query": "لدي قراءات مرتفعة لضغط الدم مصحوبة بصداع متكرر في الصباح وتيبس في الرقبة."
+    },
+    "ru": {
+      "title": "Гипертония и утренняя головная боль",
+      "specialty": "Сердечно-сосудистая медицина",
+      "symptom": "Повышенные показатели артериального давления с утренней болью в затылке, головокружением при вставании и скованностью шеи.",
+      "query": "У меня повышенное артериальное давление, частые утренние головные боли и скованность шеи."
+    }
+  },
+  "Type 2 Diabetes & Hyperglycemia": {
+    "id": {
+      "title": "Diabetes Tipe 2 dan Hiperglikemia",
+      "specialty": "Endokrinologi",
+      "symptom": "Rasa haus berlebihan, sering buang air kecil, kelelahan tanpa sebab yang jelas, dan kadar gula darah puasa menetap di atas 126 mg/dL.",
+      "query": "Hasil pengukuran gula darah saya tinggi, saya merasa semakin haus, dan sering buang air kecil."
+    },
+    "es": {
+      "title": "Diabetes tipo 2 e hiperglucemia",
+      "specialty": "Endocrinología",
+      "symptom": "Sed excesiva, micción frecuente, fatiga inexplicable y glucemia en ayunas persistentemente superior a 126 mg/dL.",
+      "query": "Tengo lecturas altas de glucosa, más sed y necesidad frecuente de orinar."
+    },
+    "fr": {
+      "title": "Diabète de type 2 et hyperglycémie",
+      "specialty": "Endocrinologie",
+      "symptom": "Soif excessive, urines fréquentes, fatigue inexpliquée et glycémie à jeun persistante au-dessus de 126 mg/dL.",
+      "query": "Ma glycémie est élevée, j’ai davantage soif et j’urine souvent."
+    },
+    "pt": {
+      "title": "Diabetes tipo 2 e hiperglicemia",
+      "specialty": "Endocrinologia",
+      "symptom": "Sede excessiva, micção frequente, fadiga inexplicável e glicemia de jejum persistentemente acima de 126 mg/dL.",
+      "query": "Tenho medições altas de glicose, aumento da sede e vontade frequente de urinar."
+    },
+    "zh": {
+      "title": "2型糖尿病与高血糖",
+      "specialty": "内分泌科",
+      "symptom": "多饮、多尿、不明原因的疲劳，以及空腹血糖持续高于126 mg/dL。",
+      "query": "我的血糖读数偏高，越来越口渴，而且经常排尿。"
+    },
+    "ja": {
+      "title": "2型糖尿病と高血糖",
+      "specialty": "内分泌内科",
+      "symptom": "多飲、多尿、原因不明の疲労、および空腹時血糖値が持続的に126 mg/dLを超える。",
+      "query": "血糖値が高く、喉の渇きが強くなり、頻繁に排尿しています。"
+    },
+    "ko": {
+      "title": "제2형 당뇨병과 고혈당",
+      "specialty": "내분비내과",
+      "symptom": "심한 갈증, 잦은 소변, 원인 불명의 피로 및 공복 혈당이 지속적으로 126 mg/dL를 초과함.",
+      "query": "혈당 수치가 높고 갈증이 심해졌으며 소변을 자주 봐요."
+    },
+    "de": {
+      "title": "Typ-2-Diabetes und Hyperglykämie",
+      "specialty": "Endokrinologie",
+      "symptom": "Übermäßiger Durst, häufiges Wasserlassen, unerklärliche Müdigkeit und dauerhaft erhöhte Nüchternblutzuckerwerte über 126 mg/dL.",
+      "query": "Meine Blutzuckerwerte sind hoch, ich habe stärker Durst und muss häufig Wasser lassen."
+    },
+    "ar": {
+      "title": "سكري النوع الثاني وفرط سكر الدم",
+      "specialty": "طب الغدد الصماء",
+      "symptom": "عطش مفرط وتبول متكرر وإرهاق غير مفسر واستمرار سكر الدم الصائم فوق 126 ملغم/ديسيلتر.",
+      "query": "لدي قراءات مرتفعة لسكر الدم وعطش متزايد وتبول متكرر."
+    },
+    "ru": {
+      "title": "Сахарный диабет 2-го типа и гипергликемия",
+      "specialty": "Эндокринология",
+      "symptom": "Сильная жажда, частое мочеиспускание, необъяснимая усталость и устойчивый уровень глюкозы натощак выше 126 мг/дл.",
+      "query": "У меня высокие показатели сахара в крови, усилилась жажда и участилось мочеиспускание."
+    }
+  },
+  "Acute Urinary Tract Infection": {
+    "id": {
+      "title": "Infeksi Saluran Kemih Akut",
+      "specialty": "Nefrologi dan Urologi",
+      "symptom": "Nyeri saat buang air kecil, dorongan mendesak dan frekuensi buang air kecil meningkat, rasa tidak nyaman di atas tulang kemaluan, dan urine keruh.",
+      "query": "Saya merasa nyeri dan panas saat buang air kecil, urine tampak keruh, dan sering ingin buang air kecil."
+    },
+    "es": {
+      "title": "Infección urinaria aguda",
+      "specialty": "Nefrología y urología",
+      "symptom": "Dolor al orinar, urgencia y frecuencia urinarias aumentadas, molestia suprapúbica y orina turbia.",
+      "query": "Siento ardor y dolor al orinar, tengo orina turbia y ganas frecuentes de orinar."
+    },
+    "fr": {
+      "title": "Infection urinaire aiguë",
+      "specialty": "Néphrologie et urologie",
+      "symptom": "Dysurie, urgence et fréquence urinaires accrues, gêne sus-pubienne et urines troubles.",
+      "query": "J’ai des brûlures douloureuses en urinant, des urines troubles et des envies fréquentes d’uriner."
+    },
+    "pt": {
+      "title": "Infecção aguda do trato urinário",
+      "specialty": "Nefrologia e urologia",
+      "symptom": "Disúria, urgência e frequência urinárias aumentadas, desconforto suprapúbico e urina turva.",
+      "query": "Sinto ardor e dor ao urinar, minha urina está turva e tenho vontade frequente de urinar."
+    },
+    "zh": {
+      "title": "急性尿路感染",
+      "specialty": "肾内科与泌尿科",
+      "symptom": "排尿疼痛、尿急、尿频、耻骨上区不适及尿液浑浊。",
+      "query": "我排尿时感到灼痛，尿液浑浊，并经常有尿意。"
+    },
+    "ja": {
+      "title": "急性尿路感染症",
+      "specialty": "腎臓内科・泌尿器科",
+      "symptom": "排尿痛、尿意切迫、頻尿、恥骨上部の不快感、および混濁尿。",
+      "query": "排尿時に焼けるような痛みがあり、尿が濁っていて、頻繁に尿意を感じます。"
+    },
+    "ko": {
+      "title": "급성 요로 감염",
+      "specialty": "신장내과 및 비뇨의학과",
+      "symptom": "배뇨통, 절박뇨, 빈뇨, 치골 상부 불편감 및 탁한 소변.",
+      "query": "소변을 볼 때 따갑고 아프며, 소변이 탁하고 자주 마려워요."
+    },
+    "de": {
+      "title": "Akute Harnwegsinfektion",
+      "specialty": "Nephrologie und Urologie",
+      "symptom": "Schmerzen beim Wasserlassen, stärkerer Harndrang, häufiges Wasserlassen, Beschwerden oberhalb des Schambeins und trüber Urin.",
+      "query": "Beim Wasserlassen habe ich brennende Schmerzen, trüben Urin und häufigen Harndrang."
+    },
+    "ar": {
+      "title": "عدوى حادة في المسالك البولية",
+      "specialty": "أمراض الكلى والمسالك البولية",
+      "symptom": "ألم أثناء التبول وإلحاح وزيادة تكرار التبول وانزعاج فوق العانة وبول عكر.",
+      "query": "أشعر بألم وحرقان أثناء التبول، والبول عكر وأشعر بالحاجة المتكررة للتبول."
+    },
+    "ru": {
+      "title": "Острая инфекция мочевыводящих путей",
+      "specialty": "Нефрология и урология",
+      "symptom": "Болезненное мочеиспускание, учащённые и срочные позывы, дискомфорт над лобком и мутная моча.",
+      "query": "Я чувствую боль и жжение при мочеиспускании, моча мутная и часто хочется в туалет."
+    }
+  },
+  "Iron Deficiency Anemia": {
+    "id": {
+      "title": "Anemia Defisiensi Besi",
+      "specialty": "Hematologi",
+      "symptom": "Kelemahan tubuh menahun, konjungtiva pucat, jantung berdebar saat beraktivitas, dan sulit berkonsentrasi.",
+      "query": "Saya mengalami kelelahan berat yang menetap, konjungtiva pucat, pusing saat berdiri, dan tangan serta kaki terasa dingin."
+    },
+    "es": {
+      "title": "Anemia ferropénica",
+      "specialty": "Hematología",
+      "symptom": "Debilidad generalizada crónica, palidez conjuntival, palpitaciones con el esfuerzo y dificultad para concentrarse.",
+      "query": "Tengo fatiga intensa y persistente, conjuntivas pálidas, mareos al levantarme y extremidades frías."
+    },
+    "fr": {
+      "title": "Anémie ferriprive",
+      "specialty": "Hématologie",
+      "symptom": "Faiblesse généralisée chronique, pâleur conjonctivale, palpitations à l’effort et difficultés de concentration.",
+      "query": "J’ai une fatigue intense persistante, des conjonctives pâles, des vertiges en me levant et les extrémités froides."
+    },
+    "pt": {
+      "title": "Anemia por deficiência de ferro",
+      "specialty": "Hematologia",
+      "symptom": "Fraqueza generalizada crônica, palidez conjuntival, palpitações ao esforço e dificuldade de concentração.",
+      "query": "Tenho fadiga intensa e persistente, conjuntivas pálidas, tontura ao levantar e extremidades frias."
+    },
+    "zh": {
+      "title": "缺铁性贫血",
+      "specialty": "血液科",
+      "symptom": "长期全身乏力、结膜苍白、活动后心悸及注意力难以集中。",
+      "query": "我持续严重疲劳，结膜苍白，站起来时头晕，手脚冰凉。"
+    },
+    "ja": {
+      "title": "鉄欠乏性貧血",
+      "specialty": "血液内科",
+      "symptom": "慢性的な全身の脱力、結膜蒼白、労作時の動悸、および集中力低下。",
+      "query": "強い疲労が続き、結膜が青白く、立ち上がるとめまいがし、手足が冷たくなります。"
+    },
+    "ko": {
+      "title": "철결핍성 빈혈",
+      "specialty": "혈액내과",
+      "symptom": "만성 전신 쇠약, 결막 창백, 운동 시 심계항진 및 집중력 저하.",
+      "query": "심한 피로가 계속되고 결막이 창백하며 일어설 때 어지럽고 손발이 차가워요."
+    },
+    "de": {
+      "title": "Eisenmangelanämie",
+      "specialty": "Hämatologie",
+      "symptom": "Chronische allgemeine Schwäche, blasse Bindehaut, Herzklopfen bei Belastung und Konzentrationsstörungen.",
+      "query": "Ich habe anhaltende starke Müdigkeit, blasse Bindehaut, Schwindel beim Aufstehen und kalte Gliedmaßen."
+    },
+    "ar": {
+      "title": "فقر الدم الناجم عن نقص الحديد",
+      "specialty": "أمراض الدم",
+      "symptom": "ضعف عام مزمن وشحوب الملتحمة وخفقان عند بذل الجهد وضعف التركيز.",
+      "query": "أعاني من إرهاق شديد مستمر وشحوب الملتحمة ودوار عند الوقوف وبرودة الأطراف."
+    },
+    "ru": {
+      "title": "Железодефицитная анемия",
+      "specialty": "Гематология",
+      "symptom": "Хроническая общая слабость, бледность конъюнктив, сердцебиение при нагрузке и нарушение концентрации.",
+      "query": "У меня сильная постоянная усталость, бледные конъюнктивы, головокружение при вставании и холодные конечности."
+    }
+  },
+  "Hypothyroidism Syndrome": {
+    "id": {
+      "title": "Sindrom Hipotiroidisme",
+      "specialty": "Endokrinologi",
+      "symptom": "Berat badan bertambah tanpa sebab jelas, tidak tahan dingin, sembelit, lesu, dan kulit kering.",
+      "query": "Berat badan saya bertambah tanpa sebab jelas, saya sering merasa lelah, sensitif terhadap dingin, dan kulit saya kering."
+    },
+    "es": {
+      "title": "Síndrome de hipotiroidismo",
+      "specialty": "Endocrinología",
+      "symptom": "Aumento de peso inexplicable, intolerancia al frío, estreñimiento, letargo y piel seca.",
+      "query": "Tengo aumento de peso inexplicable, fatiga crónica, sensibilidad al frío y piel seca."
+    },
+    "fr": {
+      "title": "Syndrome d’hypothyroïdie",
+      "specialty": "Endocrinologie",
+      "symptom": "Prise de poids inexpliquée, intolérance au froid, constipation, léthargie et peau sèche.",
+      "query": "J’ai pris du poids sans raison apparente, je suis souvent fatigué, sensible au froid et ma peau est sèche."
+    },
+    "pt": {
+      "title": "Síndrome de hipotireoidismo",
+      "specialty": "Endocrinologia",
+      "symptom": "Ganho de peso inexplicável, intolerância ao frio, constipação, letargia e pele seca.",
+      "query": "Ganhei peso sem causa aparente, tenho fadiga crônica, sensibilidade ao frio e pele seca."
+    },
+    "zh": {
+      "title": "甲状腺功能减退综合征",
+      "specialty": "内分泌科",
+      "symptom": "不明原因的体重增加、怕冷、便秘、乏力及皮肤干燥。",
+      "query": "我的体重无故增加，长期疲劳，怕冷，而且皮肤干燥。"
+    },
+    "ja": {
+      "title": "甲状腺機能低下症候群",
+      "specialty": "内分泌内科",
+      "symptom": "原因不明の体重増加、寒さへの不耐、便秘、無気力、および皮膚の乾燥。",
+      "query": "原因がわからない体重増加、慢性的な疲労、寒さへの敏感さ、皮膚の乾燥があります。"
+    },
+    "ko": {
+      "title": "갑상선기능저하증후군",
+      "specialty": "내분비내과",
+      "symptom": "원인 불명의 체중 증가, 추위 불내성, 변비, 무기력 및 건조한 피부.",
+      "query": "이유 없이 체중이 증가하고 계속 피곤하며 추위에 민감하고 피부가 건조해요."
+    },
+    "de": {
+      "title": "Hypothyreose-Syndrom",
+      "specialty": "Endokrinologie",
+      "symptom": "Unerklärliche Gewichtszunahme, Kälteunverträglichkeit, Verstopfung, Antriebslosigkeit und trockene Haut.",
+      "query": "Ich nehme unerklärlich zu, bin chronisch müde, kälteempfindlich und habe trockene Haut."
+    },
+    "ar": {
+      "title": "متلازمة قصور الغدة الدرقية",
+      "specialty": "طب الغدد الصماء",
+      "symptom": "زيادة وزن غير مفسرة وعدم تحمل البرد وإمساك وخمول وجفاف الجلد.",
+      "query": "أعاني من زيادة وزن غير مفسرة وإرهاق مزمن وحساسية للبرد وجفاف الجلد."
+    },
+    "ru": {
+      "title": "Синдром гипотиреоза",
+      "specialty": "Эндокринология",
+      "symptom": "Необъяснимое увеличение веса, непереносимость холода, запор, вялость и сухая кожа.",
+      "query": "У меня необъяснимо увеличился вес, хроническая усталость, чувствительность к холоду и сухая кожа."
+    }
+  },
+  "Peripheral Neuropathic Paresthesia": {
+    "id": {
+      "title": "Parestesia Neuropatik Perifer",
+      "specialty": "Neurologi",
+      "symptom": "Sensasi terbakar atau kesemutan pada kedua kaki, berkurangnya kepekaan terhadap getaran, dan mati rasa dengan pola seperti kaus kaki.",
+      "query": "Saya merasakan kesemutan, sensasi terbakar seperti ditusuk jarum, dan mati rasa pada kedua kaki."
+    },
+    "es": {
+      "title": "Parestesia neuropática periférica",
+      "specialty": "Neurología",
+      "symptom": "Sensación de ardor u hormigueo en ambos pies, menor percepción de la vibración y entumecimiento en distribución de calcetín.",
+      "query": "Siento hormigueo, ardor y adormecimiento como pinchazos en ambos pies."
+    },
+    "fr": {
+      "title": "Paresthésie neuropathique périphérique",
+      "specialty": "Neurologie",
+      "symptom": "Brûlures ou fourmillements bilatéraux aux pieds, diminution de la perception des vibrations et engourdissement en chaussette.",
+      "query": "Je ressens des fourmillements, des brûlures et un engourdissement comme des picotements dans les deux pieds."
+    },
+    "pt": {
+      "title": "Parestesia neuropática periférica",
+      "specialty": "Neurologia",
+      "symptom": "Ardor ou formigamento bilateral nos pés, redução da percepção de vibrações e dormência em distribuição de meias.",
+      "query": "Sinto formigamento, ardor e dormência como alfinetadas em ambos os pés."
+    },
+    "zh": {
+      "title": "周围神经病变性感觉异常",
+      "specialty": "神经内科",
+      "symptom": "双足烧灼感或刺麻感、振动觉减退以及袜套样麻木。",
+      "query": "我的双脚有刺麻、烧灼感和像针扎一样的麻木。"
+    },
+    "ja": {
+      "title": "末梢神経障害性の異常感覚",
+      "specialty": "神経内科",
+      "symptom": "両足の灼熱感またはしびれ、振動覚の低下、および靴下型の感覚鈍麻。",
+      "query": "両足にピリピリした感じ、灼熱感、針で刺すようなしびれがあります。"
+    },
+    "ko": {
+      "title": "말초 신경병증성 감각이상",
+      "specialty": "신경과",
+      "symptom": "양쪽 발의 화끈거림 또는 저림, 진동 감각 저하 및 양말 모양의 감각 둔화.",
+      "query": "양쪽 발이 저리고 화끈거리며 바늘로 찌르는 듯한 감각과 무감각이 있어요."
+    },
+    "de": {
+      "title": "Periphere neuropathische Parästhesie",
+      "specialty": "Neurologie",
+      "symptom": "Brennendes oder kribbelndes Gefühl an beiden Füßen, vermindertes Vibrationsempfinden und strumpfförmige Taubheit.",
+      "query": "Ich habe Kribbeln, Brennen und ein stechendes Taubheitsgefühl an beiden Füßen."
+    },
+    "ar": {
+      "title": "مذل عصبي محيطي",
+      "specialty": "طب الأعصاب",
+      "symptom": "إحساس بالحرقان أو الوخز في القدمين وانخفاض الإحساس بالاهتزاز وخدر على شكل الجوارب.",
+      "query": "أشعر بوخز وحرقان وخدر يشبه وخز الإبر في كلتا القدمين."
+    },
+    "ru": {
+      "title": "Периферическая нейропатическая парестезия",
+      "specialty": "Неврология",
+      "symptom": "Жжение или покалывание в обеих стопах, снижение вибрационной чувствительности и онемение по типу носков.",
+      "query": "Я чувствую покалывание, жжение и онемение, как от иголок, в обеих стопах."
+    }
+  },
+  "Gastroesophageal Reflux (GERD)": {
+    "id": {
+      "title": "Refluks Gastroesofageal (GERD)",
+      "specialty": "Gastroenterologi",
+      "symptom": "Nyeri terbakar di belakang tulang dada setelah makan, regurgitasi asam ringan, dan rasa penuh di ulu hati setelah makan.",
+      "query": "Saya merasakan sensasi terbakar di dada dan tenggorokan setelah makan, disertai naiknya asam lambung."
+    },
+    "es": {
+      "title": "Reflujo gastroesofágico (ERGE)",
+      "specialty": "Gastroenterología",
+      "symptom": "Dolor ardiente retroesternal tras comer, regurgitación ácida leve y plenitud epigástrica posprandial.",
+      "query": "Siento ardor en el pecho y la garganta después de comer, con regurgitación ácida."
+    },
+    "fr": {
+      "title": "Reflux gastro-œsophagien (RGO)",
+      "specialty": "Gastro-entérologie",
+      "symptom": "Brûlure rétrosternale après les repas, légère régurgitation acide et plénitude épigastrique postprandiale.",
+      "query": "Je ressens une brûlure dans la poitrine et la gorge après les repas, avec des remontées acides."
+    },
+    "pt": {
+      "title": "Refluxo gastroesofágico (DRGE)",
+      "specialty": "Gastroenterologia",
+      "symptom": "Dor em queimação retroesternal após as refeições, regurgitação ácida leve e plenitude epigástrica pós-prandial.",
+      "query": "Sinto queimação no peito e na garganta após as refeições, com regurgitação ácida."
+    },
+    "zh": {
+      "title": "胃食管反流（GERD）",
+      "specialty": "消化内科",
+      "symptom": "餐后胸骨后烧灼痛、轻度反酸和餐后上腹饱胀感。",
+      "query": "我饭后胸部和咽喉有烧灼感，并伴有反酸。"
+    },
+    "ja": {
+      "title": "胃食道逆流症（GERD）",
+      "specialty": "消化器内科",
+      "symptom": "食後の胸骨後部の灼熱痛、軽度の酸逆流、および食後の心窩部膨満感。",
+      "query": "食後に胸とのどが焼けるように感じ、胃酸が逆流します。"
+    },
+    "ko": {
+      "title": "위식도 역류질환(GERD)",
+      "specialty": "소화기내과",
+      "symptom": "식후 흉골 뒤쪽의 작열통, 경미한 위산 역류 및 식후 명치 부위 팽만감.",
+      "query": "식사 후 가슴과 목이 타는 듯하고 위산이 역류해요."
+    },
+    "de": {
+      "title": "Gastroösophagealer Reflux (GERD)",
+      "specialty": "Gastroenterologie",
+      "symptom": "Brennende Schmerzen hinter dem Brustbein nach dem Essen, leichter Säurerückfluss und Völlegefühl im Oberbauch nach Mahlzeiten.",
+      "query": "Ich verspüre nach dem Essen ein Brennen in Brust und Hals mit saurem Aufstoßen."
+    },
+    "ar": {
+      "title": "الارتجاع المعدي المريئي (GERD)",
+      "specialty": "طب الجهاز الهضمي",
+      "symptom": "ألم حارق خلف عظمة القص بعد الأكل وارتجاع حمضي خفيف وامتلاء أعلى البطن بعد الوجبات.",
+      "query": "أشعر بحرقة في الصدر والحلق بعد الوجبات مع ارتجاع حمضي."
+    },
+    "ru": {
+      "title": "Гастроэзофагеальный рефлюкс (ГЭРБ)",
+      "specialty": "Гастроэнтерология",
+      "symptom": "Жгучая загрудинная боль после еды, лёгкая кислая регургитация и ощущение переполнения в подложечной области после еды.",
+      "query": "После еды я чувствую жжение в груди и горле с кислой отрыжкой."
+    }
+  },
+  "Generalized Anxiety Symptoms": {
+    "id": {
+      "title": "Gejala Kecemasan Menyeluruh",
+      "specialty": "Psikiatri",
+      "symptom": "Gelisah, ketegangan fisik ringan, sulit bersantai, dan terkadang mengalami peningkatan aktivitas sistem saraf otonom.",
+      "query": "Saya merasa gelisah terus-menerus, otot tegang, pikiran terus berpacu, dan detak jantung cepat."
+    },
+    "es": {
+      "title": "Síntomas de ansiedad generalizada",
+      "specialty": "Psiquiatría",
+      "symptom": "Inquietud, tensión física leve, dificultad para relajarse y activación autonómica ocasional.",
+      "query": "Siento inquietud persistente, tensión muscular, pensamientos acelerados y ritmo cardíaco rápido."
+    },
+    "fr": {
+      "title": "Symptômes d’anxiété généralisée",
+      "specialty": "Psychiatrie",
+      "symptom": "Agitation, légère tension corporelle, difficulté à se détendre et activation autonome occasionnelle.",
+      "query": "Je ressens une agitation persistante, une tension musculaire, des pensées accélérées et un rythme cardiaque rapide."
+    },
+    "pt": {
+      "title": "Sintomas de ansiedade generalizada",
+      "specialty": "Psiquiatria",
+      "symptom": "Inquietação, tensão física leve, dificuldade para relaxar e ativação autonômica ocasional.",
+      "query": "Sinto inquietação persistente, tensão muscular, pensamentos acelerados e coração disparado."
+    },
+    "zh": {
+      "title": "广泛性焦虑症状",
+      "specialty": "精神科",
+      "symptom": "坐立不安、轻微躯体紧张、难以放松及偶尔的自主神经兴奋。",
+      "query": "我持续感到不安、肌肉紧张、思绪纷乱，而且心跳加快。"
+    },
+    "ja": {
+      "title": "全般性不安症状",
+      "specialty": "精神科",
+      "symptom": "落ち着きのなさ、軽度の身体的緊張、リラックスの困難、および時々の自律神経亢進。",
+      "query": "落ち着かない状態が続き、筋肉の緊張、考えが止まらないこと、心拍数の増加があります。"
+    },
+    "ko": {
+      "title": "범불안 증상",
+      "specialty": "정신건강의학과",
+      "symptom": "안절부절못함, 경미한 신체 긴장, 이완의 어려움 및 간헐적인 자율신경계 활성화.",
+      "query": "계속 불안하고 근육이 긴장되며 생각이 멈추지 않고 심장이 빠르게 뛰어요."
+    },
+    "de": {
+      "title": "Generalisierte Angstsymptome",
+      "specialty": "Psychiatrie",
+      "symptom": "Unruhe, leichte körperliche Anspannung, Schwierigkeiten beim Entspannen und gelegentliche vegetative Aktivierung.",
+      "query": "Ich fühle anhaltende Unruhe, Muskelverspannungen, rasende Gedanken und einen schnellen Herzschlag."
+    },
+    "ar": {
+      "title": "أعراض القلق المعمم",
+      "specialty": "الطب النفسي",
+      "symptom": "تململ وتوتر جسدي خفيف وصعوبة في الاسترخاء وتنشيط عرضي للجهاز العصبي الذاتي.",
+      "query": "أشعر بتململ مستمر وتوتر عضلي وتسارع الأفكار وسرعة ضربات القلب."
+    },
+    "ru": {
+      "title": "Симптомы генерализованной тревоги",
+      "specialty": "Психиатрия",
+      "symptom": "Беспокойство, лёгкое физическое напряжение, трудности с расслаблением и эпизодическая активация вегетативной нервной системы.",
+      "query": "Я ощущаю постоянное беспокойство, мышечное напряжение, стремительные мысли и учащённое сердцебиение."
+    }
+  },
+  "Mechanical Lumbar Strain": {
+    "id": {
+      "title": "Ketegangan Mekanis Pinggang",
+      "specialty": "Muskuloskeletal",
+      "symptom": "Kekakuan setempat di punggung bawah dan nyeri tekan otot yang memburuk setelah duduk lama atau membungkuk.",
+      "query": "Saya mengalami kekakuan di punggung bawah yang semakin nyeri saat membungkuk ke depan atau mengangkat benda."
+    },
+    "es": {
+      "title": "Distensión lumbar mecánica",
+      "specialty": "Musculoesquelético",
+      "symptom": "Rigidez lumbar localizada y dolor muscular a la palpación, agravados al sentarse mucho tiempo o inclinarse.",
+      "query": "Tengo rigidez localizada en la parte baja de la espalda que empeora al inclinarme hacia delante o levantar objetos."
+    },
+    "fr": {
+      "title": "Contracture lombaire mécanique",
+      "specialty": "Musculosquelettique",
+      "symptom": "Raideur localisée du bas du dos et sensibilité musculaire aggravées par une position assise prolongée ou la flexion.",
+      "query": "J’ai une raideur localisée du bas du dos qui s’aggrave lorsque je me penche en avant ou soulève des objets."
+    },
+    "pt": {
+      "title": "Distensão lombar mecânica",
+      "specialty": "Musculoesquelético",
+      "symptom": "Rigidez localizada na região lombar e sensibilidade muscular agravadas por ficar sentado por muito tempo ou inclinar-se.",
+      "query": "Tenho rigidez localizada na lombar que piora quando me inclino para a frente ou levanto objetos."
+    },
+    "zh": {
+      "title": "机械性腰部劳损",
+      "specialty": "肌肉骨骼",
+      "symptom": "下背部局部僵硬及肌肉触痛，久坐或弯腰时加重。",
+      "query": "我的下背部局部僵硬，向前弯腰或提重物时疼痛加剧。"
+    },
+    "ja": {
+      "title": "機械的腰部筋損傷",
+      "specialty": "筋骨格系",
+      "symptom": "長時間の座位や前屈で悪化する腰部の限局したこわばりと筋肉の圧痛。",
+      "query": "腰の一部がこわばり、前かがみになったり物を持ち上げたりすると痛みが増します。"
+    },
+    "ko": {
+      "title": "기계적 요추 근육 손상",
+      "specialty": "근골격계",
+      "symptom": "오래 앉아 있거나 몸을 굽힐 때 악화되는 국소 요통 부위의 뻣뻣함과 근육 압통.",
+      "query": "허리 일부가 뻣뻣하고 앞으로 몸을 굽히거나 물건을 들면 통증이 심해져요."
+    },
+    "de": {
+      "title": "Mechanische Lendenmuskelzerrung",
+      "specialty": "Bewegungsapparat",
+      "symptom": "Örtliche Steifigkeit im unteren Rücken und Druckempfindlichkeit der Muskulatur, verstärkt durch langes Sitzen oder Beugen.",
+      "query": "Ich habe eine örtliche Steifigkeit im unteren Rücken, die sich beim Vorbeugen oder Heben verstärkt."
+    },
+    "ar": {
+      "title": "إجهاد عضلات أسفل الظهر الميكانيكي",
+      "specialty": "الجهاز العضلي الهيكلي",
+      "symptom": "تيبس موضعي في أسفل الظهر وألم عند لمس العضلات يزداد بالجلوس الطويل أو الانحناء.",
+      "query": "أعاني من تيبس موضعي في أسفل الظهر يزداد عند الانحناء للأمام أو رفع الأشياء."
+    },
+    "ru": {
+      "title": "Механическое растяжение поясничных мышц",
+      "specialty": "Опорно-двигательная система",
+      "symptom": "Локальная скованность поясницы и болезненность мышц, усиливающиеся при длительном сидении или наклонах.",
+      "query": "У меня локальная скованность в пояснице, которая усиливается при наклоне вперёд или подъёме предметов."
+    }
+  },
+  "Atopic Dermatitis & Eczema": {
+    "id": {
+      "title": "Dermatitis Atopik dan Eksim",
+      "specialty": "Dermatologi",
+      "symptom": "Bercak kulit kering yang gatal dan kemerahan setempat, terutama pada lipatan kulit.",
+      "query": "Saya memiliki bercak kulit sangat gatal, kering, merah, dan meradang di lipatan siku serta lutut."
+    },
+    "es": {
+      "title": "Dermatitis atópica y eccema",
+      "specialty": "Dermatología",
+      "symptom": "Placas de piel seca que pican y enrojecimiento localizado, sobre todo en los pliegues cutáneos.",
+      "query": "Tengo placas de piel muy pruriginosas, secas, rojas e inflamadas en los pliegues de los codos y las rodillas."
+    },
+    "fr": {
+      "title": "Dermatite atopique et eczéma",
+      "specialty": "Dermatologie",
+      "symptom": "Plaques cutanées sèches et prurigineuses, avec rougeur localisée prédominant dans les plis.",
+      "query": "J’ai des plaques cutanées très prurigineuses, sèches, rouges et enflammées dans les plis des coudes et des genoux."
+    },
+    "pt": {
+      "title": "Dermatite atópica e eczema",
+      "specialty": "Dermatologia",
+      "symptom": "Placas de pele seca com coceira e vermelhidão localizada, principalmente nas dobras cutâneas.",
+      "query": "Tenho placas de pele muito pruriginosas, secas, vermelhas e inflamadas nas dobras dos cotovelos e joelhos."
+    },
+    "zh": {
+      "title": "特应性皮炎与湿疹",
+      "specialty": "皮肤科",
+      "symptom": "瘙痒性干燥皮肤斑片及局部红斑，主要分布在屈侧皮肤皱褶处。",
+      "query": "我的肘部和膝部皱褶处有非常痒、干燥、发红且发炎的皮肤斑片。"
+    },
+    "ja": {
+      "title": "アトピー性皮膚炎と湿疹",
+      "specialty": "皮膚科",
+      "symptom": "主に屈曲部の皮膚のしわに生じる、かゆみのある乾燥した皮膚斑と局所的な発赤。",
+      "query": "肘や膝の曲がる部分に、強いかゆみがあり、乾燥して赤く炎症を起こした皮膚斑があります。"
+    },
+    "ko": {
+      "title": "아토피 피부염과 습진",
+      "specialty": "피부과",
+      "symptom": "주로 피부가 접히는 부위의 가려운 건조 피부 반점과 국소적인 홍반.",
+      "query": "팔꿈치와 무릎이 접히는 부위에 심하게 가렵고 건조하며 붉게 염증이 생긴 피부 반점이 있어요."
+    },
+    "de": {
+      "title": "Atopische Dermatitis und Ekzem",
+      "specialty": "Dermatologie",
+      "symptom": "Juckende trockene Hautstellen und örtliche Rötungen vor allem in Beugefalten.",
+      "query": "Ich habe stark juckende, trockene, rote und entzündete Hautstellen in den Ellbogen- und Kniebeugen."
+    },
+    "ar": {
+      "title": "التهاب الجلد التأتبي والأكزيما",
+      "specialty": "الأمراض الجلدية",
+      "symptom": "بقع جلدية جافة مثيرة للحكة واحمرار موضعي، خصوصًا في ثنيات الجلد.",
+      "query": "لدي بقع جلدية شديدة الحكة وجافة وحمراء وملتهبة في ثنيات المرفقين والركبتين."
+    },
+    "ru": {
+      "title": "Атопический дерматит и экзема",
+      "specialty": "Дерматология",
+      "symptom": "Зудящие сухие пятна кожи и локальное покраснение преимущественно в сгибательных складках.",
+      "query": "У меня сильно зудящие, сухие, красные и воспалённые участки кожи в складках локтей и коленей."
+    }
+  },
+  "Allergic Rhinitis & Sinonasal Congestion": {
+    "id": {
+      "title": "Rinitis Alergi dan Sumbatan Sinonasal",
+      "specialty": "Telinga, Hidung, dan Tenggorokan",
+      "symptom": "Cairan hidung bening dan encer, serangan bersin, gatal pada mukosa hidung, dan hidung tersumbat pada pagi hari.",
+      "query": "Saya sering bersin berulang, hidung berair bening, dan mata gatal serta berair pada pagi hari."
+    },
+    "es": {
+      "title": "Rinitis alérgica y congestión sinonasal",
+      "specialty": "Otorrinolaringología",
+      "symptom": "Rinorrea acuosa transparente, estornudos en salvas, picor de la mucosa nasal y congestión matutina.",
+      "query": "Tengo ataques frecuentes de estornudos, secreción nasal transparente y ojos que pican y lagrimean por la mañana."
+    },
+    "fr": {
+      "title": "Rhinite allergique et congestion nasosinusienne",
+      "specialty": "Oto-rhino-laryngologie",
+      "symptom": "Rhinorrhée claire et aqueuse, salves d’éternuements, démangeaisons de la muqueuse nasale et congestion matinale.",
+      "query": "J’ai des crises d’éternuements fréquentes, le nez qui coule clair et les yeux qui démangent et larmoient le matin."
+    },
+    "pt": {
+      "title": "Rinite alérgica e congestão nasossinusal",
+      "specialty": "Otorrinolaringologia",
+      "symptom": "Coriza aquosa transparente, crises de espirros, coceira na mucosa nasal e congestão matinal.",
+      "query": "Tenho crises frequentes de espirros, coriza transparente e olhos que coçam e lacrimejam pela manhã."
+    },
+    "zh": {
+      "title": "过敏性鼻炎与鼻窦鼻部充血",
+      "specialty": "耳鼻喉科",
+      "symptom": "清水样鼻涕、阵发性喷嚏、鼻黏膜瘙痒和晨起鼻塞。",
+      "query": "我经常晨起连续打喷嚏，流清鼻涕，眼睛发痒又流泪。"
+    },
+    "ja": {
+      "title": "アレルギー性鼻炎と鼻副鼻腔のうっ血",
+      "specialty": "耳鼻咽喉科",
+      "symptom": "透明な水様性鼻漏、発作性のくしゃみ、鼻粘膜のかゆみ、および朝の鼻づまり。",
+      "query": "朝によくくしゃみが続き、透明な鼻水が出て、目がかゆく涙が出ます。"
+    },
+    "ko": {
+      "title": "알레르기 비염과 코·부비동 울혈",
+      "specialty": "이비인후과",
+      "symptom": "맑은 물 같은 콧물, 발작성 재채기, 비점막 가려움 및 아침 코막힘.",
+      "query": "아침에 자주 재채기를 연속으로 하고 맑은 콧물이 나며 눈이 가렵고 눈물이 나요."
+    },
+    "de": {
+      "title": "Allergische Rhinitis und nasosinusale Verstopfung",
+      "specialty": "Hals-Nasen-Ohren-Heilkunde",
+      "symptom": "Klarer wässriger Nasenausfluss, anfallsartiges Niesen, Jucken der Nasenschleimhaut und morgendliche Nasenverstopfung.",
+      "query": "Morgens habe ich häufig Niesanfälle, klaren Nasenausfluss sowie juckende, tränende Augen."
+    },
+    "ar": {
+      "title": "التهاب الأنف التحسسي واحتقان الأنف والجيوب",
+      "specialty": "طب الأنف والأذن والحنجرة",
+      "symptom": "سيلان أنف مائي شفاف ونوبات عطس وحكة في الغشاء المخاطي للأنف واحتقان صباحي.",
+      "query": "أعاني صباحًا من نوبات عطس متكررة وسيلان أنف شفاف وحكة ودموع في العينين."
+    },
+    "ru": {
+      "title": "Аллергический ринит и заложенность носа и пазух",
+      "specialty": "Оториноларингология",
+      "symptom": "Прозрачные водянистые выделения из носа, приступы чихания, зуд слизистой носа и утренняя заложенность.",
+      "query": "По утрам у меня частые приступы чихания, прозрачные выделения из носа, зуд и слезотечение глаз."
+    }
+  },
+  "Sleep Initiation Insomnia": {
+    "id": {
+      "title": "Insomnia Awal Tidur",
+      "specialty": "Kedokteran Tidur",
+      "symptom": "Sulit mulai tidur lebih dari 30 menit, tidur tidak menyegarkan, dan merasa lesu pada siang hari.",
+      "query": "Saya sulit mulai tidur pada malam hari karena pikiran terus berpacu, dan merasa mengantuk serta lesu pada siang hari."
+    },
+    "es": {
+      "title": "Insomnio de conciliación",
+      "specialty": "Medicina del sueño",
+      "symptom": "Dificultad para conciliar el sueño durante más de 30 minutos, descanso no reparador y letargo diurno.",
+      "query": "Me cuesta dormir por la noche por pensamientos acelerados y siento somnolencia durante el día."
+    },
+    "fr": {
+      "title": "Insomnie d’endormissement",
+      "specialty": "Médecine du sommeil",
+      "symptom": "Difficulté à s’endormir durant plus de 30 minutes, sommeil non réparateur et léthargie diurne.",
+      "query": "J’ai du mal à m’endormir la nuit avec des pensées qui s’enchaînent, et je somnole pendant la journée."
+    },
+    "pt": {
+      "title": "Insônia de início do sono",
+      "specialty": "Medicina do sono",
+      "symptom": "Dificuldade para iniciar o sono por mais de 30 minutos, descanso não reparador e letargia diurna.",
+      "query": "Tenho dificuldade para adormecer à noite com pensamentos acelerados e sonolência durante o dia."
+    },
+    "zh": {
+      "title": "入睡困难型失眠",
+      "specialty": "睡眠医学",
+      "symptom": "入睡困难超过30分钟，睡眠后仍疲惫，白天精神不振。",
+      "query": "我晚上思绪纷乱，难以入睡，白天又昏昏沉沉。"
+    },
+    "ja": {
+      "title": "入眠困難型不眠症",
+      "specialty": "睡眠医学",
+      "symptom": "30分を超える入眠困難、回復感のない睡眠、および日中の倦怠感。",
+      "query": "夜に考えが止まらず寝つけなくて、日中はぼんやりしています。"
+    },
+    "ko": {
+      "title": "입면 장애형 불면증",
+      "specialty": "수면의학",
+      "symptom": "잠드는 데 30분 이상 걸리고 수면 후에도 개운하지 않으며 낮 동안 무기력함.",
+      "query": "밤에 생각이 계속 떠올라 잠들기 어렵고 낮에는 몽롱해요."
+    },
+    "de": {
+      "title": "Einschlafinsomnie",
+      "specialty": "Schlafmedizin",
+      "symptom": "Einschlafschwierigkeiten von mehr als 30 Minuten, nicht erholsamer Schlaf und Antriebslosigkeit am Tag.",
+      "query": "Nachts kann ich wegen rasender Gedanken schwer einschlafen und bin tagsüber benommen."
+    },
+    "ar": {
+      "title": "أرق بدء النوم",
+      "specialty": "طب النوم",
+      "symptom": "صعوبة في بدء النوم لأكثر من 30 دقيقة ونوم غير مريح وخمول خلال النهار.",
+      "query": "أجد صعوبة في النوم ليلًا بسبب تسارع الأفكار، وأشعر بالنعاس والخمول نهارًا."
+    },
+    "ru": {
+      "title": "Бессонница с трудностями засыпания",
+      "specialty": "Медицина сна",
+      "symptom": "Трудности с засыпанием более 30 минут, не приносящий восстановления сон и дневная вялость.",
+      "query": "Ночью мне трудно уснуть из-за потока мыслей, а днём я чувствую сонливость и заторможенность."
+    }
+  }
+}

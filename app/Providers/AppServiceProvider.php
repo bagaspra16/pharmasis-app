@@ -20,11 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if ($this->app->environment('production') || env('FORCE_HTTPS', false) || str_starts_with(config('app.url'), 'https://')) {
+        if ($this->app->environment('production') || (bool) config('app.force_https', false) || str_starts_with((string) config('app.url'), 'https://')) {
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }
-
-        // Sinkronisasi otomatis environment keys jika ada versi baru
-        \App\Services\EnvSyncService::checkAndSync();
     }
 }

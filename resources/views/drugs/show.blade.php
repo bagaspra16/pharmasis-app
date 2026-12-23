@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $drug->name . ' — Pharmasis')
+@section('title', $drug->name . ' | Pharmasis')
 @section('meta_description', 'Drug information for ' . $drug->name . ($drug->generic_name ? ' (' . $drug->generic_name .
 ')' : '') . '. Uses, warnings, dosage, side effects and more.')
 
@@ -14,9 +14,13 @@ $cleanSideEffects = \App\Models\Drug::cleanField($drug->side_effects);
 $cleanInteractions = \App\Models\Drug::cleanField($drug->interactions);
 $beforeItems = \App\Models\Drug::cleanBeforeTaking($drug->before_taking);
 $riskLevel = $drug->risk_level;
-$riskColors = ['minor' => 'text-emerald-600 bg-emerald-50 border-emerald-200', 'moderate' => 'text-amber-600 bg-amber-50
-border-amber-200', 'major' => 'text-red-600 bg-red-50 border-red-200'];
-$riskColor = $riskColors[$riskLevel] ?? $riskColors['minor'];
+$riskColors = [
+    'minor' => 'text-emerald-600 bg-emerald-50 border-emerald-200',
+    'moderate' => 'text-amber-600 bg-amber-50 border-amber-200',
+    'major' => 'text-red-600 bg-red-50 border-red-200',
+    'unknown' => 'text-slate-600 bg-slate-100 border-slate-200',
+];
+$riskColor = $riskColors[$riskLevel] ?? $riskColors['unknown'];
 @endphp
 
 <div class="max-w-7xl mx-auto px-4 py-8">
@@ -55,7 +59,7 @@ $riskColor = $riskColors[$riskLevel] ?? $riskColors['minor'];
                         d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <p class="text-xs text-blue-700">
-                    <strong>OpenFDA Data Source</strong> — Local database is offline. This information is sourced
+                    <strong>Reference source: OpenFDA.</strong> The local catalog is currently unavailable. This information is sourced
                     directly from the
                     <a href="https://open.fda.gov" target="_blank" class="underline">U.S. Food &amp; Drug
                         Administration</a>.
@@ -274,7 +278,7 @@ $riskColor = $riskColors[$riskLevel] ?? $riskColors['minor'];
                                    x-html="getSectionHtml() || `{{ nl2br(e($section['content'])) }}`"></div>
 
                                 {{-- Section-level error fallback --}}
-                                <div x-show="sectionError" x-cloak class="mt-3 flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                <div x-show="sectionError" x-cloak role="alert" class="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2.5">
                                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                     </svg>

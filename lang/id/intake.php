@@ -12,7 +12,7 @@ return [
         'meds' => 'Apakah Anda rutin minum obat atau punya alergi obat?',
         'allergies' => 'Apakah pasien memiliki alergi obat, makanan, atau lainnya?',
         'patient' => 'Siapa yang mengalami keluhan ini?',
-        'clarify' => 'Ada detail yang tampak berbeda — mana yang paling menggambarkan kondisi saat ini?',
+        'clarify' => 'Beberapa detail tampak berbeda. Mana yang paling menggambarkan kondisi saat ini?',
     ],
     'clinician_questions' => [
         'red_flags' => 'Skrining tanda bahaya gawat darurat (red flags)',
@@ -31,8 +31,8 @@ return [
         3 => 'Riwayat Medis',
     ],
     'clarify_choices' => [
-        'active_severe'   => 'Ya — sedang berlangsung dan berat',
-        'active_mild'     => 'Ya — saat ini ringan / terkendali',
+        'active_severe'   => 'Ya, sedang berlangsung dan berat',
+        'active_mild'     => 'Ya, saat ini ringan atau terkendali',
         'past_or_resolved'=> 'Tidak ada / riwayat masa lalu',
     ],
     'patient_roles' => [

@@ -1,9 +1,19 @@
 {{-- Component for partials/facility-finder. Include it outside any <template>, where scripts do not run. --}}
+@php
+    $facilityLanguages = ['en', 'id', 'ja', 'es', 'zh', 'ar', 'fr', 'de', 'ko', 'pt', 'ru'];
+    $facilityDictionaries = [];
+    foreach ($facilityLanguages as $locale) {
+        $facilityDictionaries[$locale] = trans('facilities', [], $locale);
+    }
+@endphp
 <script>
     // Positions and results live only in this component: nothing is written to browser storage.
     function facilityFinder(preset = 'all', initialMode = 'full') {
-        const dictionaries = {!! \Illuminate\Support\Js::from(['en' => trans('facilities', [], 'en'), 'id' => trans('facilities', [], 'id')]) !!};
-        const language = () => (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id' ? 'id' : 'en';
+        const dictionaries = {!! \Illuminate\Support\Js::from($facilityDictionaries) !!};
+        const language = () => {
+            const selected = window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en';
+            return Object.prototype.hasOwnProperty.call(dictionaries, selected) ? selected : 'en';
+        };
 
         return {
             lang: language(),
@@ -122,12 +132,13 @@
                             lat: pos.coords.latitude.toFixed(5),
                             lon: pos.coords.longitude.toFixed(5),
                             label: '',
-                            country: this.point?.country || '',
+                            country: '',
                             source: 'gps',
                             accuracy_m: metres > 0 && metres <= 1000 ? metres : null,
                             rough: metres > 1000 ? 'device' : null,
                             km: Math.max(1, Math.round(metres / 1000)),
                         };
+                        if (typeof this.resolveEmergencyNetwork === 'function') this.resolveEmergencyNetwork();
                         this.search({ autoExpand: true });
                     },
                     () => {
@@ -151,6 +162,7 @@
                     if (data.emergency) {
                         this.numberCountry = data.emergency.country;
                         this.fallbackNumber = data.emergency.number;
+                        if (typeof this.setVisitorEmergencyCountry === 'function') this.setVisitorEmergencyCountry(data.emergency.country);
                     }
 
                     let loc = data.success && data.location ? data.location : null;
@@ -174,6 +186,10 @@
                             rough: 'ip',
                             km: loc.accuracy_km || 10,
                         };
+                        if (typeof this.setVisitorEmergencyCountry === 'function') {
+                            const countries = @js(config('facilities.countries'));
+                            this.setVisitorEmergencyCountry(countries[(loc.country_code || '').toLowerCase()] || null);
+                        }
                         this.locating = false;
                         await this.search({ autoExpand: true });
                         return;

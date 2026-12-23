@@ -203,7 +203,7 @@ class ScreeningService
 
         $targetName = $langNames[$lang] ?? 'English';
 
-        return "LANGUAGE DIRECTIVE (MANDATORY): You MUST write every single field of your JSON response — including question text, hint, differential diagnosis, regimen, self-care advice, and every choice option — entirely and naturally in {$targetName}. Do NOT mix with other languages. No exceptions.";
+        return "LANGUAGE DIRECTIVE (MANDATORY): You MUST write every single field of your JSON response — including question text, hint, differential diagnosis, regimen, self-care advice, and every choice option — entirely and naturally in {$targetName}. Do NOT mix with other languages. Use concise, natural professional sentences. Avoid decorative em dashes; use periods or commas instead. Preserve medication identifiers, numerical values, source quotations and all clinical safety constraints. No exceptions.";
     }
 
     private function parseJson(string $raw, string $step): array

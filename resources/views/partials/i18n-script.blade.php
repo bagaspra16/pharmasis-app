@@ -21,25 +21,38 @@ const PHARMASIS_LANGUAGES = [
 const PHARMASIS_TRANSLATIONS = {
     // ── 1. ENGLISH ──
     en: {
+        partner_concept: "Healthcare partnerships",
+        partner_supported: "Supported by",
+        partner_pending: "Partnership concept · No partners announced",
+        partner_hospitals: "Hospitals",
+        partner_clinics: "Primary care clinics",
+        partner_pharmacies: "Pharmacies",
+        partner_health_centres: "Community health centers",
+        partner_pause: "Pause",
+        partner_resume: "Resume",
+        med_repo_original_language: "Medical reference text is displayed in its original language.",
+        med_repo_reference_only: "Reference excerpt. Not clinically verified.",
+        med_repo_no_reference: "Reference information unavailable",
+
         hero_step_1: 'Describe what you feel',
         hero_step_2: 'Answer AI screening',
-        hero_step_3: 'Get your conclusion',
+        hero_step_3: "Review your consultation notes",
         hero_tab_type: 'Type',
         hero_tab_voice: 'Voice',
         hero_tab_search: 'Search Medicine',
         nav_home: 'Home',
         nav_interactions: 'Interactions',
         nav_browse: 'Browse Medicines',
-        nav_facilities: 'Facilities',
+        nav_facilities: "Facilities",
         nav_search_placeholder: 'Search medicines, generics, drug classes…',
         nav_search_mobile: 'Search medicines…',
         nav_see_all: 'See all results for',
         nav_no_result: 'No medicine found for',
         
         hero_badge: 'Next-Gen Clinical Intelligence',
-        hero_title_1: 'What you feel',
-        hero_title_2: 'deserves a real answer.',
-        hero_desc: "Describe your symptoms in plain language. Pharmasis' MediCore AI analyzes your input, asks the follow-up questions that matter, and delivers a clinically structured conclusion for both patients and healthcare providers.",
+        hero_title_1: "Understand your symptoms",
+        hero_title_2: "before your consultation.",
+        hero_desc: "Describe what you are experiencing. MediCore helps organize your symptoms, ask relevant follow-up questions and prepare a summary to discuss with a healthcare professional.",
         hero_placeholder: "Describe your symptoms in detail... Example: I've had a dry cough and a 38°C fever since two days ago, along with a headache and fatigue.",
         hero_hint: 'Describe your symptoms... Press Enter to start screening.',
         hero_btn_start: 'Start AI Screening',
@@ -53,9 +66,19 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_action: 'Initiate AI Assessment',
 
         // Active Medicine Repository
-        med_repo_badge: 'Active Medicine Repository',
-        med_repo_title_1: 'Continuous pharmacological',
-        med_repo_title_2: 'catalog stream',
+        med_repo_badge: "Medicine references",
+        med_repo_title_1: "Explore the medicine",
+        med_repo_title_2: "reference directory",
+        fallback_title: 'Unable to continue',
+        fallback_retry: 'Try again',
+        catalog_toast_title: 'Medicine catalog status',
+        catalog_toast_fallback: 'Local catalog unavailable. Showing OpenFDA reference entries instead.',
+        catalog_toast_unavailable: 'Local catalog unavailable. No alternate reference entries could be retrieved.',
+        catalog_source_label: 'Reference source: OpenFDA',
+        catalog_source_limited: 'Local catalog unavailable; coverage may be limited.',
+        catalog_source_caution: 'U.S. drug-label references do not confirm local approval or individual suitability.',
+        catalog_source_empty: 'Reference entries not available',
+        catalog_source_retry: 'The local catalog is unavailable and no alternate entries were retrieved. Please try again later.',
         med_repo_desc: 'Hover anywhere over the catalog to pause and inspect formulations in detail.',
         med_repo_autoscroll: 'Auto-scrolling · Hover to pause',
         med_repo_browse_btn: 'Browse Full Directory',
@@ -87,32 +110,32 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'Patient in mid-50s on long-term Lisinopril for hypertension presents with new-onset dry nagging cough persisting for 4 weeks.',
         case1_patient_out: 'Dry cough is a known, non-allergic effect of ACE inhibitors occurring in 10-20% of patients due to bradykinin accumulation. Not infectious.',
-        case1_clinician_out: 'Etiology: ACEI-induced bradykinin/substance-P accumulation. Recommendation: Discontinue Lisinopril, switch to ARB (e.g., Losartan).',
+        case1_clinician_out: "Discuss this example with a qualified clinician. Do not change medication based on an illustrative case.",
 
         case2_query: '42yo female reporting 3 days of progressive right upper quadrant abdominal pain postprandially, with mild nausea and low-grade fever.',
         case2_patient_out: 'Symptoms indicate gallbladder inflammation (biliary colic or cholecystitis). Requires direct physical exam and ultrasound.',
         case2_clinician_out: 'Differential: Acute cholecystitis vs symptomatic cholelithiasis. Recommended labs: CBC, LFTs, Lipase, Right upper quadrant ultrasound.',
 
         case3_query: '70yo male taking Warfarin for atrial fibrillation started on high-dose Fluconazole for oral candidiasis.',
-        case3_patient_out: 'Major interaction alert: Fluconazole significantly amplifies Warfarin blood-thinning potency, creating dangerous bleeding risk.',
-        case3_clinician_out: 'Mechanism: CYP2C9 inhibition by Fluconazole slows S-warfarin metabolism. Action: Reduce Warfarin dose by 50% & monitor INR closely.',
+        case3_patient_out: 'Major interaction alert: Fluconazole can significantly increase Warfarin bleeding risk. Contact your doctor or pharmacist before making any changes.',
+        case3_clinician_out: "Discuss this example with a qualified clinician. Do not change medication based on an illustrative case.",
 
         mission_badge: 'Clinical Integrity',
-        mission_title: 'Our Mission & Clinical Architecture',
-        mission_desc: 'Pharmasis was created to bridge the critical gap between confusing internet medical searches and actionable clinical understanding. We do not replace healthcare providers—we empower patients with objective triage and equip clinicians with structured summaries.',
-        pillar_1_title: 'Verified Evidence',
-        pillar_1_desc: 'Cross-referenced against 16,000+ curated clinical profiles from WebMD and 67,000+ approved drug records from the U.S. FDA OpenFDA database — totaling 83,000+ verified pharmacological entries.',
-        pillar_2_title: 'Objective Triage',
-        pillar_2_desc: 'Real-time severity stratification based on verified emergency triage standards.',
+        mission_title: "Our approach to clinical integrity",
+        mission_desc: "Pharmasis helps people prepare for healthcare consultations and explore medicine references. Our focus is clear information, traceable sources and responsible use of AI. Clinical decisions remain with qualified healthcare professionals.",
+        pillar_1_title: "Traceable reference sources",
+        pillar_1_desc: "~16,000 historical WebMD entries and ~67,000 OpenFDA label records; ~83,000 raw entries pending deduplication, rights and pharmacist review.",
+        pillar_2_title: "Draft safety screening",
+        pillar_2_desc: "Urgency screening is a draft requiring clinician review.",
         pillar_3_title: 'Dual-Format Syntheses',
         pillar_3_desc: 'Produces easy-to-understand explanations for patients and concise summaries for physicians.',
-        metric_1_label: 'Verified Drug Records',
-        metric_2_label: 'Triage Accuracy Target',
-        metric_3_label: 'Clinical Summaries Generated',
+        metric_1_label: "Raw reference entries",
+        metric_2_label: "Triage validation status",
+        metric_3_label: "Tested core languages",
 
         cta_badge: 'Direct Health Navigation',
-        cta_title: 'Healthcare Intelligence Platform',
-        cta_desc: 'Search our directory of over 67,000 verified medicines, analyze interactions, and access instant symptom screening.',
+        cta_title: "Find health and medicine information",
+        cta_desc: "Search medicine references, review potential interactions and prepare for consultation.",
         cta_btn: 'Launch MediCore Screening',
 
         
@@ -208,25 +231,38 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 2. INDONESIAN ──
     id: {
+        partner_concept: "Kemitraan fasilitas kesehatan",
+        partner_supported: "Didukung oleh",
+        partner_pending: "Konsep kemitraan · Belum ada mitra yang diumumkan",
+        partner_hospitals: "Rumah sakit",
+        partner_clinics: "Klinik layanan primer",
+        partner_pharmacies: "Apotek",
+        partner_health_centres: "Pusat kesehatan masyarakat",
+        partner_pause: "Jeda",
+        partner_resume: "Lanjutkan",
+        med_repo_original_language: "Teks referensi medis ditampilkan dalam bahasa sumber aslinya.",
+        med_repo_reference_only: "Kutipan referensi. Belum tervalidasi klinis.",
+        med_repo_no_reference: "Informasi referensi belum tersedia",
+
         hero_step_1: 'Jelaskan keluhan Anda',
         hero_step_2: 'Jawab skrining AI',
-        hero_step_3: 'Dapatkan kesimpulan klinis',
+        hero_step_3: "Tinjau catatan konsultasi",
         hero_tab_type: 'Ketik',
         hero_tab_voice: 'Suara',
         hero_tab_search: 'Cari Obat',
         nav_home: 'Beranda',
         nav_interactions: 'Interaksi Obat',
         nav_browse: 'Direktori Obat',
-        nav_facilities: 'Fasilitas',
+        nav_facilities: "Fasilitas",
         nav_search_placeholder: 'Cari obat, generik, golongan obat…',
         nav_search_mobile: 'Cari obat…',
         nav_see_all: 'Lihat semua hasil untuk',
         nav_no_result: 'Obat tidak ditemukan untuk',
         
         hero_badge: 'Kecerdasan Klinis Generasi Baru',
-        hero_title_1: 'Apa yang Anda rasakan',
-        hero_title_2: 'layak mendapat jawaban nyata.',
-        hero_desc: 'Jelaskan gejala Anda dengan bahasa sehari-hari. MediCore AI dari Pharmasis menganalisis keluhan Anda, mengajukan pertanyaan lanjutan yang krusial, dan menghasilkan kesimpulan klinis terstruktur baik bagi pasien maupun tenaga medis.',
+        hero_title_1: "Pahami keluhan Anda",
+        hero_title_2: "sebelum berkonsultasi.",
+        hero_desc: "Ceritakan gejala yang Anda rasakan. MediCore membantu menata keluhan, mengajukan pertanyaan lanjutan yang relevan, dan menyiapkan ringkasan untuk didiskusikan dengan tenaga kesehatan.",
         hero_placeholder: 'Jelaskan keluhan Anda secara detail... Contoh: Saya mengalami batuk kering dan demam 38°C sejak 2 hari lalu disertai sakit kepala dan badan lemas.',
         hero_hint: 'Jelaskan gejala Anda... Tekan Enter untuk memulai skrining.',
         hero_btn_start: 'Mulai Skrining AI',
@@ -239,9 +275,19 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'Gejala Dilaporkan',
         inquiries_action: 'Mulai Penilaian AI',
 
-        med_repo_badge: 'Repositori Obat Aktif',
-        med_repo_title_1: 'Aliran katalog',
-        med_repo_title_2: 'farmakologi berkelanjutan',
+        med_repo_badge: "Referensi obat",
+        med_repo_title_1: "Jelajahi direktori",
+        med_repo_title_2: "referensi obat",
+        fallback_title: 'Belum dapat dilanjutkan',
+        fallback_retry: 'Coba lagi',
+        catalog_toast_title: 'Status katalog obat',
+        catalog_toast_fallback: 'Katalog lokal belum tersedia. Menampilkan referensi OpenFDA sebagai alternatif.',
+        catalog_toast_unavailable: 'Katalog lokal belum tersedia. Referensi alternatif belum berhasil diperoleh.',
+        catalog_source_label: 'Sumber referensi: OpenFDA',
+        catalog_source_limited: 'Katalog lokal belum tersedia; cakupan dapat terbatas.',
+        catalog_source_caution: 'Referensi label obat AS tidak memastikan izin edar lokal atau kesesuaian untuk individu.',
+        catalog_source_empty: 'Referensi obat belum tersedia',
+        catalog_source_retry: 'Katalog lokal belum tersedia dan referensi alternatif belum diperoleh. Silakan coba kembali nanti.',
         med_repo_desc: 'Arahkan kursor ke katalog untuk menjeda dan memeriksa detail formulasi obat.',
         med_repo_autoscroll: 'Bergulir Otomatis · Arahkan untuk Jeda',
         med_repo_browse_btn: 'Jelajahi Direktori Lengkap',
@@ -273,7 +319,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'Pasien usia 50-an tahun mengonsumsi Lisinopril jangka panjang untuk hipertensi mengeluhkan batuk kering menetap selama 4 minggu.',
         case1_patient_out: 'Batuk kering merupakan efek samping non-alergi dari obat golongan ACE inhibitor pada 10-20% pasien akibat penumpukan bradikinin. Bukan infeksi.',
-        case1_clinician_out: 'Etiologi: Akumulasi bradikinin & substansi-P akibat ACEI. Rekomendasi: Hentikan Lisinopril, ganti ke golongan ARB (misal: Losartan).',
+        case1_clinician_out: "Diskusikan contoh ini dengan tenaga kesehatan. Jangan mengubah obat berdasarkan contoh ilustratif.",
 
         case2_query: 'Wanita 42 tahun mengeluhkan nyeri perut kanan atas progresif pasca-makan selama 3 hari, mual ringan, dan demam subfebris.',
         case2_patient_out: 'Gejala mengarah pada radang kantung empedu (kolik bilier atau kolesistitis). Memerlukan pemeriksaan fisik dan USG abdomen langsung.',
@@ -281,24 +327,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: 'Pria 70 tahun pengguna Warfarin untuk fibrilasi atrium baru saja diresepkan Flukonazol dosis tinggi untuk kandidiasis oral.',
         case3_patient_out: 'Peringatan interaksi kritis: Flukonazol meningkatkan efek pengencer darah Warfarin secara drastis, memicu risiko perdarahan berbahaya.',
-        case3_clinician_out: 'Mekanisme: Inhibisi CYP2C9 oleh Flukonazol menurunkan metabolisme S-warfarin. Tindakan: Turunkan dosis Warfarin 50% & pantau ketat INR.',
+        case3_clinician_out: "Diskusikan contoh ini dengan tenaga kesehatan. Jangan mengubah obat berdasarkan contoh ilustratif.",
 
         mission_badge: 'Integritas Klinis',
-        mission_title: 'Misi & Integritas Klinis Kami',
-        mission_desc: 'Pharmasis didirikan untuk menjembatani jurang antara pencarian medis internet yang membingungkan dengan pemahaman klinis yang terstruktur. Kami tidak menggantikan dokter—kami memberdayakan pasien dengan triase objektif dan membekali tenaga medis dengan ringkasan terstruktur.',
-        pillar_1_title: 'Bukti Ilmiah Terverifikasi',
-        pillar_1_desc: 'Divalidasi silang terhadap 16.000+ profil klinis WebMD dan 67.000+ rekam obat FDA AS OpenFDA — total 83.000+ entri farmakologis terverifikasi.',
-        pillar_2_title: 'Triase Objektif',
-        pillar_2_desc: 'Stratifikasi tingkat keparahan real-time berbasis standar triase gawat darurat medis terverifikasi.',
+        mission_title: "Pendekatan kami terhadap integritas klinis",
+        mission_desc: "Pharmasis membantu pengguna mempersiapkan konsultasi kesehatan dan menelusuri referensi obat. Fokus kami adalah informasi yang jelas, sumber yang dapat ditelusuri, dan penggunaan AI yang bertanggung jawab. Keputusan klinis tetap berada di tangan tenaga kesehatan.",
+        pillar_1_title: "Sumber referensi terlacak",
+        pillar_1_desc: "~16.000 entri historis WebMD dan ~67.000 rekam label OpenFDA; ~83.000 entri mentah menunggu deduplikasi, peninjauan lisensi dan apoteker.",
+        pillar_2_title: "Draf skrining keselamatan",
+        pillar_2_desc: "Skrining urgensi masih berupa draf dan memerlukan tinjauan klinisi.",
         pillar_3_title: 'Sintesis Dua Format',
         pillar_3_desc: 'Menghasilkan bahasa yang ramah dipahami pasien sekaligus ringkasan profesional untuk dokter pemeriksa.',
-        metric_1_label: 'Rekam Data Obat Terverifikasi',
-        metric_2_label: 'Target Akurasi Triase',
-        metric_3_label: 'Ringkasan Klinis Dihasilkan',
+        metric_1_label: "Entri referensi mentah",
+        metric_2_label: "Status validasi triase",
+        metric_3_label: "Bahasa inti teruji",
 
         cta_badge: 'Navigasi Kesehatan Langsung',
-        cta_title: 'Platform Kecerdasan Kesehatan',
-        cta_desc: 'Jelajahi direktori lebih dari 67.000 obat terverifikasi, periksa interaksi antar obat, dan dapatkan analisis skrining gejala seketika.',
+        cta_title: "Temukan informasi kesehatan dan obat",
+        cta_desc: "Cari referensi obat, tinjau potensi interaksi, dan persiapkan konsultasi.",
         cta_btn: 'Mulai Skrining MediCore',
 
         
@@ -394,9 +440,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 3. JAPANESE ──
     ja: {
+        partner_concept: "医療機関との連携",
+        partner_supported: "協力機関",
+        partner_pending: "連携構想 · 提携先未発表",
+        partner_hospitals: "病院",
+        partner_clinics: "診療所",
+        partner_pharmacies: "薬局",
+        partner_health_centres: "地域保健センター",
+        partner_pause: "一時停止",
+        partner_resume: "再開",
+        nav_facilities: "医療施設",
+        med_repo_original_language: "医療参考資料は原文で表示されます。",
+        med_repo_reference_only: "参考資料の抜粋。臨床検証済みではありません。",
+        med_repo_no_reference: "参考情報はありません",
+
         hero_step_1: '症状を入力する',
         hero_step_2: 'AI問診に回答する',
-        hero_step_3: '臨床評価を確認する',
+        hero_step_3: "診察用メモを確認",
         hero_tab_type: 'テキスト入力',
         hero_tab_voice: '音声入力',
         hero_tab_search: '医薬品検索',
@@ -409,9 +469,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: '該当する医薬品は見つかりませんでした:',
         
         hero_badge: '次世代臨床インテリジェンス',
-        hero_title_1: 'あなたの感じる不安に、',
-        hero_title_2: '確かな医学的回答を。',
-        hero_desc: '日常の言葉で症状をお伝えください。PharmasisのMediCore AIが訴えを分析し、重要な問診を行い、患者様と医療従事者の双方に向けた構造化された臨床評価をお届けします。',
+        hero_title_1: "症状を理解し、",
+        hero_title_2: "診察に備えましょう。",
+        hero_desc: "感じている症状を入力してください。MediCoreは症状を整理し、関連する質問を提示して、医療専門家に相談するための要約を作成します。",
         hero_placeholder: '症状を詳しく入力してください... 例: 2日前から38度の発熱と乾いた咳が続き、頭痛と全身の倦怠感があります。',
         hero_hint: '症状を入力し、Enterキーでスクリーニングを開始します。',
         hero_btn_start: 'AIスクリーニング開始',
@@ -424,9 +484,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: '報告された主訴',
         inquiries_action: 'AI評価を開始',
 
-        med_repo_badge: '医薬品リポジトリ',
-        med_repo_title_1: '継続的な薬理学的',
-        med_repo_title_2: 'カタログストリーム',
+        med_repo_badge: "医薬品の参考資料",
+        med_repo_title_1: "医薬品参考情報の",
+        med_repo_title_2: "ディレクトリを探索",
         med_repo_desc: 'カタログの上にカーソルを置くと一時停止し、詳細な製剤情報を確認できます。',
         med_repo_autoscroll: '自動スクロール・ホバーで停止',
         med_repo_browse_btn: 'すべての医薬品を表示',
@@ -458,7 +518,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: '高血圧でリシノプリルを長期服用中の50代患者。4週間持続する空咳を主訴に来院。',
         case1_patient_out: '空咳はACE阻害薬の既知の非アレルギー性副作用（ブラジキニン蓄積による）であり、10〜20%の患者に生じます。感染症ではありません。',
-        case1_clinician_out: '病態: ACE阻害によるブラジキニン蓄積。推奨処置: リシノプリルを中止し、ARB（ロサルタン等）への変更を検討。',
+        case1_clinician_out: "この例は医療専門家に相談してください。例示だけを理由に薬を変更しないでください。",
 
         case2_query: '42歳女性。食後に増悪する右季肋部痛が3日間持続、軽度の悪心および微熱を伴う。',
         case2_patient_out: '胆嚢の炎症（胆石疝痛または胆嚢炎）が強く疑われます。医師による直接の触診および超音波検査が必要です。',
@@ -466,24 +526,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: '心房細動でワルファリン服用中の70歳男性。口腔カンジダ症に対しフルコナゾール高用量が処方された。',
         case3_patient_out: '重大な相互作用警告: フルコナゾールがワルファリンの抗凝固作用を著しく増強し、危険な出血リスクを引き起こします。',
-        case3_clinician_out: '機序: フルコナゾールによるCYP2C9阻害でS-ワルファリン代謝低下。処置: ワルファリン用量を半減しINRを厳重監視。',
+        case3_clinician_out: "この例は医療専門家に相談してください。例示だけを理由に薬を変更しないでください。",
 
         mission_badge: '臨床的完全性',
-        mission_title: '私たちの使命と臨床的インテグリティ',
-        mission_desc: 'Pharmasisは、曖昧なネット検索と専門的な臨床理解のギャップを埋めるために誕生しました。医師の代わりではなく、患者に客観的トリアージを提供し、医療従事者に構造化要約を届けます。',
-        pillar_1_title: '検証済みエビデンス',
-        pillar_1_desc: 'WebMDの16,000以上の臨床プロファイルと米国FDA OpenFDAデータベースの67,000以上の承認薬記録を相互参照 — 合計83,000以上の検証済み薬理エントリー。',
-        pillar_2_title: '客観的トリアージ',
-        pillar_2_desc: '国際的な救急トリアージ基準に基づくリアルタイムの重症度層別化。',
+        mission_title: "臨床的誠実さへの取り組み",
+        mission_desc: "Pharmasisは診察の準備や医薬品の参考情報の検索を支援します。明確な情報、追跡可能な出典、責任あるAI利用を重視しています。臨床判断は資格のある医療専門家が行います。",
+        pillar_1_title: "追跡可能な参考資料",
+        pillar_1_desc: "WebMD由来の過去の約16,000件とOpenFDAの約67,000件のラベル記録。合計約83,000件の原データは重複排除、利用権、薬剤師の確認が必要です。",
+        pillar_2_title: "安全性スクリーニング案",
+        pillar_2_desc: "緊急度判定は試案であり、臨床専門家による確認が必要です。",
         pillar_3_title: 'デュアルフォーマット出力',
         pillar_3_desc: '患者向けの平易な説明文と医師向けの専門的サマリーを同時に生成。',
-        metric_1_label: '検証済み医薬品記録',
-        metric_2_label: 'トリアージ精度目標',
-        metric_3_label: '生成された臨床サマリー',
+        metric_1_label: "参考原データ件数",
+        metric_2_label: "トリアージ検証状況",
+        metric_3_label: "検証対象の主要言語",
 
         cta_badge: 'ヘルスケアナビゲーション',
-        cta_title: '医療インテリジェンスプラットフォーム',
-        cta_desc: '67,000件以上の認証済み医薬品データベース、相互作用チェック、迅速なAI問診をご活用ください。',
+        cta_title: "健康と医薬品の情報を探す",
+        cta_desc: "医薬品参考情報を検索し、相互作用の可能性を確認し、診察の準備をします。",
         cta_btn: 'MediCoreスクリーニングを開始',
 
         
@@ -572,9 +632,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 4. SPANISH ──
     es: {
+        partner_concept: "Alianzas sanitarias",
+        partner_supported: "Con el apoyo de",
+        partner_pending: "Proyecto de colaboración · Sin socios anunciados",
+        partner_hospitals: "Hospitales",
+        partner_clinics: "Clínicas de atención primaria",
+        partner_pharmacies: "Farmacias",
+        partner_health_centres: "Centros comunitarios de salud",
+        partner_pause: "Pausar",
+        partner_resume: "Reanudar",
+        nav_facilities: "Centros de salud",
+        med_repo_original_language: "El texto de referencia médica se muestra en su idioma original.",
+        med_repo_reference_only: "Extracto de referencia. Sin validación clínica.",
+        med_repo_no_reference: "Información de referencia no disponible",
+
         hero_step_1: 'Describe lo que sientes',
         hero_step_2: 'Responde al triaje AI',
-        hero_step_3: 'Obtén tu conclusión clínica',
+        hero_step_3: "Revisa tus notas para la consulta",
         hero_tab_type: 'Escribir',
         hero_tab_voice: 'Voz',
         hero_tab_search: 'Buscar Medicamento',
@@ -587,9 +661,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: 'No se encontraron medicamentos para',
         
         hero_badge: 'Inteligencia Clínica de Próxima Generación',
-        hero_title_1: 'Lo que sientes',
-        hero_title_2: 'merece una respuesta real.',
-        hero_desc: 'Describe tus síntomas en lenguaje natural. MediCore AI analiza tus síntomas, formula las preguntas de seguimiento necesarias y genera una conclusión clínica estructurada para pacientes y profesionales de la salud.',
+        hero_title_1: "Comprende tus síntomas",
+        hero_title_2: "antes de tu consulta.",
+        hero_desc: "Describe lo que estás sintiendo. MediCore organiza los síntomas, plantea preguntas pertinentes y prepara un resumen para comentar con un profesional sanitario.",
         hero_placeholder: 'Describe tus síntomas detalladamente... Ejemplo: Tengo tos seca y 38°C de fiebre desde hace 2 días, junto con dolor de cabeza y fatiga.',
         hero_hint: 'Describe tus síntomas... Presiona Enter para iniciar el triaje.',
         hero_btn_start: 'Iniciar Evaluación AI',
@@ -602,9 +676,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'Síntomas Notificados',
         inquiries_action: 'Iniciar Triaje AI',
 
-        med_repo_badge: 'Repositorio de Medicamentos Activo',
-        med_repo_title_1: 'Catálogo farmacológico',
-        med_repo_title_2: 'en transmisión continua',
+        med_repo_badge: "Referencias de medicamentos",
+        med_repo_title_1: "Explora el directorio",
+        med_repo_title_2: "de medicamentos",
         med_repo_desc: 'Pasa el cursor sobre el catálogo para pausar e inspeccionar las formulaciones en detalle.',
         med_repo_autoscroll: 'Desplazamiento automático · Pausar al pasar el ratón',
         med_repo_browse_btn: 'Explorar Directorio Completo',
@@ -636,7 +710,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'Paciente de 50 años en tratamiento prolongado con Lisinopril para la hipertensión presenta tos seca persistente de 4 semanas.',
         case1_patient_out: 'La tos seca es un efecto secundario no alérgico conocido de los inhibidores de la ECA en 10-20% de pacientes por acumulación de bradicinina. No es infeccioso.',
-        case1_clinician_out: 'Etiología: Acumulación de bradicinina inducida por IECA. Recomendación: Suspender Lisinopril y cambiar a un ARA-II (ej. Losartán).',
+        case1_clinician_out: "Comenta este ejemplo con un profesional sanitario. No cambies medicamentos basándote en un caso ilustrativo.",
 
         case2_query: 'Mujer de 42 años con dolor progresivo en hipocondrio derecho posprandial de 3 días, náuseas leves y febrícula.',
         case2_patient_out: 'Los síntomas sugieren inflamación de la vesícula biliar (cólico biliar o colecistitis). Requiere exploración física y ecografía.',
@@ -644,24 +718,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: 'Varón de 70 años en tratamiento con Warfarina al que se le prescribe Fluconazol a dosis altas para candidiasis oral.',
         case3_patient_out: 'Alerta grave de interacción: El fluconazol incrementa fuertemente el efecto anticoagulante de la warfarina, elevando el riesgo de hemorragia.',
-        case3_clinician_out: 'Mecanismo: Inhibición del CYP2C9 por fluconazol. Acción: Reducir dosis de warfarina un 50% y monitorizar INR estrechamente.',
+        case3_clinician_out: "Comenta este ejemplo con un profesional sanitario. No cambies medicamentos basándote en un caso ilustrativo.",
 
         mission_badge: 'Integridad Clínica',
-        mission_title: 'Nuestra Misión e Integridad Clínica',
-        mission_desc: 'Pharmasis nació para cerrar la brecha entre las búsquedas médicas confusas y la comprensión clínica real. No reemplazamos al médico: empoderamos al paciente con triaje objetivo.',
-        pillar_1_title: 'Evidencia Verificada',
-        pillar_1_desc: 'Verificado de forma cruzada con 16,000+ perfiles clínicos de WebMD y 67,000+ registros de medicamentos de la FDA de EE. UU. (OpenFDA) — un total de 83,000+ entradas farmacológicas verificadas.',
-        pillar_2_title: 'Triaje Objetivo',
-        pillar_2_desc: 'Estratificación de gravedad en tiempo real basada en estándares médicos de urgencias.',
+        mission_title: "Nuestro enfoque de integridad clínica",
+        mission_desc: "Pharmasis ayuda a preparar consultas sanitarias y explorar referencias de medicamentos. Priorizamos información clara, fuentes rastreables y un uso responsable de la IA. Las decisiones clínicas corresponden a profesionales cualificados.",
+        pillar_1_title: "Fuentes de referencia rastreables",
+        pillar_1_desc: "Unas 16.000 entradas históricas de WebMD y 67.000 registros de etiquetas de OpenFDA; unas 83.000 entradas sin depurar, pendientes de revisión de derechos y farmacéutica.",
+        pillar_2_title: "Cribado de seguridad preliminar",
+        pillar_2_desc: "La evaluación de urgencia es preliminar y necesita revisión clínica.",
         pillar_3_title: 'Síntesis Dual',
         pillar_3_desc: 'Genera lenguaje comprensible para el paciente y resúmenes estructurados para el médico.',
-        metric_1_label: 'Registros de Medicamentos Verificados',
-        metric_2_label: 'Precisión de Triaje Objetivo',
-        metric_3_label: 'Resúmenes Clínicos Generados',
+        metric_1_label: "Entradas de referencia brutas",
+        metric_2_label: "Estado de validación del triaje",
+        metric_3_label: "Idiomas principales evaluados",
 
         cta_badge: 'Navegación Médica Directa',
-        cta_title: 'Plataforma de Inteligencia Sanitaria',
-        cta_desc: 'Consulta nuestro catálogo de más de 67,000 medicamentos verificados, analiza interacciones y accede a triaje de síntomas con IA.',
+        cta_title: "Encuentra información de salud y medicamentos",
+        cta_desc: "Busca referencias de medicamentos, revisa posibles interacciones y prepara tu consulta.",
         cta_btn: 'Iniciar Triaje MediCore',
 
         
@@ -750,9 +824,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 5. CHINESE ──
     zh: {
+        partner_concept: "医疗合作",
+        partner_supported: "支持机构",
+        partner_pending: "合作构想 · 尚未公布合作方",
+        partner_hospitals: "医院",
+        partner_clinics: "基层诊所",
+        partner_pharmacies: "药房",
+        partner_health_centres: "社区卫生中心",
+        partner_pause: "暂停",
+        partner_resume: "继续",
+        nav_facilities: "医疗机构",
+        med_repo_original_language: "医学参考文本以原文语言显示。",
+        med_repo_reference_only: "参考摘录。未经临床验证。",
+        med_repo_no_reference: "参考信息不可用",
+
         hero_step_1: '描述身体感受',
         hero_step_2: '回答 AI 问诊',
-        hero_step_3: '获取临床评估结论',
+        hero_step_3: "查看就诊准备记录",
         hero_tab_type: '文字输入',
         hero_tab_voice: '语音输入',
         hero_tab_search: '药品搜索',
@@ -765,9 +853,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: '未找到相关药品：',
         
         hero_badge: '新一代临床智能系统',
-        hero_title_1: '您的身体感受，',
-        hero_title_2: '理应获得清晰严谨的答案。',
-        hero_desc: '用平实清晰的语言描述您的症状。Pharmasis MediCore AI 将精准分析病情、跟进关键医学问诊，并为患者和医护人员生成结构化的临床评估结论。',
+        hero_title_1: "了解你的症状，",
+        hero_title_2: "为就诊做好准备。",
+        hero_desc: "描述你正在经历的症状。MediCore帮助整理症状、提出相关的后续问题，并准备可与医护人员讨论的摘要。",
         hero_placeholder: '请详细描述您的症状... 例如：两天前开始出现干咳和38°C发烧，伴随头痛和全身乏力。',
         hero_hint: '描述您的症状... 按 Enter 键开始 AI 筛查。',
         hero_btn_start: '开始 AI 问诊筛查',
@@ -780,9 +868,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: '报告的主诉症状',
         inquiries_action: '启动 AI 评估',
 
-        med_repo_badge: '活跃药品知识库',
-        med_repo_title_1: '持续滚动的',
-        med_repo_title_2: '药理学目录流',
+        med_repo_badge: "药品参考",
+        med_repo_title_1: "浏览药品",
+        med_repo_title_2: "参考目录",
         med_repo_desc: '将光标悬停在目录上可暂停滚动并详细查看制剂信息。',
         med_repo_autoscroll: '自动滚动 · 悬停暂停',
         med_repo_browse_btn: '浏览完整目录',
@@ -814,7 +902,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: '50多岁高血压患者，长期服用赖诺普利，主诉出现持续4周的干咳。',
         case1_patient_out: '干咳是 ACEI 类降压药已知的非过敏性副作用（缓激肽积聚引起），见于10-20%的患者。非感染所致。',
-        case1_clinician_out: '病因：ACEI诱发的缓激肽积聚。处置建议：停用赖诺普利，转换为ARB类药物（如氯沙坦）。',
+        case1_clinician_out: "请与医疗专业人员讨论此示例，不要因示例而更改用药。",
 
         case2_query: '42岁女性，进食后右上腹部持续加重疼痛3天，伴轻度恶心及低烧。',
         case2_patient_out: '症状高度提示胆囊炎症（胆绞痛或胆囊炎）。建议尽快进行面对面腹部触诊及超声检查。',
@@ -822,24 +910,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: '70岁男性，因房颤服用华法林，近期因口腔念珠菌病加用大剂量氟康唑。',
         case3_patient_out: '重大药物相互作用警报：氟康唑会极大增强华法林的抗凝作用，造成极高出血危险。',
-        case3_clinician_out: '机制：氟康唑抑制CYP2C9导致S-华法林代谢减慢。处置：将华法林剂量减半并严密监测INR。',
+        case3_clinician_out: "请与医疗专业人员讨论此示例，不要因示例而更改用药。",
 
         mission_badge: '临床诚信',
-        mission_title: '我们的使命与临床准则',
-        mission_desc: 'Pharmasis 致力于填补网络医疗搜索与真实临床理解之间的鸿沟。我们不取代医生，而是为患者提供客观分诊，并为医生提供清晰的结构化摘要。',
-        pillar_1_title: '权威实证依据',
-        pillar_1_desc: '交叉比对来自 WebMD 的 16,000+ 临床档案及美国 FDA OpenFDA 数据库的 67,000+ 药品记录 — 累计 83,000+ 项已验证药理条目。',
-        pillar_2_title: '客观医学分诊',
-        pillar_2_desc: '基于急诊分诊标准的实时病情轻重缓急层级评估。',
+        mission_title: "我们的临床诚信理念",
+        mission_desc: "Pharmasis帮助用户准备就诊并查阅药品参考资料。我们重视清晰的信息、可追溯的来源和负责任的人工智能应用。临床决策由合格的医疗专业人员作出。",
+        pillar_1_title: "可追溯的参考来源",
+        pillar_1_desc: "约16,000条WebMD历史记录与约67,000条OpenFDA药品标签记录；约83,000条原始参考条目尚待去重、版权及药师审查。",
+        pillar_2_title: "安全筛查草案",
+        pillar_2_desc: "紧急程度筛查仍为草案，需要临床人员审核。",
         pillar_3_title: '双向格式输出',
         pillar_3_desc: '同时生成通俗易懂的患者健康指南与严谨的医师临床摘要。',
-        metric_1_label: '已验证药品记录',
-        metric_2_label: '分诊目标准确率',
-        metric_3_label: '已生成临床摘要',
+        metric_1_label: "原始参考条目",
+        metric_2_label: "分诊验证状态",
+        metric_3_label: "已测试核心语言",
 
         cta_badge: '精准健康导航',
-        cta_title: '医疗智能综合平台',
-        cta_desc: '查询超过67,000种认证药物信息，分析用药禁忌，即刻体验智能症状筛查。',
+        cta_title: "查找健康与药品信息",
+        cta_desc: "查询药品参考信息、了解潜在相互作用并准备就诊。",
         cta_btn: '启动 MediCore 智能分诊',
 
         
@@ -928,9 +1016,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 6. ARABIC ──
     ar: {
+        partner_concept: "شراكات الرعاية الصحية",
+        partner_supported: "بدعم من",
+        partner_pending: "تصور للشراكة · لم يُعلن عن شركاء",
+        partner_hospitals: "المستشفيات",
+        partner_clinics: "عيادات الرعاية الأولية",
+        partner_pharmacies: "الصيدليات",
+        partner_health_centres: "مراكز الصحة المجتمعية",
+        partner_pause: "إيقاف مؤقت",
+        partner_resume: "متابعة",
+        nav_facilities: "المرافق الصحية",
+        med_repo_original_language: "يُعرض النص المرجعي الطبي بلغته الأصلية.",
+        med_repo_reference_only: "مقتطف مرجعي. لم يُعتمد سريريًا.",
+        med_repo_no_reference: "المعلومات المرجعية غير متاحة",
+
         hero_step_1: 'صف ما تشعر به',
         hero_step_2: 'أجب عن فحص الذكاء الاصطناعي',
-        hero_step_3: 'احصل على التقييم السريري',
+        hero_step_3: "راجع ملاحظات الاستشارة",
         hero_tab_type: 'كتابة',
         hero_tab_voice: 'صوت',
         hero_tab_search: 'البحث عن دواء',
@@ -943,9 +1045,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: 'لم يتم العثور على أدوية لـ',
         
         hero_badge: 'ذكاء سريري من الجيل القادم',
-        hero_title_1: 'ما تشعر به من أعراض',
-        hero_title_2: 'يستحق إجابة طبية دقيقة.',
-        hero_desc: 'صف أعراضك بلغتك اليومية البسيطة. يحلل نظام MediCore AI من Pharmasis حالتك، ويطرح الأسئلة السريرية اللازمة، ويقدم تقييماً طبياً منظماً للمرضى والأطباء.',
+        hero_title_1: "افهم أعراضك",
+        hero_title_2: "قبل استشارتك الطبية.",
+        hero_desc: "صف الأعراض التي تشعر بها. يساعد MediCore على تنظيمها وطرح أسئلة متابعة مناسبة وإعداد ملخص لمناقشته مع مختص صحي.",
         hero_placeholder: 'صف أعراضك بالتفصيل... مثال: أعاني من سعال جاف وحرارة 38 مئوية منذ يومين مع صداع وإرهاق عام.',
         hero_hint: 'صف أعراضك... اضغط Enter لبدء الفحص السريري.',
         hero_btn_start: 'بدء الفحص بالذكاء الاصطناعي',
@@ -958,9 +1060,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'الأعراض المسجلة',
         inquiries_action: 'بدء التقييم الطبي',
 
-        med_repo_badge: 'مستودع الأدوية النشط',
-        med_repo_title_1: 'دليل الأدوية الصيدلانية',
-        med_repo_title_2: 'المتجدد باستمرار',
+        med_repo_badge: "مراجع الأدوية",
+        med_repo_title_1: "استكشف دليل",
+        med_repo_title_2: "مراجع الأدوية",
         med_repo_desc: 'مرر المؤشر فوق الدليل للإيقاف المؤقت وفحص التركيبات الصيدلانية بالتفصيل.',
         med_repo_autoscroll: 'تمرير تلقائي · توقف عند التحويم',
         med_repo_browse_btn: 'تصفح الدليل الكامل',
@@ -992,7 +1094,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'مريض في منتصف الخمسينيات يتناول ليسينوبريل لضغط الدم يعاني من سعال جاف مستمر منذ 4 أسابيع.',
         case1_patient_out: 'السعال الجاف هو أثر جانبي غير تحسسي معروف لمثبطات ACE يصيب 10-20% من المرضى بسبب تراكم مادة البراديكينين. ليس عدوى.',
-        case1_clinician_out: 'السبب: تراكم البراديكينين الناتج عن مثبطات ACE. التوصية: إيقاف ليسينوبريل والتحويل إلى مضادات مستقبلات الأنجيوتنسين (مثل لوسارتان).',
+        case1_clinician_out: "ناقش المثال مع مختص صحي ولا تغيّر الدواء استنادًا إلى مثال توضيحي.",
 
         case2_query: 'سيدة تبلغ 42 عاماً تعاني من ألم متصاعد في الجزء العلوي الأيمن من البطن بعد الأكل منذ 3 أيام مع غثيان وحمى خفيفة.',
         case2_patient_out: 'تشير الأعراض إلى التهاب المرارة. تتطلب الحالة فحصاً سريرياً مباشراً وموجات فوق صوتية للبطن.',
@@ -1000,24 +1102,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: 'مريض عمره 70 عاماً يتناول وارفارين ورُصف له فلوكونازول بجرعة عالية لعلاج داء المبيضات الفموي.',
         case3_patient_out: 'تحذير تفاعل دوائي خطير: يزيد فلوكونازول من فاعلية الوارفارين في سيولة الدم بشكل كبير مما يشكل خطراً شديداً للنزيف.',
-        case3_clinician_out: 'الآلية: تثبيط CYP2C9 بفعل فلوكونازول يبطئ استقلاب الوارفارين. الإجراء: خفض جرعة الوارفارين بنسبة 50% ومراقبة INR بدقة.',
+        case3_clinician_out: "ناقش المثال مع مختص صحي ولا تغيّر الدواء استنادًا إلى مثال توضيحي.",
 
         mission_badge: 'النزاهة السريرية',
-        mission_title: 'مهمتنا والنزاهة السريرية',
-        mission_desc: 'أُنشئت Pharmasis لسد الفجوة بين عمليات البحث الطبي العشوائية والفهم السريري الحقيقي. نحن لا نستبدل الطبيب بل نُمكّن المرضى بفرز موضوعي ونزود الأطباء بملخصات دقيقة.',
-        pillar_1_title: 'أدلة علمية موثقة',
-        pillar_1_desc: 'تمت المطابقة المرجعية مع أكثر من 16,000 ملف سريري من WebMD و67,000 سجل دوائي من قاعدة بيانات FDA الأمريكية OpenFDA — بإجمالي يتجاوز 83,000 مدخل صيدلاني موثق.',
-        pillar_2_title: 'فرز طبي موضوعي',
-        pillar_2_desc: 'تصنيف فوري لمستوى خطورة الحالة وفق معايير فرز الطوارئ الطبية المعتمدة.',
+        mission_title: "نهجنا للنزاهة السريرية",
+        mission_desc: "يساعد Pharmasis على التحضير للاستشارات الصحية واستكشاف مراجع الأدوية. نركز على المعلومات الواضحة والمصادر القابلة للتتبع والاستخدام المسؤول للذكاء الاصطناعي. تبقى القرارات السريرية للمختصين المؤهلين.",
+        pillar_1_title: "مصادر مرجعية قابلة للتتبع",
+        pillar_1_desc: "نحو 16,000 مدخل تاريخي من WebMD و67,000 سجل ملصق دوائي من OpenFDA؛ نحو 83,000 مدخل خام بانتظار إزالة التكرار ومراجعة الحقوق والصيدلي.",
+        pillar_2_title: "مسودة فحص السلامة",
+        pillar_2_desc: "فحص الاستعجال مسودة تتطلب مراجعة مختص سريري.",
         pillar_3_title: 'توليف ثنائي الصيغة',
         pillar_3_desc: 'صيغة واضحة ومبسطة للمريض وملخص علمي دقيق للطبيب المعالج.',
-        metric_1_label: 'سجلات الأدوية الموثقة',
-        metric_2_label: 'دقة الفرز المستهدفة',
-        metric_3_label: 'ملخص سريري تم إنشاؤه',
+        metric_1_label: "المدخلات المرجعية الخام",
+        metric_2_label: "حالة التحقق من الفرز",
+        metric_3_label: "اللغات الأساسية المختبرة",
 
         cta_badge: 'توجيه صحي مباشر',
-        cta_title: 'منصة الذكاء الصحي المتكاملة',
-        cta_desc: 'تصفح دليلنا الذي يضم أكثر من 67000 دواء معتمد، وافحص التفاعلات، واستفد من فرز الأعراض الفوري.',
+        cta_title: "اعثر على معلومات الصحة والأدوية",
+        cta_desc: "ابحث عن مراجع الأدوية وراجع التفاعلات المحتملة واستعد للاستشارة.",
         cta_btn: 'بدء فحص MediCore الذكي',
 
         
@@ -1106,9 +1208,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 7. FRENCH ──
     fr: {
+        partner_concept: "Partenariats de santé",
+        partner_supported: "Avec le soutien de",
+        partner_pending: "Projet de partenariat · Aucun partenaire annoncé",
+        partner_hospitals: "Hôpitaux",
+        partner_clinics: "Centres de soins primaires",
+        partner_pharmacies: "Pharmacies",
+        partner_health_centres: "Centres de santé communautaires",
+        partner_pause: "Pause",
+        partner_resume: "Reprendre",
+        nav_facilities: "Établissements de santé",
+        med_repo_original_language: "Le texte de référence médicale est affiché dans sa langue originale.",
+        med_repo_reference_only: "Extrait de référence. Non validé cliniquement.",
+        med_repo_no_reference: "Informations de référence indisponibles",
+
         hero_step_1: 'Décrivez ce que vous ressentez',
         hero_step_2: 'Répondez au triage IA',
-        hero_step_3: 'Obtenez votre bilan clinique',
+        hero_step_3: "Revoyez vos notes de consultation",
         hero_tab_type: 'Saisir',
         hero_tab_voice: 'Voix',
         hero_tab_search: 'Rechercher un médicament',
@@ -1121,9 +1237,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: 'Aucun médicament trouvé pour',
         
         hero_badge: 'Intelligence Clinique de Nouvelle Génération',
-        hero_title_1: 'Ce que vous ressentez',
-        hero_title_2: 'mérite une réponse médicale claire.',
-        hero_desc: "Décrivez vos symptômes en langage simple. L'IA MediCore de Pharmasis analyse vos symptômes, pose les questions de suivi pertinentes et génère une synthèse clinique structurée pour les patients et les praticiens.",
+        hero_title_1: "Comprenez vos symptômes",
+        hero_title_2: "avant votre consultation.",
+        hero_desc: "Décrivez ce que vous ressentez. MediCore organise les symptômes, pose des questions pertinentes et prépare un résumé à discuter avec un professionnel de santé.",
         hero_placeholder: 'Décrivez vos symptômes en détail... Exemple : Toux sèche et fièvre à 38°C depuis 2 jours accompagnées de maux de tête et de fatigue.',
         hero_hint: 'Décrivez vos symptômes... Appuyez sur Entrée pour lancer le tri.',
         hero_btn_start: 'Lancer le Tri IA',
@@ -1136,9 +1252,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'Symptômes Notifiés',
         inquiries_action: 'Initier le Triage IA',
 
-        med_repo_badge: 'Répertoire Médicamenteux Actif',
-        med_repo_title_1: 'Catalogue pharmacologique',
-        med_repo_title_2: 'en flux continu',
+        med_repo_badge: "Références de médicaments",
+        med_repo_title_1: "Explorez le répertoire",
+        med_repo_title_2: "des médicaments",
         med_repo_desc: 'Survolez le catalogue pour mettre en pause et examiner les formulations en détail.',
         med_repo_autoscroll: 'Défilement automatique · Pause au survol',
         med_repo_browse_btn: 'Parcourir le Directoire Complet',
@@ -1170,7 +1286,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'Patient d’une cinquantaine d’années sous Lisinopril au long cours pour HTA, présentant une toux sèche depuis 4 semaines.',
         case1_patient_out: 'La toux sèche est un effet indésirable non allergique fréquent des IEC (10-20% des patients) par accumulation de bradykinine. Non infectieux.',
-        case1_clinician_out: 'Étiologie : Accumulation de bradykinine sous IEC. Conduite : Arrêt du Lisinopril et relais par un ARA-II (ex: Losartan).',
+        case1_clinician_out: "Discutez de cet exemple avec un professionnel de santé. Ne modifiez pas un traitement sur la base d’un exemple.",
 
         case2_query: 'Femme de 42 ans se plaignant de douleurs de l’hypochondre droit postprandiales depuis 3 jours avec nausées et fébricule.',
         case2_patient_out: 'Les symptômes évoquent une inflammation biliaire (colique hépatique ou cholécystite). Examen physique et échographie requis.',
@@ -1178,24 +1294,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: 'Homme de 70 ans sous Warfarine pour FA chez qui on prescrit du Fluconazole à forte dose pour candidose buccale.',
         case3_patient_out: 'Alerte d’interaction majeure : Le fluconazole décuple l’effet anticoagulant de la warfarine, entraînant un risque hémorragique sévère.',
-        case3_clinician_out: 'Mécanisme : Inhibition du CYP2C9 par le fluconazole. Action : Réduire la posologie de warfarine de 50% et surveiller l’INR.',
+        case3_clinician_out: "Discutez de cet exemple avec un professionnel de santé. Ne modifiez pas un traitement sur la base d’un exemple.",
 
         mission_badge: 'Intégrité Clinique',
-        mission_title: 'Notre Mission & Intégrité Clinique',
-        mission_desc: 'Pharmasis a été conçu pour combler le fossé entre les recherches médicales confuses sur le web et une réelle compréhension clinique.',
-        pillar_1_title: 'Preuves Scientifiques Validées',
-        pillar_1_desc: 'Recoupé avec 16 000+ profils cliniques WebMD et 67 000+ dossiers de médicaments de la base FDA OpenFDA — soit un total de 83 000+ entrées pharmacologiques vérifiées.',
-        pillar_2_title: 'Triage Objectif',
-        pillar_2_desc: 'Stratification de gravité en temps réel basée sur les normes reconnues de régulation médicale d’urgence.',
+        mission_title: "Notre approche de l’intégrité clinique",
+        mission_desc: "Pharmasis aide à préparer les consultations et à explorer les références sur les médicaments. Nous privilégions une information claire, des sources traçables et un usage responsable de l’IA. Les décisions cliniques relèvent des professionnels qualifiés.",
+        pillar_1_title: "Sources de référence traçables",
+        pillar_1_desc: "Environ 16 000 entrées historiques WebMD et 67 000 notices OpenFDA ; environ 83 000 entrées brutes en attente de dédoublonnage, revue des droits et revue pharmaceutique.",
+        pillar_2_title: "Dépistage de sécurité préliminaire",
+        pillar_2_desc: "Le triage est préliminaire et nécessite une revue clinique.",
         pillar_3_title: 'Double Format de Sortie',
         pillar_3_desc: 'Génère des explications simples pour le patient et des synthèses structurées pour le médecin.',
-        metric_1_label: 'Dossiers Médicamenteux Vérifiés',
-        metric_2_label: 'Objectif de Précision de Triage',
-        metric_3_label: 'Synthèses Médicales Générées',
+        metric_1_label: "Entrées de référence brutes",
+        metric_2_label: "État de validation du triage",
+        metric_3_label: "Langues principales testées",
 
         cta_badge: 'Navigation Santé Directe',
-        cta_title: 'Plateforme d’Intelligence Médicale',
-        cta_desc: 'Consultez plus de 67 000 médicaments répertoriés, analysez les interactions et profitez du triage intelligent.',
+        cta_title: "Trouvez des informations sur la santé et les médicaments",
+        cta_desc: "Recherchez des références, examinez les interactions potentielles et préparez votre consultation.",
         cta_btn: 'Lancer le Triage MediCore',
 
         
@@ -1284,9 +1400,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 8. GERMAN ──
     de: {
+        partner_concept: "Gesundheitspartnerschaften",
+        partner_supported: "Unterstützt von",
+        partner_pending: "Partnerschaftskonzept · Noch keine Partner bekanntgegeben",
+        partner_hospitals: "Krankenhäuser",
+        partner_clinics: "Hausarztpraxen",
+        partner_pharmacies: "Apotheken",
+        partner_health_centres: "Gemeindegesundheitszentren",
+        partner_pause: "Pause",
+        partner_resume: "Fortsetzen",
+        nav_facilities: "Gesundheitseinrichtungen",
+        med_repo_original_language: "Der medizinische Referenztext wird in seiner Originalsprache angezeigt.",
+        med_repo_reference_only: "Referenzauszug. Nicht klinisch validiert.",
+        med_repo_no_reference: "Referenzinformationen nicht verfügbar",
+
         hero_step_1: 'Beschreiben Sie Ihre Symptome',
         hero_step_2: 'Beantworten Sie die AI-Fragen',
-        hero_step_3: 'Erhalten Sie Ihr Ergebnis',
+        hero_step_3: "Konsultationsnotizen prüfen",
         hero_tab_type: 'Tippen',
         hero_tab_voice: 'Sprache',
         hero_tab_search: 'Medikament suchen',
@@ -1299,9 +1429,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: 'Keine Medikamente gefunden für',
         
         hero_badge: 'Klinische Intelligenz der nächsten Generation',
-        hero_title_1: 'Was Sie empfinden,',
-        hero_title_2: 'verdient eine fundierte Antwort.',
-        hero_desc: 'Beschreiben Sie Ihre Symptome in einfachen Worten. Die MediCore KI von Pharmasis analysiert Ihre Angaben, stellt gezielte Nachfragen und liefert eine strukturierte klinische Einschätzung für Patienten und Ärzte.',
+        hero_title_1: "Verstehe deine Symptome",
+        hero_title_2: "vor der Konsultation.",
+        hero_desc: "Beschreibe deine Beschwerden. MediCore hilft, Symptome zu ordnen, relevante Rückfragen zu stellen und eine Zusammenfassung für das Gespräch mit medizinischem Fachpersonal vorzubereiten.",
         hero_placeholder: 'Beschreiben Sie Ihre Beschwerden im Detail... Beispiel: Ich habe seit 2 Tagen trockenen Husten und 38°C Fieber mit Kopfschmerzen und Abgeschlagenheit.',
         hero_hint: 'Symptome beschreiben... Enter drücken, um das Screening zu starten.',
         hero_btn_start: 'KI-Screening starten',
@@ -1314,9 +1444,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'Gemeldete Symptome',
         inquiries_action: 'KI-Beurteilung starten',
 
-        med_repo_badge: 'Aktives Medikamenten-Verzeichnis',
-        med_repo_title_1: 'Fortlaufender',
-        med_repo_title_2: 'pharmakologischer Katalog',
+        med_repo_badge: "Arzneimittelreferenzen",
+        med_repo_title_1: "Das Arzneimittelverzeichnis",
+        med_repo_title_2: "erkunden",
         med_repo_desc: 'Fahren Sie mit der Maus über den Katalog, um das Scrollen zu pausieren und Details zu prüfen.',
         med_repo_autoscroll: 'Automatischer Bildlauf · Anhalten bei Hover',
         med_repo_browse_btn: 'Gesamtes Verzeichnis durchsuchen',
@@ -1348,7 +1478,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'Patient (Mitte 50) unter Lisinopril-Dauertherapie wegen Hypertonie klagt über seit 4 Wochen anhaltenden trockenen Reizhusten.',
         case1_patient_out: 'Trockener Husten ist eine bekannte, nicht-allergische Nebenwirkung von ACE-Hemmern (10-20% der Patienten) durch Bradykinin-Akkumulation. Nicht infektiös.',
-        case1_clinician_out: 'Ätiologie: ACEI-induzierte Bradykinin-Akkumulation. Empfehlung: Absetzen von Lisinopril, Umstellung auf AT1-Antagonisten (z.B. Losartan).',
+        case1_clinician_out: "Besprich dieses Beispiel mit medizinischem Fachpersonal. Ändere Medikamente nicht aufgrund eines illustrativen Beispiels.",
 
         case2_query: '42-jährige Frau berichtet über seit 3 Tagen progrediente postprandiale Schmerzen im rechten Oberbauch mit Übelkeit und subfebrilen Temperaturen.',
         case2_patient_out: 'Symptome weisen auf Gallenblasenentzündung (Gallenkolik/Cholezystitis) hin. Körperliche Untersuchung und Oberbauchsonografie erforderlich.',
@@ -1356,24 +1486,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: '70-jähriger Mann unter Warfarin-Therapie erhält hochdosiertes Fluconazol wegen oraler Candidose.',
         case3_patient_out: 'Schwere Interaktionswarnung: Fluconazol verstärkt die gerinnungshemmende Wirkung von Warfarin massiv – extremes Blutungsrisiko.',
-        case3_clinician_out: 'Mechanismus: CYP2C9-Inhibition durch Fluconazol hemmt S-Warfarin-Abbau. Maßnahme: Warfarin-Dosis um 50% reduzieren & INR engmaschig prüfen.',
+        case3_clinician_out: "Besprich dieses Beispiel mit medizinischem Fachpersonal. Ändere Medikamente nicht aufgrund eines illustrativen Beispiels.",
 
         mission_badge: 'Klinische Integrität',
-        mission_title: 'Unsere Mission & Klinische Integrität',
-        mission_desc: 'Pharmasis schließt die Lücke zwischen verwirrenden Online-Suchen und fundiertem medizinischen Verständnis.',
-        pillar_1_title: 'Validierte Evidenz',
-        pillar_1_desc: 'Abgeglichen mit 16.000+ klinischen WebMD-Profilen und 67.000+ FDA OpenFDA-Arzneimitteleinträgen — insgesamt 83.000+ verifizierte pharmakologische Einträge.',
-        pillar_2_title: 'Objektive Triage',
-        pillar_2_desc: 'Echtzeit-Schweregradeinstufung basierend auf etablierten Notfalltriage-Standards.',
+        mission_title: "Unser Ansatz zur klinischen Integrität",
+        mission_desc: "Pharmasis unterstützt die Vorbereitung auf Konsultationen und die Suche nach Arzneimittelreferenzen. Wir stehen für klare Informationen, nachvollziehbare Quellen und verantwortungsvollen KI-Einsatz. Klinische Entscheidungen treffen qualifizierte Fachkräfte.",
+        pillar_1_title: "Nachvollziehbare Referenzquellen",
+        pillar_1_desc: "Rund 16.000 historische WebMD-Einträge und rund 67.000 OpenFDA-Labeldatensätze; rund 83.000 Rohdaten stehen zur Deduplizierung sowie Rechte- und pharmazeutischen Prüfung aus.",
+        pillar_2_title: "Vorläufige Sicherheitsprüfung",
+        pillar_2_desc: "Die Dringlichkeitseinschätzung ist ein Entwurf und erfordert klinische Prüfung.",
         pillar_3_title: 'Duales Ausgabeformat',
         pillar_3_desc: 'Verständliche Erklärungen für Patienten und präzise strukturierte Zusammenfassungen für Ärzte.',
-        metric_1_label: 'Verifizierte Arzneimitteleinträge',
-        metric_2_label: 'Triage-Zielgenauigkeit',
-        metric_3_label: 'Erstellte klinische Berichte',
+        metric_1_label: "Referenz-Rohdaten",
+        metric_2_label: "Triage-Validierungsstatus",
+        metric_3_label: "Getestete Kernsprachen",
 
         cta_badge: 'Direkte Gesundheitsnavigation',
-        cta_title: 'Plattform für Medizinische Intelligenz',
-        cta_desc: 'Durchsuchen Sie über 67.000 verifizierte Medikamente, prüfen Sie Wechselwirkungen und nutzen Sie die Symptomtriage.',
+        cta_title: "Gesundheits- und Arzneimittelinformationen finden",
+        cta_desc: "Suche Arzneimittelreferenzen, prüfe mögliche Wechselwirkungen und bereite dich auf die Konsultation vor.",
         cta_btn: 'MediCore Triage starten',
 
         
@@ -1462,9 +1592,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 9. KOREAN ──
     ko: {
+        partner_concept: "의료기관 협력",
+        partner_supported: "지원 기관",
+        partner_pending: "협력 구상 · 발표된 파트너 없음",
+        partner_hospitals: "병원",
+        partner_clinics: "일차 진료기관",
+        partner_pharmacies: "약국",
+        partner_health_centres: "지역 보건센터",
+        partner_pause: "일시 정지",
+        partner_resume: "계속",
+        nav_facilities: "의료기관",
+        med_repo_original_language: "의학 참고 텍스트는 원문 언어로 표시됩니다.",
+        med_repo_reference_only: "참고 자료 발췌. 임상 검증되지 않음.",
+        med_repo_no_reference: "참고 정보 없음",
+
         hero_step_1: '증상 설명하기',
         hero_step_2: 'AI 문진 답변하기',
-        hero_step_3: '임상 분석 결과 확인',
+        hero_step_3: "상담 준비 기록 확인",
         hero_tab_type: '직접 입력',
         hero_tab_voice: '음성 입력',
         hero_tab_search: '의약품 검색',
@@ -1477,9 +1621,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: '일치하는 의약품이 없습니다:',
         
         hero_badge: '차세대 임상 인텔리전스',
-        hero_title_1: '당신이 느끼는 증상에,',
-        hero_title_2: '명확하고 전문적인 답변을.',
-        hero_desc: '일상적인 언어로 증상을 설명해 주세요. Pharmasis의 MediCore AI가 입력을 분석하고 핵심 문진을 진행하여 환자와 의료진 모두를 위한 구조화된 임상 결론을 제공합니다.',
+        hero_title_1: "증상을 이해하고",
+        hero_title_2: "상담을 준비하세요.",
+        hero_desc: "느끼는 증상을 설명하세요. MediCore는 증상을 정리하고 관련 후속 질문을 제시하며 의료 전문가와 논의할 요약을 준비합니다.",
         hero_placeholder: '증상을 상세히 입력해 주세요... 예: 이틀 전부터 마른기침과 38°C 발열이 있고 두통과 피로감이 심합니다.',
         hero_hint: '증상을 입력한 후 Enter 키를 눌러 스크리닝을 시작하세요.',
         hero_btn_start: 'AI 스크리닝 시작',
@@ -1492,9 +1636,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: '보고된 주요 증상',
         inquiries_action: 'AI 평가 시작',
 
-        med_repo_badge: '활성 의약품 저장소',
-        med_repo_title_1: '지속적으로 흐르는',
-        med_repo_title_2: '약리학 카탈로그 스트림',
+        med_repo_badge: "의약품 참고 자료",
+        med_repo_title_1: "의약품 참고",
+        med_repo_title_2: "디렉터리 탐색",
         med_repo_desc: '카탈로그 위에 마우스를 올리면 스크롤이 일시 정지되어 상세 정보를 확인할 수 있습니다.',
         med_repo_autoscroll: '자동 스크롤 · 마우스 오버 시 일시정지',
         med_repo_browse_btn: '전체 의약품 디렉토리 탐색',
@@ -1526,7 +1670,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: '고혈압으로 리시노프릴을 장기 복용 중인 50대 환자가 4주간 지속되는 마른기침을 호소.',
         case1_patient_out: '마른기침은 ACE 억제제의 알려진 비알레르기성 부작용(브라디키닌 축적)으로 환자의 10-20%에서 발생합니다. 감염이 아닙니다.',
-        case1_clinician_out: '원인: ACEI 유발 브라디키닌 축적. 권고: 리시노프릴 중단 및 ARB 제제(로사르탄 등)로 전환 고려.',
+        case1_clinician_out: "이 예시는 의료 전문가와 상담하세요. 예시만으로 약을 변경하지 마세요.",
 
         case2_query: '42세 여성이 3일간 식후 우상복부 통증 악화, 미열 및 경미한 구역감을 호소.',
         case2_patient_out: '담낭염 또는 담석증 가능성이 높습니다. 대면 신체 진찰 및 복부 초음파 검사가 필요합니다.',
@@ -1534,24 +1678,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: '심방세동으로 와파린을 복용 중인 70세 남성에게 구강 칸디다증 치료를 위한 고용량 플루코나졸이 처방됨.',
         case3_patient_out: '중대한 약물 상호작용 경고: 플루코나졸이 와파린의 혈액 희석 효과를 급격히 증가시켜 심각한 출혈 위험을 유발합니다.',
-        case3_clinician_out: '기전: 플루코나졸에 의한 CYP2C9 억제로 S-와파린 대사 저하. 조치: 와파린 용량 50% 감량 및 INR 집중 모니터링.',
+        case3_clinician_out: "이 예시는 의료 전문가와 상담하세요. 예시만으로 약을 변경하지 마세요.",
 
         mission_badge: '임상적 무결성',
-        mission_title: '우리의 사명과 임상적 신뢰성',
-        mission_desc: 'Pharmasis는 불확실한 인터넷 검색과 전문 의료 지식 사이의 격차를 해소하기 위해 만들어졌습니다. 의사를 대체하는 것이 아닌, 환자에게 객관적인 트리아지를 제공합니다.',
-        pillar_1_title: '검증된 의학적 근거',
-        pillar_1_desc: 'WebMD의 16,000개 이상의 임상 프로필 및 미국 FDA OpenFDA 데이터베이스의 67,000개 이상의 의약품 기록과 교차 검증 — 총 83,000개 이상의 검증된 약학 데이터.',
-        pillar_2_title: '객관적인 중증도 분류',
-        pillar_2_desc: '응급 트리아지 표준에 기반한 실시간 중증도 계층화.',
+        mission_title: "임상적 신뢰에 대한 접근",
+        mission_desc: "Pharmasis는 진료 상담 준비와 의약품 참고 자료 탐색을 돕습니다. 명확한 정보, 추적 가능한 출처, 책임 있는 AI 사용을 중시합니다. 임상 결정은 자격을 갖춘 의료 전문가가 내립니다.",
+        pillar_1_title: "추적 가능한 참고 출처",
+        pillar_1_desc: "WebMD의 과거 기록 약 16,000건과 OpenFDA의 의약품 라벨 약 67,000건, 총 약 83,000건의 원자료는 중복 제거, 권리 및 약사 검토가 필요합니다.",
+        pillar_2_title: "안전 선별 초안",
+        pillar_2_desc: "긴급도 선별은 초안이며 의료진 검토가 필요합니다.",
         pillar_3_title: '맞춤형 이중 포맷',
         pillar_3_desc: '환자용 알기 쉬운 설명과 의료진용 전문 임상 요약을 동시에 생성.',
-        metric_1_label: '검증된 의약품 기록',
-        metric_2_label: '트리아지 목표 정확도',
-        metric_3_label: '생성된 임상 요약 수',
+        metric_1_label: "원본 참고 항목",
+        metric_2_label: "분류 검증 상태",
+        metric_3_label: "시험된 핵심 언어",
 
         cta_badge: '직관적 헬스케어 내비게이션',
-        cta_title: '헬스케어 인텔리전스 플랫폼',
-        cta_desc: '67,000종 이상의 검증된 의약품 데이터베이스를 검색하고, 복약 상호작용을 확인하며 AI 증상 분석을 시작하세요.',
+        cta_title: "건강 및 의약품 정보 찾기",
+        cta_desc: "의약품 참고 자료와 잠재적 상호작용을 확인하고 상담을 준비하세요.",
         cta_btn: 'MediCore 스크리닝 시작',
 
         
@@ -1640,9 +1784,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 10. PORTUGUESE ──
     pt: {
+        partner_concept: "Parcerias de saúde",
+        partner_supported: "Com o apoio de",
+        partner_pending: "Conceito de parceria · Nenhum parceiro anunciado",
+        partner_hospitals: "Hospitais",
+        partner_clinics: "Clínicas de atenção primária",
+        partner_pharmacies: "Farmácias",
+        partner_health_centres: "Centros de saúde comunitários",
+        partner_pause: "Pausar",
+        partner_resume: "Retomar",
+        nav_facilities: "Unidades de saúde",
+        med_repo_original_language: "O texto de referência médica é exibido no idioma original.",
+        med_repo_reference_only: "Trecho de referência. Sem validação clínica.",
+        med_repo_no_reference: "Informações de referência indisponíveis",
+
         hero_step_1: 'Descreva o que sente',
         hero_step_2: 'Responda à triagem IA',
-        hero_step_3: 'Obtenha sua conclusão clínica',
+        hero_step_3: "Revise suas anotações da consulta",
         hero_tab_type: 'Digitar',
         hero_tab_voice: 'Voz',
         hero_tab_search: 'Buscar Medicamento',
@@ -1655,9 +1813,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: 'Nenhum medicamento encontrado para',
         
         hero_badge: 'Inteligência Clínica de Próxima Geração',
-        hero_title_1: 'O que você sente',
-        hero_title_2: 'merece uma resposta real.',
-        hero_desc: 'Descreva seus sintomas em linguagem simples. O MediCore AI do Pharmasis analisa seu relato, realiza as perguntas clínicas essenciais e fornece uma avaliação estruturada para pacientes e médicos.',
+        hero_title_1: "Entenda seus sintomas",
+        hero_title_2: "antes da consulta.",
+        hero_desc: "Descreva o que está sentindo. O MediCore organiza os sintomas, faz perguntas pertinentes e prepara um resumo para conversar com um profissional de saúde.",
         hero_placeholder: 'Descreva seus sintomas detalhadamente... Exemplo: Estou com tosse seca e febre de 38°C há 2 dias, além de dor de cabeça e fadiga.',
         hero_hint: 'Descreva seus sintomas... Pressione Enter para iniciar a triagem.',
         hero_btn_start: 'Iniciar Triagem IA',
@@ -1670,9 +1828,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'Sintomas Relatados',
         inquiries_action: 'Iniciar Avaliação IA',
 
-        med_repo_badge: 'Repositório Ativo de Medicamentos',
-        med_repo_title_1: 'Catálogo farmacológico',
-        med_repo_title_2: 'em transmissão contínua',
+        med_repo_badge: "Referências de medicamentos",
+        med_repo_title_1: "Explore o diretório",
+        med_repo_title_2: "de medicamentos",
         med_repo_desc: 'Passe o mouse sobre o catálogo para pausar e inspecionar detalhes das formulações.',
         med_repo_autoscroll: 'Rolagem Automática · Pause ao passar o mouse',
         med_repo_browse_btn: 'Explorar Diretório Completo',
@@ -1704,7 +1862,7 @@ const PHARMASIS_TRANSLATIONS = {
 
         case1_query: 'Paciente de 55 anos em uso contínuo de Lisinopril para hipertensão relata tosse seca persistente há 4 semanas.',
         case1_patient_out: 'A tosse seca é um efeito adverso não alérgico comum dos inibidores da ECA (10-20% dos pacientes) por acúmulo de bradicinina. Não é infeccioso.',
-        case1_clinician_out: 'Etiologia: Acúmulo de bradicinina induzido por IECA. Conduta: Suspender Lisinopril e substituir por BRA (ex: Losartana).',
+        case1_clinician_out: "Discuta este exemplo com um profissional de saúde. Não altere medicamentos com base em um caso ilustrativo.",
 
         case2_query: 'Mulher de 42 anos relata dor progressiva em hipocôndrio direito após refeições há 3 dias, náuseas leves e febre baixa.',
         case2_patient_out: 'Sintomas indicam inflamação na vesícula biliar (cólica biliar ou colecistite). Requer exame físico direto e ultrassonografia.',
@@ -1712,24 +1870,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: 'Homem de 70 anos em uso de Varfarina para fibrilação atrial inicia tratamento com Fluconazol em alta dose para candidíase oral.',
         case3_patient_out: 'Alerta grave de interação: O fluconazol intensifica a ação anticoagulante da varfarina, gerando alto risco de sangramento.',
-        case3_clinician_out: 'Mecanismo: Inibição do CYP2C9 pelo fluconazol. Ação: Reduzir dose da varfarina em 50% e monitorar INR com rigor.',
+        case3_clinician_out: "Discuta este exemplo com um profissional de saúde. Não altere medicamentos com base em um caso ilustrativo.",
 
         mission_badge: 'Integridade Clínica',
-        mission_title: 'Nossa Missão e Integridade Clínica',
-        mission_desc: 'O Pharmasis nasceu para unir a busca médica na internet ao entendimento clínico real.',
-        pillar_1_title: 'Evidência Comprovada',
-        pillar_1_desc: 'Verificado em cruzamento com 16.000+ perfis clínicos da WebMD e 67.000+ registros de medicamentos da FDA dos EUA (OpenFDA) — totalizando 83.000+ entradas farmacológicas verificadas.',
-        pillar_2_title: 'Triagem Objetiva',
-        pillar_2_desc: 'Estratificação de gravidade em tempo real baseada em normas de emergência médica.',
+        mission_title: "Nossa abordagem de integridade clínica",
+        mission_desc: "O Pharmasis ajuda a preparar consultas e explorar referências de medicamentos. Priorizamos informações claras, fontes rastreáveis e uso responsável da IA. As decisões clínicas cabem aos profissionais qualificados.",
+        pillar_1_title: "Fontes de referência rastreáveis",
+        pillar_1_desc: "Cerca de 16.000 entradas históricas do WebMD e 67.000 registros de rótulos OpenFDA; cerca de 83.000 entradas brutas aguardam desduplicação, revisão de direitos e farmacêutica.",
+        pillar_2_title: "Triagem de segurança preliminar",
+        pillar_2_desc: "A triagem de urgência é preliminar e requer revisão clínica.",
         pillar_3_title: 'Síntese em Dois Formatos',
         pillar_3_desc: 'Gera explicações acessíveis para o paciente e resumos técnicos para o médico.',
-        metric_1_label: 'Registros de Medicamentos Verificados',
-        metric_2_label: 'Meta de Precisão na Triagem',
-        metric_3_label: 'Relatórios Clínicos Emitidos',
+        metric_1_label: "Entradas de referência brutas",
+        metric_2_label: "Estado de validação da triagem",
+        metric_3_label: "Idiomas principais testados",
 
         cta_badge: 'Navegação em Saúde Direta',
-        cta_title: 'Plataforma de Inteligência Médica',
-        cta_desc: 'Consulte mais de 67.000 medicamentos verificados, analise interações e realize triagem instantânea.',
+        cta_title: "Encontre informações de saúde e medicamentos",
+        cta_desc: "Pesquise referências de medicamentos, reveja possíveis interações e prepare a consulta.",
         cta_btn: 'Iniciar Triagem MediCore',
 
         
@@ -1818,9 +1976,23 @@ const PHARMASIS_TRANSLATIONS = {
 
     // ── 11. RUSSIAN ──
     ru: {
+        partner_concept: "Партнёрства в здравоохранении",
+        partner_supported: "При поддержке",
+        partner_pending: "Концепция партнёрства · Партнёры пока не объявлены",
+        partner_hospitals: "Больницы",
+        partner_clinics: "Клиники первичной помощи",
+        partner_pharmacies: "Аптеки",
+        partner_health_centres: "Общественные центры здоровья",
+        partner_pause: "Пауза",
+        partner_resume: "Продолжить",
+        nav_facilities: "Медицинские учреждения",
+        med_repo_original_language: "Медицинский справочный текст отображается на языке оригинала.",
+        med_repo_reference_only: "Справочный отрывок. Без клинической валидации.",
+        med_repo_no_reference: "Справочная информация недоступна",
+
         hero_step_1: 'Опишите ваши симптомы',
         hero_step_2: 'Ответьте на вопросы ИИ',
-        hero_step_3: 'Получите заключение врача',
+        hero_step_3: "Просмотрите заметки для консультации",
         hero_tab_type: 'Ввод текста',
         hero_tab_voice: 'Голос',
         hero_tab_search: 'Поиск лекарств',
@@ -1833,9 +2005,9 @@ const PHARMASIS_TRANSLATIONS = {
         nav_no_result: 'Лекарства не найдены для',
         
         hero_badge: 'Клинический интеллект нового поколения',
-        hero_title_1: 'То, что вы чувствуете,',
-        hero_title_2: 'заслуживает профессионального ответа.',
-        hero_desc: 'Опишите симптомы простыми словами. MediCore AI от Pharmasis проанализирует жалобы, задаст важные уточняющие вопросы и сформирует структурированное клиническое заключение для пациентов и врачей.',
+        hero_title_1: "Разберитесь в симптомах",
+        hero_title_2: "перед консультацией.",
+        hero_desc: "Опишите свои симптомы. MediCore помогает их систематизировать, задаёт уточняющие вопросы и готовит краткое описание для обсуждения с медицинским специалистом.",
         hero_placeholder: 'Опишите симптомы подробно... Пример: Сухой кашель и температура 38°C на протяжении 2 дней, головная боль и выраженная слабость.',
         hero_hint: 'Опишите симптомы... Нажмите Enter для запуска скрининга.',
         hero_btn_start: 'Начать AI-скрининг',
@@ -1848,9 +2020,9 @@ const PHARMASIS_TRANSLATIONS = {
         inquiries_reported: 'Заявленные симптомы',
         inquiries_action: 'Запустить AI-оценку',
 
-        med_repo_badge: 'Активный реестр препаратов',
-        med_repo_title_1: 'Непрерывный поток',
-        med_repo_title_2: 'фармакологического каталога',
+        med_repo_badge: "Справка о лекарствах",
+        med_repo_title_1: "Изучите справочник",
+        med_repo_title_2: "лекарств",
         med_repo_desc: 'Наведите курсор на каталог, чтобы приостановить прокрутку и изучить характеристики препаратов.',
         med_repo_autoscroll: 'Автопрокрутка · Наведите для паузы',
         med_repo_browse_btn: 'Открыть весь справочник',
@@ -1881,8 +2053,8 @@ const PHARMASIS_TRANSLATIONS = {
         dossier_output_title: '03 / Предварительный просмотр отчета',
 
         case1_query: 'Пациент в возрасте 50+ лет, принимающий Лизиноприл от гипертонии, жалуется на сухой кашель в течение 4 недель.',
-        case1_patient_out: 'Сухой кашель — известная неаллергическая реакция на ингибиторы АПФ (у 10-20% пациентов) из-за накопления брадикинина. Не инфекция.',
-        case1_clinician_out: 'Этиология: Накопление брадикинина на фоне иАПФ. Рекомендация: Отмена Лизиноприла, переход на БРА (напр., Лозартан).',
+        case1_patient_out: 'Сухой кашель может быть связан с приёмом некоторых лекарств. Обсудите симптомы с медицинским специалистом.',
+        case1_clinician_out: "Обсудите пример с медицинским специалистом. Не меняйте лекарства на основании иллюстративного случая.",
 
         case2_query: 'Женщина 42 лет с прогрессирующей болью в правом подреберье после еды в течение 3 дней, тошнотой и субфебрилитетом.',
         case2_patient_out: 'Симптомы указывают на воспаление желчного пузыря (желчная колика или холецистит). Необходим осмотр врача и УЗИ.',
@@ -1890,24 +2062,24 @@ const PHARMASIS_TRANSLATIONS = {
 
         case3_query: 'Мужчина 70 лет, принимающий Варфарин при фибрилляции предсердий, начал прием высоких доз Флуконазола при кандидозе полости рта.',
         case3_patient_out: 'Критическое лекарственное взаимодействие: Флуконазол резко усиливает действие варфарина, создавая опасность тяжелых кровотечений.',
-        case3_clinician_out: 'Механизм: Ингибирование CYP2C9 флуконазолом замедляет метаболизм S-варфарина. Действие: Снизить дозу варфарина на 50% и контролировать МНО.',
+        case3_clinician_out: "Обсудите пример с медицинским специалистом. Не меняйте лекарства на основании иллюстративного случая.",
 
         mission_badge: 'Клиническая ответственность',
-        mission_title: 'Наша миссия и клинические стандарты',
-        mission_desc: 'Pharmasis создан для того, чтобы преодолеть разрыв между противоречивым поиском в интернете и достоверными медицинскими данными.',
-        pillar_1_title: 'Доказательная база',
-        pillar_1_desc: 'Сверено с 16 000+ клиническими профилями WebMD и 67 000+ записями лекарств FDA OpenFDA — всего 83 000+ проверенных фармакологических записей.',
-        pillar_2_title: 'Объективный триаж',
-        pillar_2_desc: 'Оценка степени тяжести в реальном времени на основе стандартов неотложной помощи.',
+        mission_title: "Наш подход к клинической добросовестности",
+        mission_desc: "Pharmasis помогает подготовиться к консультации и найти справочные сведения о лекарствах. Мы стремимся к ясной информации, отслеживаемым источникам и ответственному применению ИИ. Клинические решения принимают квалифицированные специалисты.",
+        pillar_1_title: "Отслеживаемые справочные источники",
+        pillar_1_desc: "Около 16 000 исторических записей WebMD и 67 000 записей инструкций OpenFDA; около 83 000 необработанных записей требуют устранения дублей, проверки прав и фармацевтической оценки.",
+        pillar_2_title: "Черновой скрининг безопасности",
+        pillar_2_desc: "Оценка срочности предварительная и требует клинической проверки.",
         pillar_3_title: 'Двойной формат вывода',
         pillar_3_desc: 'Доступные пояснения для пациента и профессиональная структурированная сводка для врача.',
-        metric_1_label: 'Проверенных записей лекарств',
-        metric_2_label: 'Целевая точность триажа',
-        metric_3_label: 'Сформировано медицинских отчетов',
+        metric_1_label: "Необработанные справочные записи",
+        metric_2_label: "Статус валидации сортировки",
+        metric_3_label: "Проверенные основные языки",
 
         cta_badge: 'Прямая медицинская навигация',
-        cta_title: 'Платформа медицинского интеллекта',
-        cta_desc: 'Поиск по базе из более чем 67 000 проверенных препаратов, проверка взаимодействий и интеллектуальный триаж.',
+        cta_title: "Найдите сведения о здоровье и лекарствах",
+        cta_desc: "Ищите справочные сведения о лекарствах, изучайте возможные взаимодействия и готовьтесь к консультации.",
         cta_btn: 'Запустить MediCore скрининг',
 
         
@@ -2000,6 +2172,13 @@ const PHARMASIS_TRANSLATIONS = {
  * Translates raw medical monograph definitions into humanized, clinically structured patient summaries
  * across all 11 supported languages.
  */
+// Shared intake labels are static for every supported interface language.
+const intakeUiTranslations = @json(json_decode(file_get_contents(resource_path('intake-ui-localized.json')), true));
+Object.entries(intakeUiTranslations).forEach(([lang, labels]) => Object.assign(PHARMASIS_TRANSLATIONS[lang] || {}, labels));
+
+const footerTranslations = {"en": {"footer_tagline": "Know your medicine.", "footer_desc": "Clear reference information to prepare for consultation.", "footer_reference": "Reference database", "footer_preconsult": "Pre-consultation support", "footer_links": "Quick links", "footer_home": "Home", "footer_disclaimer": "Disclaimer", "footer_disclaimer_text": "This platform provides educational information only and does not replace professional medical advice. Consult a licensed healthcare professional before making medical decisions.", "footer_educational": "For educational purposes only.", "footer_sources": "Historical WebMD entries and OpenFDA drug-label records; review pending. Not for diagnosis or treatment."}, "id": {"footer_tagline": "Kenali obat Anda.", "footer_desc": "Informasi referensi yang jelas untuk mempersiapkan konsultasi.", "footer_reference": "Basis data referensi", "footer_preconsult": "Dukungan pra-konsultasi", "footer_links": "Tautan cepat", "footer_home": "Beranda", "footer_disclaimer": "Penafian", "footer_disclaimer_text": "Platform ini menyediakan informasi edukatif dan tidak menggantikan nasihat medis profesional. Konsultasikan keputusan medis dengan tenaga kesehatan berlisensi.", "footer_educational": "Hanya untuk tujuan edukasi.", "footer_sources": "Entri historis WebMD dan rekam label obat OpenFDA; masih dalam peninjauan. Bukan untuk diagnosis atau pengobatan."}, "ja": {"footer_tagline": "薬について知る。", "footer_desc": "診察の準備に役立つ分かりやすい参考情報。", "footer_reference": "参考データベース", "footer_preconsult": "診察前のサポート", "footer_links": "クイックリンク", "footer_home": "ホーム", "footer_disclaimer": "免責事項", "footer_disclaimer_text": "当プラットフォームは教育目的の情報を提供し、専門家の医学的助言に代わるものではありません。医療上の判断は資格を持つ医療専門家にご相談ください。", "footer_educational": "教育目的のみ。", "footer_sources": "WebMD由来の過去の記録とOpenFDAの医薬品ラベル。確認作業中。診断や治療を目的としません。"}, "es": {"footer_tagline": "Conoce tus medicamentos.", "footer_desc": "Información de referencia clara para preparar tu consulta.", "footer_reference": "Base de datos de referencia", "footer_preconsult": "Apoyo previo a la consulta", "footer_links": "Enlaces rápidos", "footer_home": "Inicio", "footer_disclaimer": "Aviso legal", "footer_disclaimer_text": "Esta plataforma ofrece información educativa y no sustituye el asesoramiento médico profesional. Consulta a un profesional sanitario cualificado antes de tomar decisiones médicas.", "footer_educational": "Solo con fines educativos.", "footer_sources": "Entradas históricas de WebMD y etiquetas de OpenFDA, pendientes de revisión. No para diagnóstico ni tratamiento."}, "zh": {"footer_tagline": "了解你的药物。", "footer_desc": "清晰的参考信息，帮助准备就诊。", "footer_reference": "参考数据库", "footer_preconsult": "就诊前支持", "footer_links": "快速链接", "footer_home": "首页", "footer_disclaimer": "免责声明", "footer_disclaimer_text": "本平台仅提供教育性信息，不能替代专业医疗建议。作出医疗决定前请咨询持证医疗专业人员。", "footer_educational": "仅供教育用途。", "footer_sources": "WebMD 历史条目及 OpenFDA 药品标签记录，尚待审核。不用于诊断或治疗。"}, "ar": {"footer_tagline": "تعرّف على أدويتك.", "footer_desc": "معلومات مرجعية واضحة للتحضير للاستشارة.", "footer_reference": "قاعدة بيانات مرجعية", "footer_preconsult": "دعم ما قبل الاستشارة", "footer_links": "روابط سريعة", "footer_home": "الرئيسية", "footer_disclaimer": "إخلاء المسؤولية", "footer_disclaimer_text": "تقدم المنصة معلومات تعليمية فقط ولا تغني عن المشورة الطبية المهنية. استشر مختصًا صحيًا مرخصًا قبل اتخاذ قرارات طبية.", "footer_educational": "لأغراض تعليمية فقط.", "footer_sources": "مدخلات WebMD التاريخية وملصقات OpenFDA الدوائية قيد المراجعة. ليست للتشخيص أو العلاج."}, "fr": {"footer_tagline": "Connaissez vos médicaments.", "footer_desc": "Des informations de référence claires pour préparer une consultation.", "footer_reference": "Base de références", "footer_preconsult": "Aide avant consultation", "footer_links": "Liens rapides", "footer_home": "Accueil", "footer_disclaimer": "Avertissement", "footer_disclaimer_text": "Cette plateforme fournit uniquement des informations éducatives et ne remplace pas un avis médical professionnel. Consultez un professionnel de santé qualifié avant toute décision médicale.", "footer_educational": "À des fins éducatives uniquement.", "footer_sources": "Entrées historiques WebMD et notices OpenFDA en attente de revue. Non destiné au diagnostic ou au traitement."}, "de": {"footer_tagline": "Kenne deine Medikamente.", "footer_desc": "Verständliche Referenzinformationen zur Vorbereitung auf eine Konsultation.", "footer_reference": "Referenzdatenbank", "footer_preconsult": "Unterstützung vor der Konsultation", "footer_links": "Schnelllinks", "footer_home": "Startseite", "footer_disclaimer": "Haftungsausschluss", "footer_disclaimer_text": "Diese Plattform bietet nur Bildungsinformationen und ersetzt keine professionelle medizinische Beratung. Konsultiere qualifiziertes medizinisches Fachpersonal vor medizinischen Entscheidungen.", "footer_educational": "Nur zu Bildungszwecken.", "footer_sources": "Historische WebMD-Einträge und OpenFDA-Arzneimittellabel; Prüfung ausstehend. Nicht zur Diagnose oder Behandlung."}, "ko": {"footer_tagline": "복용하는 약을 알아보세요.", "footer_desc": "상담 준비에 도움이 되는 명확한 참고 정보.", "footer_reference": "참고 데이터베이스", "footer_preconsult": "상담 전 지원", "footer_links": "빠른 링크", "footer_home": "홈", "footer_disclaimer": "면책 안내", "footer_disclaimer_text": "이 플랫폼은 교육 정보만 제공하며 전문적인 의학적 조언을 대체하지 않습니다. 의료 결정을 내리기 전에 면허가 있는 의료 전문가와 상담하세요.", "footer_educational": "교육 목적으로만 사용.", "footer_sources": "과거 WebMD 항목과 OpenFDA 의약품 라벨 기록은 검토 중입니다. 진단 또는 치료 목적이 아닙니다."}, "pt": {"footer_tagline": "Conheça seus medicamentos.", "footer_desc": "Informações de referência claras para preparar uma consulta.", "footer_reference": "Base de dados de referência", "footer_preconsult": "Apoio pré-consulta", "footer_links": "Links rápidos", "footer_home": "Início", "footer_disclaimer": "Aviso legal", "footer_disclaimer_text": "Esta plataforma fornece apenas informações educativas e não substitui orientação médica profissional. Consulte um profissional de saúde qualificado antes de tomar decisões médicas.", "footer_educational": "Apenas para fins educativos.", "footer_sources": "Entradas históricas WebMD e rótulos OpenFDA, com revisão pendente. Não destinado a diagnóstico ou tratamento."}, "ru": {"footer_tagline": "Знайте свои лекарства.", "footer_desc": "Понятная справочная информация для подготовки к консультации.", "footer_reference": "Справочная база данных", "footer_preconsult": "Поддержка перед консультацией", "footer_links": "Быстрые ссылки", "footer_home": "Главная", "footer_disclaimer": "Отказ от ответственности", "footer_disclaimer_text": "Платформа предоставляет только образовательную информацию и не заменяет консультацию специалиста. Перед медицинскими решениями обращайтесь к лицензированному медицинскому работнику.", "footer_educational": "Только в образовательных целях.", "footer_sources": "Исторические записи WebMD и инструкции OpenFDA ожидают проверки. Не для диагностики или лечения."}};
+Object.entries(footerTranslations).forEach(([lang, labels]) => Object.assign(PHARMASIS_TRANSLATIONS[lang] || {}, labels));
+
 const PHARMASIS_DRUG_HUMANIZER = {
     // Drug class translations across all 11 supported languages
     classTranslations: {
@@ -3128,7 +3307,24 @@ window.PharmasisI18n = {
     },
 
     humanizeDrug(drug, lang = this.currentLang) {
-        return PHARMASIS_DRUG_HUMANIZER.humanize(drug, lang);
+        // Localize interface/class terminology only. Do not replace medicine-specific
+        // source text with a guessed class profile and label it translated evidence.
+        const dict = PHARMASIS_TRANSLATIONS[lang] || PHARMASIS_TRANSLATIONS.en;
+        const absent = dict.med_repo_no_reference || PHARMASIS_TRANSLATIONS.en.med_repo_no_reference;
+        const rawClass = String(drug.class || drug.drug_class || '');
+        const classMap = PHARMASIS_DRUG_HUMANIZER.classTranslations[rawClass];
+        return {
+            ...drug,
+            displayClass: classMap?.[lang] || rawClass || absent,
+            displayGeneric: drug.generic || drug.generic_name || absent,
+            displayUses: drug.uses || absent,
+            displaySideEffects: drug.side_effects || absent,
+            displayWarnings: drug.warnings || absent,
+            displayDosage: drug.dosage || absent,
+            displayInteractions: drug.interactions || absent,
+            contextLang: lang,
+            sourceTextNotLocalized: lang !== 'en' && !!(drug.uses || drug.side_effects || drug.warnings),
+        };
     },
 
     setLanguage(targetCode) {
@@ -3162,23 +3358,26 @@ window.PharmasisI18n = {
 
         document.querySelectorAll('[data-i18n]').forEach(el => {
             const key = el.getAttribute('data-i18n');
-            if (dict[key]) {
-                el.innerHTML = dict[key];
-            }
+            const value = dict[key] || PHARMASIS_TRANSLATIONS.en[key];
+            if (value) el.innerHTML = value;
         });
 
         document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
             const key = el.getAttribute('data-i18n-placeholder');
-            if (dict[key]) {
-                el.setAttribute('placeholder', dict[key]);
-            }
+            const value = dict[key] || PHARMASIS_TRANSLATIONS.en[key];
+            if (value) el.setAttribute('placeholder', value);
         });
 
         document.querySelectorAll('[data-i18n-title]').forEach(el => {
             const key = el.getAttribute('data-i18n-title');
-            if (dict[key]) {
-                el.setAttribute('title', dict[key]);
-            }
+            const value = dict[key] || PHARMASIS_TRANSLATIONS.en[key];
+            if (value) el.setAttribute('title', value);
+        });
+
+        document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+            const key = el.getAttribute('data-i18n-aria');
+            const value = dict[key] || PHARMASIS_TRANSLATIONS.en[key];
+            if (value) el.setAttribute('aria-label', value);
         });
 
         window.dispatchEvent(new CustomEvent('pharmasis:languageChanged', {

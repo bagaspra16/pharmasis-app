@@ -208,7 +208,7 @@ class EvidenceTest extends TestCase
     {
         $this->fake([]);
 
-        $this->postJson('/api/v1/interactions/check', ['drug_ids' => ['fda-ibuprofen', 'fda-ibuprofen']])
+        $this->postJson('/api/v1/interactions/check', ['drug_ids' => ['fda-ibuprofen', 'fda-aspirin']])
             ->assertOk()
             ->assertJsonStructure(['data' => ['evidence' => ['status', 'claims', 'sources', 'summary', 'labels']]]);
     }

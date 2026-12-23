@@ -58,7 +58,7 @@
 
         {{-- Content --}}
         <div class="relative z-10 max-w-5xl mx-auto px-4 text-center w-full"
-            :class="phase === 'emergency' ? 'pt-24 sm:pt-28 pb-24 sm:pb-28' : 'pt-24 pb-12 md:pt-24 md:pb-16'">
+            :class="phase === 'emergency' ? 'pt-24 sm:pt-28 pb-24 sm:pb-28' : 'pt-24 pb-12 md:pt-28 md:pb-16'">
 
             {{-- Headline & 3-step onboarding (hidden during active emergency focus so urgent triage stays anchored at top) --}}
             <div x-show="phase !== 'emergency'">
@@ -80,7 +80,7 @@
                 </p>
 
                 {{-- How it works — 3 steps --}}
-                <div class="flex flex-wrap items-center justify-center gap-2 mb-8 text-[11px] font-medium">
+                <div class="flex flex-wrap items-center justify-center gap-2 mb-5 text-[11px] font-medium">
                     <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-soft text-primary-dark">
                         <span
                             class="w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold flex items-center justify-center">1</span>
@@ -108,10 +108,10 @@
             {{-- ══════════════ INTAKE: first prompt (text / voice / search) ══════════════ --}}
             <div x-show="phase === 'intake' && !screening" x-transition:enter="transition ease-out duration-300"
                 x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
-                class="w-full max-w-2xl mx-auto flex flex-col items-center mt-4 mb-8 relative z-20">
+                class="w-full max-w-2xl mx-auto flex flex-col items-center mt-2 mb-6 relative z-20">
 
                 {{-- Tabs --}}
-                <div class="inline-flex flex-wrap justify-center p-1.5 rounded-3xl md:rounded-full mb-6"
+                <div class="inline-flex flex-wrap justify-center p-1.5 rounded-3xl md:rounded-full mb-4"
                     style="background: rgba(255,255,255,0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 4px 20px rgba(62,174,177,0.12), 0 1px 0 rgba(255,255,255,0.9) inset;">
                     <button @click="activeTab = 'text'"
                         :class="activeTab === 'text' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
@@ -188,7 +188,7 @@
                             </svg>
                         </button>
                         <p class="text-xs text-slate-500 mt-4 font-medium"
-                            x-text="recording ? (window.PharmasisI18n ? window.PharmasisI18n.t('voice_recording_tap_stop') : 'Recording: tap to stop') : (transcribing ? ((window.PharmasisI18n?.getLanguage() === 'id') ? 'Mentranskrip rekaman suara...' : 'Transcribing audio...') : (window.PharmasisI18n ? window.PharmasisI18n.t('voice_tap_to_speak') : 'Tap to speak (any language)'))">
+                            x-text="recording ? intakeLabel('voice_recording_tap_stop', 'Recording: tap to stop') : (transcribing ? intakeLabel('intake_transcribing') : intakeLabel('voice_tap_to_speak', 'Tap to speak (any language)'))">
                         </p>
 
                         <div x-show="recording" x-cloak class="mt-4 mx-auto w-full max-w-sm">
@@ -244,7 +244,7 @@
                                 <div class="mt-2.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2">
                                     <p class="text-[11px] font-bold text-amber-900"
                                         data-i18n="voice_review_urgent_warn">
-                                        Urgent wording detected in transcript — please verify it accurately reflects
+                                        Urgent wording detected in the transcript. Please confirm that it accurately reflects
                                         current symptoms:
                                     </p>
                                     <p class="text-xs text-amber-800 mt-0.5 font-medium"
@@ -273,7 +273,7 @@
                                     </template>
                                     <div class="ml-auto flex items-center gap-1.5 flex-wrap">
                                         {{-- Upfront Perspective Toggle (Default: Patient Mode) --}}
-                                        <div role="group" aria-label="Assessment Perspective"
+                                        <div role="group" aria-label="Assessment Perspective" :aria-label="intakeLabel('intake_perspective')"
                                             class="inline-flex items-center p-0.5 rounded-full bg-slate-100/90 border border-slate-200">
                                             <button type="button" @click="setPerspective('patient')"
                                                 :disabled="screening"
@@ -335,12 +335,12 @@
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border"
                                                     :class="med.verification === 'catalog_matched' ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'">
                                                     <span
-                                                        x-text="med.name + (med.dose ? ' ' + med.dose : '') + (med.status === 'past' ? ' (past)' : '')"></span>
+                                                        x-text="med.name + (med.dose ? ' ' + med.dose : '') + (med.status === 'past' ? ' (' + intakeLabel('intake_past') + ')' : '')"></span>
                                                     <span class="text-[9px] uppercase font-bold opacity-75"
-                                                        x-text="med.verification === 'catalog_matched' ? '· Catalog' : '· Manual'"></span>
+                                                        x-text="'· ' + intakeLabel(med.verification === 'catalog_matched' ? 'intake_catalog' : 'intake_manual')"></span>
                                                     <button type="button" @click="removeMed(mi)"
                                                         class="ml-1 text-slate-500 hover:text-red-600 font-bold"
-                                                        aria-label="Remove medication">×</button>
+                                                        aria-label="Remove medication" :aria-label="intakeLabel('intake_remove_med')">×</button>
                                                 </span>
                                             </template>
                                         </div>
@@ -349,7 +349,7 @@
                                                 <input type="text" x-model="medDraft.name"
                                                     @input.debounce.250ms="searchMedSuggestions()"
                                                     @keydown.enter.prevent="addManualMed()"
-                                                    placeholder="Medicine name (e.g. Paracetamol)..."
+                                                    data-i18n-placeholder="intake_med_placeholder" :placeholder="intakeLabel('intake_med_placeholder')" placeholder="Medicine name (e.g. Paracetamol)..."
                                                     class="w-full bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                                 <div x-show="medSuggestions.length > 0" x-cloak
                                                     @click.outside="medSuggestions = []"
@@ -360,24 +360,24 @@
                                                             <span class="font-semibold text-slate-800 truncate"
                                                                 x-text="sug.name"></span>
                                                             <span class="text-[10px] text-teal-700 flex-shrink-0"
-                                                                x-text="sug.generic_name || sug.drug_class || 'Verified'"></span>
+                                                                x-text="sug.generic_name || sug.drug_class || intakeLabel('intake_catalog')"></span>
                                                         </button>
                                                     </template>
                                                 </div>
                                             </div>
                                             <input type="text" x-model="medDraft.dose"
-                                                @keydown.enter.prevent="addManualMed()" placeholder="Dose (e.g. 500mg)"
+                                                @keydown.enter.prevent="addManualMed()" data-i18n-placeholder="intake_dose_placeholder" :placeholder="intakeLabel('intake_dose_placeholder')" placeholder="Dose (e.g. 500mg)"
                                                 class="w-28 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                             <select x-model="medDraft.status"
                                                 class="bg-white text-slate-700 text-xs px-2 py-2 rounded-xl border border-slate-200 focus:outline-none">
-                                                <option value="current">Taking now</option>
-                                                <option value="past">Past / stopped</option>
-                                                <option value="uncertain">Not sure</option>
+                                                <option value="current" x-text="intakeLabel('intake_current')">Taking now</option>
+                                                <option value="past" x-text="intakeLabel('intake_past')">Past / stopped</option>
+                                                <option value="uncertain" x-text="intakeLabel('intake_unsure')">Not sure</option>
                                             </select>
                                             <button type="button" @click="addManualMed()"
                                                 :disabled="!medDraft.name.trim()"
                                                 class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
-                                                + Add
+                                                <span x-text="intakeLabel('intake_add')">+ Add</span>
                                             </button>
                                         </div>
                                     </div>
@@ -393,12 +393,12 @@
                                                 <button type="button" @click="setAllergyStatus('none_known')"
                                                     class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors"
                                                     :class="patientContext.allergies_status === 'none_known' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'">
-                                                    No known allergies
+                                                    <span x-text="intakeLabel('intake_allergy_none')">No known allergies</span>
                                                 </button>
                                                 <button type="button" @click="setAllergyStatus('unknown')"
                                                     class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors"
                                                     :class="patientContext.allergies_status === 'unknown' ? 'bg-slate-600 text-white border-slate-600' : 'bg-white text-slate-500 border-slate-200'">
-                                                    Not sure
+                                                    <span x-text="intakeLabel('intake_unsure')">Not sure</span>
                                                 </button>
                                             </div>
                                         </div>
@@ -411,22 +411,22 @@
                                                         x-text="al.name + (al.reaction ? ' (' + al.reaction + ')' : '')"></span>
                                                     <button type="button" @click="removeAllergy(ai)"
                                                         class="ml-1 text-red-500 hover:text-red-700 font-bold"
-                                                        aria-label="Remove allergy">×</button>
+                                                        aria-label="Remove allergy" :aria-label="intakeLabel('intake_remove_allergy')">×</button>
                                                 </span>
                                             </template>
                                         </div>
                                         <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
                                             <input type="text" x-model="allergyDraft.name"
                                                 @keydown.enter.prevent="addAllergy()"
-                                                placeholder="Allergy (e.g. Penicillin, NSAIDs, Seafood)..."
+                                                data-i18n-placeholder="intake_allergy_placeholder" :placeholder="intakeLabel('intake_allergy_placeholder')" placeholder="Allergy (e.g. Penicillin, NSAIDs, Seafood)..."
                                                 class="flex-1 min-w-[140px] bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                             <input type="text" x-model="allergyDraft.reaction"
-                                                @keydown.enter.prevent="addAllergy()" placeholder="Reaction (e.g. rash)"
+                                                @keydown.enter.prevent="addAllergy()" data-i18n-placeholder="intake_reaction_placeholder" :placeholder="intakeLabel('intake_reaction_placeholder')" placeholder="Reaction (e.g. rash)"
                                                 class="w-32 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                             <button type="button" @click="addAllergy()"
                                                 :disabled="!allergyDraft.name.trim()"
                                                 class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
-                                                + Add
+                                                <span x-text="intakeLabel('intake_add')">+ Add</span>
                                             </button>
                                         </div>
                                     </div>
@@ -439,13 +439,13 @@
                                             Relevant Health History (optional)
                                         </label>
                                         <input type="text" x-model="patientContext.conditions" @input="persistDraft()"
-                                            placeholder="e.g. Diabetes, Hypertension, Asthma, Pregnancy..."
+                                            data-i18n-placeholder="intake_history_placeholder" :placeholder="intakeLabel('intake_history_placeholder')" placeholder="e.g. Diabetes, Hypertension, Asthma, Pregnancy..."
                                             class="w-full bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                     </div>
                                 </div>
 
                                 <textarea x-ref="symptomTextarea" x-model="symptoms"
-                                    :disabled="screening || transcribing" @keydown.enter="handleTextareaEnter($event)"
+                                    :disabled="screening || transcribing || securityChecking" @keydown.enter="handleTextareaEnter($event)"
                                     @input="autoResizeTextarea(); persistDraft()"
                                     data-i18n-placeholder="hero_placeholder"
                                     placeholder="Describe your symptoms in detail... Example: I've had a dry cough and a 38°C fever since two days ago, along with a headache and fatigue."
@@ -454,15 +454,16 @@
                                 <div
                                     class="flex items-center justify-between gap-3 pt-3 px-3 border-t border-slate-200/50 mt-1 flex-wrap">
                                     <span class="text-xs text-slate-400 hidden sm:inline flex-1 text-left"
-                                        x-text="voiceReviewPending ? (window.PharmasisI18n ? window.PharmasisI18n.t('voice_review_hint', 'Review your transcript above, then click Confirm & Start.') : 'Review your transcript above, then click Confirm & Start.') : (window.PharmasisI18n ? window.PharmasisI18n.t('hero_hint') : 'Describe your symptoms... Press Enter to start screening.')"></span>
+                                        x-text="voiceReviewPending ? intakeLabel('voice_review_hint', 'Review your transcript above, then click Confirm & Start.') : intakeLabel('hero_hint', 'Describe your symptoms... Press Enter to start screening.')"></span>
                                     <button x-show="questions.length > 0 && !voiceReviewPending" type="button"
                                         @click="resumeQuestions()"
                                         class="px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                                         data-i18n="intake_resume_questions">
                                         Return to Questions
                                     </button>
+                                    <div data-botguard-inline x-ref="botguardInline" class="min-w-0 max-w-full ml-auto empty:hidden" style="flex:0 1 300px;"></div>
                                     <button x-show="voiceReviewPending" type="button" @click="confirmVoiceAndStart()"
-                                        :disabled="screening || transcribing || !symptoms.trim()"
+                                        :disabled="screening || transcribing || securityChecking || !symptoms.trim()"
                                         class="ml-auto px-5 py-2.5 rounded-full text-xs font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105 flex items-center gap-2"
                                         style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
                                         <span data-i18n="voice_confirm_start">Confirm Transcript & Start</span>
@@ -472,8 +473,8 @@
                                         </svg>
                                     </button>
                                     <button x-show="!voiceReviewPending" @click="startScreening()"
-                                        :disabled="screening || transcribing || !symptoms.trim()"
-                                        aria-label="Start screening"
+                                        :disabled="screening || transcribing || securityChecking || !symptoms.trim()"
+                                        aria-label="Start screening" :aria-label="intakeLabel('intake_start')"
                                         class="flex-shrink-0 ml-auto text-white font-bold h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105"
                                         style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
                                         <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor"
@@ -543,6 +544,8 @@
 
                 </div>
             </div>{{-- /intake --}}
+
+            @include('partials.healthcare-partnerships')
 
             {{-- ══════════════ INITIAL AI PROGRESS MENU (replaces intake cleanly in place) ══════════════ --}}
             <div id="mc-intake-loading" x-show="screening && phase === 'intake'" x-cloak
@@ -861,13 +864,16 @@
 
 
             {{-- Error with explicit Retry option --}}
-            <div x-show="error" x-cloak
-                class="mt-4 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl max-w-lg mx-auto flex items-center justify-between gap-3">
-                <span x-text="error" class="text-left"></span>
-                <button x-show="lastRetryFn" type="button" @click="retryLastAction()"
-                    class="flex-shrink-0 px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors">
-                    Retry
-                </button>
+            <div x-show="error" x-cloak role="alert" class="mt-4 bg-white border border-slate-200 text-slate-700 text-sm px-4 py-4 rounded-xl max-w-lg mx-auto text-left">
+                <div class="flex items-start gap-3">
+                    <svg aria-hidden="true" class="w-5 h-5 shrink-0 mt-0.5 text-teal-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="1.7" d="M12 11v5m0-8h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold text-slate-800" data-i18n="fallback_title">Unable to continue</p>
+                        <p x-text="error" class="mt-1 leading-relaxed break-words"></p>
+                        <button x-show="lastRetryFn" type="button" @click="retryLastAction()"
+                            class="min-h-[44px] mt-1 rounded-lg text-teal-800 hover:underline font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700" data-i18n="fallback_retry">Try again</button>
+                    </div>
+                </div>
             </div>
 
 
@@ -1117,7 +1123,7 @@
                                                 <button type="button" @click="clearSelectedRedFlags()"
                                                     class="rounded-xl bg-white border border-rose-200 hover:bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800 transition-colors"
                                                     data-i18n="redflag_undo_btn">
-                                                    Tapped by Mistake — Deselect
+                                                    Selected by mistake? Deselect
                                                 </button>
                                             </div>
                                         </div>
@@ -1138,9 +1144,9 @@
                                                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border"
                                                             :class="med.verification === 'catalog_matched' ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'">
                                                             <span
-                                                                x-text="med.name + (med.dose ? ' ' + med.dose : '') + (med.status === 'past' ? ' (past)' : '')"></span>
+                                                                x-text="med.name + (med.dose ? ' ' + med.dose : '') + (med.status === 'past' ? ' (' + intakeLabel('intake_past') + ')' : '')"></span>
                                                             <span class="text-[9px] uppercase font-bold opacity-75"
-                                                                x-text="med.verification === 'catalog_matched' ? '· Catalog' : '· Manual'"></span>
+                                                                x-text="'· ' + intakeLabel(med.verification === 'catalog_matched' ? 'intake_catalog' : 'intake_manual')"></span>
                                                             <button type="button"
                                                                 @click="removeMed(mi); syncStructuredMedsToAnswer()"
                                                                 class="ml-1 text-slate-500 hover:text-red-600 font-bold">×</button>
@@ -1152,7 +1158,7 @@
                                                         <input type="text" x-model="medDraft.name"
                                                             @input.debounce.250ms="searchMedSuggestions()"
                                                             @keydown.enter.prevent="addManualMed(); syncStructuredMedsToAnswer()"
-                                                            placeholder="Search or type medicine name..."
+                                                            data-i18n-placeholder="intake_med_placeholder" :placeholder="intakeLabel('intake_med_placeholder')" placeholder="Search or type medicine name..."
                                                             class="w-full bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                                         <div x-show="medSuggestions.length > 0" x-cloak
                                                             @click.outside="medSuggestions = []"
@@ -1166,26 +1172,26 @@
                                                                         x-text="sug.name"></span>
                                                                     <span
                                                                         class="text-[10px] text-teal-700 flex-shrink-0"
-                                                                        x-text="sug.generic_name || sug.drug_class || 'Catalog'"></span>
+                                                                        x-text="sug.generic_name || sug.drug_class || intakeLabel('intake_catalog')"></span>
                                                                 </button>
                                                             </template>
                                                         </div>
                                                     </div>
                                                     <input type="text" x-model="medDraft.dose"
                                                         @keydown.enter.prevent="addManualMed(); syncStructuredMedsToAnswer()"
-                                                        placeholder="Dose (e.g. 500mg)"
+                                                        data-i18n-placeholder="intake_dose_placeholder" :placeholder="intakeLabel('intake_dose_placeholder')" placeholder="Dose (e.g. 500mg)"
                                                         class="w-28 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                                     <select x-model="medDraft.status"
                                                         class="bg-white text-slate-700 text-xs px-2 py-2 rounded-xl border border-slate-200">
-                                                        <option value="current">Taking now</option>
-                                                        <option value="past">Past / stopped</option>
-                                                        <option value="uncertain">Not sure</option>
+                                                        <option value="current" x-text="intakeLabel('intake_current')">Taking now</option>
+                                                        <option value="past" x-text="intakeLabel('intake_past')">Past / stopped</option>
+                                                        <option value="uncertain" x-text="intakeLabel('intake_unsure')">Not sure</option>
                                                     </select>
                                                     <button type="button"
                                                         @click="addManualMed(); syncStructuredMedsToAnswer()"
                                                         :disabled="!medDraft.name.trim()"
                                                         class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
-                                                        + Add
+                                                        <span x-text="intakeLabel('intake_add')">+ Add</span>
                                                     </button>
                                                 </div>
                                             </div>
@@ -1201,7 +1207,7 @@
                                                         @click="setAllergyStatus('none_known'); syncStructuredMedsToAnswer()"
                                                         class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border transition-colors"
                                                         :class="patientContext.allergies_status === 'none_known' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'">
-                                                        No known allergies
+                                                        <span x-text="intakeLabel('intake_allergy_none')">No known allergies</span>
                                                     </button>
                                                 </div>
                                                 <div class="flex flex-wrap gap-1 mb-2"
@@ -1229,17 +1235,17 @@
                                                 <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
                                                     <input type="text" x-model="allergyDraft.name"
                                                         @keydown.enter.prevent="addAllergy(); syncStructuredMedsToAnswer()"
-                                                        placeholder="Type allergy manually..."
+                                                        data-i18n-placeholder="intake_allergy_placeholder" :placeholder="intakeLabel('intake_allergy_placeholder')" placeholder="Type allergy manually..."
                                                         class="flex-1 min-w-[140px] bg-white text-slate-800 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                                     <input type="text" x-model="allergyDraft.reaction"
                                                         @keydown.enter.prevent="addAllergy(); syncStructuredMedsToAnswer()"
-                                                        placeholder="Reaction (optional)"
+                                                        data-i18n-placeholder="intake_reaction_optional" :placeholder="intakeLabel('intake_reaction_optional')" placeholder="Reaction (optional)"
                                                         class="w-32 bg-white text-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
                                                     <button type="button"
                                                         @click="addAllergy(); syncStructuredMedsToAnswer()"
                                                         :disabled="!allergyDraft.name.trim()"
                                                         class="px-3 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white disabled:opacity-40">
-                                                        + Add
+                                                        <span x-text="intakeLabel('intake_add')">+ Add</span>
                                                     </button>
                                                 </div>
                                             </div>
@@ -1298,7 +1304,7 @@
                                                         'bg-slate-50 text-slate-500 border border-dashed border-slate-300 hover:bg-slate-100': !chipSelected(q.id, choice) && choiceCategory(q, choice) === 'opt_out'
                                                     }">
                                                     <span class="text-[10px] font-bold opacity-80"
-                                                        x-text="choiceCategory(q, choice) === 'negative' ? '∅' : (choiceCategory(q, choice) === 'uncertain' ? '?' : '—')"></span>
+                                                        x-text="choiceCategory(q, choice) === 'negative' ? '∅' : (choiceCategory(q, choice) === 'uncertain' ? '?' : '•')"></span>
                                                     <span x-text="choice"></span>
                                                 </button>
                                             </template>

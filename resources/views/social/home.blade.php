@@ -2,8 +2,8 @@
 
 @section('title', 'AI-Powered Symptom Screening')
 @section('meta_description', (!empty($dbOffline) || !empty($fdaMode))
-    ? 'Consult your symptoms with cutting-edge AI Health Screening. Discover accurate, fast, and up-to-date information on 67,000+ medicines.'
-    : 'Consult your symptoms with cutting-edge AI Health Screening. Discover accurate, fast, and up-to-date information on 16,000+ medicines.')
+    ? 'Prepare structured pre-consultation symptom notes and explore OpenFDA drug label reference entries.'
+    : 'Prepare structured pre-consultation symptom notes and explore medicine reference entries.')
 
 @push('head')
 <style>
@@ -76,7 +76,7 @@
                 <span class="display-italic text-primary">today</span>
             </h2>
             <p class="text-sm text-ink-500 mt-2 max-w-md">
-                {{ !empty($fdaMode) ? 'Curated from the live OpenFDA registry — open and trusted by clinicians.' : 'A small slice of our verified library — searched the most this week.' }}
+                {{ !empty($fdaMode) ? 'Curated from the live OpenFDA registry: open and trusted by clinicians.' : 'A small slice of our verified library: searched the most this week.' }}
             </p>
         </div>
         <a href="{{ route('drugs.search') }}" class="glass-soft rounded-full pl-5 pr-4 py-2.5 text-sm font-medium text-primary-dark hover:text-primary group inline-flex items-center gap-2 transition-colors">
@@ -119,7 +119,7 @@
                 @elseif(!empty($drug->translated))
                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(16,185,129,0.10);color:#059669;">✓ Verified</span>
                 @else
-                <span class="text-xs text-ink-300">—</span>
+                <span class="text-xs text-ink-300">·</span>
                 @endif
                 <span class="text-xs font-medium text-primary group-hover:translate-x-0.5 transition-transform inline-block">Details →</span>
             </div>
@@ -146,8 +146,8 @@
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         @foreach([
         ['icon'=>'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z','title'=>'Smart Search','desc'=>(!empty($dbOffline) || !empty($fdaMode))
-            ? 'Search across 67,000+ medicines via OpenFDA by trade name, generic, or drug class in seconds.'
-            : 'Search across 16,000+ medicines by trade name, generic, or drug class in seconds.','accent'=>'#3EAEB1'],
+            ? 'Search OpenFDA drug label reference records by trade name, generic name, or drug class.'
+            : 'Search medicine reference entries by trade name, generic name, or drug class.','accent'=>'#3EAEB1'],
         ['icon'=>'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z','title'=>'AI Plain Language','desc'=>'Complex medical text simplified by AI into everyday language you can actually understand.','accent'=>'#6366f1'],
         ['icon'=>'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z','title'=>'Safety First','desc'=>'Warnings, drug interactions, and before-taking checklists, so you can make informed decisions.','accent'=>'#059669'],
         ] as $f)
@@ -228,7 +228,7 @@
                         </svg>
                     </div>
                     <h3 class="text-lg font-bold text-slate-800 mb-1.5">Voice & Text Input</h3>
-                    <p class="text-sm text-slate-500 leading-relaxed mb-4">Describe your symptoms by speaking or typing — in English or Bahasa Indonesia. Powered by Whisper AI for multilingual transcription.</p>
+                    <p class="text-sm text-slate-500 leading-relaxed mb-4">Describe your symptoms by speaking or typing in your preferred language. Powered by Whisper AI for multilingual transcription.</p>
                     <div class="flex gap-2 flex-wrap">
                         <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full" style="background:rgba(62,174,177,0.10);color:#2d8a8d;">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Voice
@@ -280,13 +280,13 @@
             style="background: radial-gradient(circle, rgba(97,186,202,0.6), transparent 70%);"></div>
 
         <div class="relative max-w-2xl mx-auto">
-            <p class="display-italic text-teal-200/80 text-lg mb-3">— it starts with a question</p>
+            <p class="display-italic text-teal-200/80 text-lg mb-3">Start with a question</p>
             <h2 class="display-roman text-white text-3xl md:text-5xl leading-tight mb-5">
                 Know <span class="display-italic">your medicine</span>
                 before you take it.
             </h2>
             <p class="text-sm md:text-base text-white/70 leading-relaxed mb-8 max-w-lg mx-auto">
-                Search a medicine, check interactions, or tell us what you're feeling — MediCheck turns medical jargon into clear answers.
+                Search medicine references, review potential interactions, or prepare symptoms for a medical consultation.
             </p>
             <div class="flex flex-wrap items-center justify-center gap-3">
                 <a href="{{ route('drugs.search') }}"

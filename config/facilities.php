@@ -27,6 +27,18 @@ return [
     // Records checked by this project's operators. See docs/FACILITIES.md for the format.
     'curated_path' => resource_path('facilities/curated.json'),
 
+    // Official public medical emergency references for supported countries.
+    'emergency_sources' => [
+        'Indonesia' => 'https://www.kemkes.go.id/id/layanan/psc-119',
+        'United States' => 'https://www.gov.uk/foreign-travel-advice/usa/getting-help',
+        'Canada' => 'https://www.gov.uk/foreign-travel-advice/canada/getting-help',
+        'United Kingdom' => 'https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/',
+        'Australia' => 'https://www.gov.uk/foreign-travel-advice/australia/getting-help',
+        'Singapore' => 'https://www.scdf.gov.sg/home/about-scdf/emergency-medical-services',
+        'Malaysia' => 'https://www.gov.uk/foreign-travel-advice/malaysia/getting-help',
+        'Japan' => 'https://www.gov.uk/foreign-travel-advice/japan/getting-help',
+    ],
+
     // Country code from the geocoder => name used in triage.emergency_numbers.
     'countries' => [
         'id' => 'Indonesia', 'us' => 'United States', 'ca' => 'Canada', 'gb' => 'United Kingdom',

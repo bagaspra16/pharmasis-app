@@ -22,6 +22,7 @@ class BotGuardTest extends TestCase
         $this->log = tempnam(sys_get_temp_dir(), 'sec');
         config([
             'botguard.mode' => 'enforce', 'botguard.difficulty' => 8, 'cache.default' => 'array',
+            'botguard.turnstile.enabled' => false,
             'logging.channels.security' => ['driver' => 'single', 'path' => $this->log, 'level' => 'info'],
             'intake.enabled' => false,
         ]);
@@ -68,6 +69,106 @@ class BotGuardTest extends TestCase
         foreach (['score', 'signals', 'automation', 'curl'] as $secret) {
             $this->assertStringNotContainsString($secret, $response->getContent());
         }
+    }
+
+    public function test_adaptive_mode_challenges_risky_forms_without_interrupting_normal_form_use(): void
+    {
+        config(['botguard.mode' => 'adaptive']);
+        $this->ask(body: ['symptoms' => 'runny nose'])->assertNotFound();
+        $this->ask($this->script(), session: null)->assertStatus(429)->assertJsonStructure(['bot_challenge' => ['id']]);
+        $this->ask($this->script(), ['symptoms' => 'I have severe chest pain'], null)->assertNotFound();
+    }
+
+    public function test_adaptive_mode_escalates_repeated_rapid_form_submissions(): void
+    {
+        config(['botguard.mode' => 'adaptive', 'botguard.classes.lookup.burst' => [5, 10]]);
+        for ($i = 0; $i < 5; $i++) {
+            $this->ask(body: ['symptoms' => 'runny nose'])->assertNotFound();
+        }
+        $this->ask(body: ['symptoms' => 'runny nose'])->assertStatus(429)->assertJsonStructure(['bot_challenge' => ['id']]);
+    }
+
+    public function test_preflight_uses_no_clinical_content_and_checks_risky_requests(): void
+    {
+        config(['botguard.mode' => 'adaptive']);
+        $browser = ['User-Agent' => self::BROWSER, 'Accept-Language' => 'id', 'Origin' => 'http://localhost'];
+        $this->postJson('/bot/preflight', [], $browser)->assertNoContent();
+        $this->postJson('/bot/preflight', [], $this->script())->assertStatus(429)->assertJsonStructure(['bot_challenge' => ['id']]);
+        Http::assertNothingSent();
+    }
+
+    public function test_managed_turnstile_requires_server_validation_and_challenge_binding(): void
+    {
+        config([
+            'botguard.turnstile.enabled' => true,
+            'botguard.turnstile.site_key' => 'local-fake-real-sitekey',
+            'botguard.turnstile.secret_key' => 'local-fake-server-secret',
+            'botguard.turnstile.hostnames' => ['pharmasis.biz.id'],
+        ]);
+        $headers = ['User-Agent' => 'HeadlessChrome/130'];
+        $challenge = $this->ask($headers)->assertStatus(429)->json('bot_challenge');
+        $this->assertSame('turnstile', $challenge['provider']);
+        $this->assertArrayNotHasKey('nonce', $challenge);
+        $this->assertArrayNotHasKey('question', $challenge);
+        $this->assertStringNotContainsString('local-fake-server-secret', json_encode($challenge));
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+            'success' => true, 'hostname' => 'pharmasis.biz.id', 'action' => 'pharmasis_check', 'cdata' => $challenge['id'],
+        ])]);
+        $this->postJson('/bot/verify', ['id' => $challenge['id'], 'turnstile_token' => 'synthetic-token'], $headers + ['Accept-Language' => 'id'])->assertOk();
+        Http::assertSent(fn ($request) => $request['secret'] === 'local-fake-server-secret'
+            && $request['response'] === 'synthetic-token' && !isset($request['symptoms']) && !isset($request['remoteip']));
+        $this->postJson('/bot/verify', ['id' => $challenge['id'], 'turnstile_token' => 'synthetic-token'], $headers + ['Accept-Language' => 'id'])->assertStatus(422);
+        Http::assertSentCount(1);
+    }
+
+    public function test_managed_turnstile_rejects_native_answers_and_mismatched_metadata(): void
+    {
+        config([
+            'botguard.turnstile.enabled' => true,
+            'botguard.turnstile.site_key' => 'local-fake-real-sitekey',
+            'botguard.turnstile.secret_key' => 'local-fake-server-secret',
+            'botguard.turnstile.hostnames' => ['pharmasis.biz.id'],
+        ]);
+        $headers = ['User-Agent' => 'HeadlessChrome/130'];
+        $challenge = $this->ask($headers)->assertStatus(429)->json('bot_challenge');
+        $this->postJson('/bot/verify', ['id' => $challenge['id'], 'answer' => '5'], $headers + ['Accept-Language' => 'id'])->assertStatus(422);
+        Http::assertNothingSent();
+        $challenge = $this->ask($headers)->assertStatus(429)->json('bot_challenge');
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+            'success' => true, 'hostname' => 'other.example', 'action' => 'pharmasis_check', 'cdata' => $challenge['id'],
+        ])]);
+        $this->postJson('/bot/verify', ['id' => $challenge['id'], 'turnstile_token' => 'synthetic-token'], $headers + ['Accept-Language' => 'id'])->assertStatus(422);
+    }
+
+    public function test_production_rejects_official_dummy_keys_without_granting_a_pass(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+        config([
+            'botguard.turnstile.enabled' => true,
+            'botguard.turnstile.site_key' => '1x00000000000000000000AA',
+            'botguard.turnstile.secret_key' => '1x0000000000000000000000000000000AA',
+            'botguard.turnstile.hostnames' => ['pharmasis.biz.id'],
+        ]);
+        $guard = app(BotGuard::class);
+        $request = \Illuminate\Http\Request::create('/bot/verify', 'POST', server: ['REMOTE_ADDR' => '10.0.0.1']);
+        $challenge = $guard->challenge($request, true);
+        $this->assertSame('', $challenge['site_key']);
+        $this->assertNull($guard->verify($request, $challenge['id'], null, null, 'XXXX.DUMMY.TOKEN.XXXX'));
+        Http::assertNothingSent();
+    }
+
+    public function test_managed_turnstile_rejects_provider_failure(): void
+    {
+        config([
+            'botguard.turnstile.enabled' => true,
+            'botguard.turnstile.site_key' => 'local-fake-real-sitekey',
+            'botguard.turnstile.secret_key' => 'local-fake-server-secret',
+            'botguard.turnstile.hostnames' => ['pharmasis.biz.id'],
+        ]);
+        $headers = ['User-Agent' => 'HeadlessChrome/130'];
+        $challenge = $this->ask($headers)->assertStatus(429)->json('bot_challenge');
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => false, 'error-codes' => ['invalid-input-response']])]);
+        $this->postJson('/bot/verify', ['id' => $challenge['id'], 'turnstile_token' => 'invalid-token'], $headers + ['Accept-Language' => 'id'])->assertStatus(422);
     }
 
     public function test_monitor_mode_records_but_never_blocks(): void
@@ -166,11 +267,11 @@ class BotGuardTest extends TestCase
         $this->ask(body: ['symptoms' => 'severe chest pain'])->assertNotFound();
     }
 
-    public function test_the_environment_sync_route_is_limited_even_in_monitor_mode(): void
+    public function test_the_environment_sync_route_is_removed_and_rate_limited(): void
     {
         config(['botguard.mode' => 'monitor']);
         foreach (range(1, 3) as $i) {
-            $this->get('/sync-env?token=wrong')->assertForbidden();
+            $this->get('/sync-env?token=wrong')->assertNotFound();
         }
 
         $this->get('/sync-env?token=wrong')->assertStatus(429);

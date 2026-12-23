@@ -12,7 +12,7 @@ return [
         'meds' => 'Do you take any regular medicine, or have any medicine allergy?',
         'allergies' => 'Does the patient have any medicine, food, or other allergies?',
         'patient' => 'Who is experiencing these symptoms?',
-        'clarify' => 'Some details seem mixed — could you clarify which reflects the current condition?',
+        'clarify' => 'Some details appear to differ. Which best describes the current condition?',
     ],
     'clinician_questions' => [
         'red_flags' => 'Emergency red-flag screening (rule out urgent criteria)',
@@ -31,8 +31,8 @@ return [
         3 => 'Health History',
     ],
     'clarify_choices' => [
-        'active_severe'   => 'Yes — currently severe or ongoing',
-        'active_mild'     => 'Yes — currently mild / manageable',
+        'active_severe'   => 'Yes, currently severe or ongoing',
+        'active_mild'     => 'Yes, currently mild or manageable',
         'past_or_resolved'=> 'No / resolved (mentioned past history)',
     ],
     'patient_roles' => [

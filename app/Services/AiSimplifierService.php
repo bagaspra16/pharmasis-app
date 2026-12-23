@@ -62,8 +62,14 @@ Medical text to simplify:
 Simplified explanation in {$language}:
 PROMPT;
 
+        $timeout = \App\Support\RequestBudget::clamp(18, 2);
+        if ($timeout === 0) {
+            return ['success' => false, 'error' => 'Request timed out. Please try again.'];
+        }
+
         try {
-            $response = Http::timeout(30)
+            $response = Http::connectTimeout(\App\Support\RequestBudget::connectTimeout(4))
+                ->timeout($timeout)
                 ->withToken($this->apiKey)
                 ->post("{$this->apiBase}/chat/completions", [
                 'model' => $this->model,
@@ -78,7 +84,7 @@ PROMPT;
             if ($response->failed()) {
                 Log::error('AI Simplifier (Groq) error', [
                     'status' => $response->status(),
-                    'body'   => $response->body(),
+                    'body'   => mb_substr($response->body(), 0, 500),
                 ]);
                 return ['success' => false, 'error' => 'AI service returned an error. Please try again later.'];
             }
@@ -147,7 +153,7 @@ PROMPT;
 You are a clinical medical information humanizer. Your task is to rewrite each section of a drug monograph for {$drugName} into clear, patient-friendly, easy-to-understand language.
 
 Rules:
-- Use plain language (no heavy medical jargon — explain any necessary terms in parentheses)
+- Use plain language and explain necessary medical terminology in parentheses. Avoid decorative em dashes; use short sentences. Preserve medication names, numbers, source information and safety statements.
 - Keep each section concise but informative
 - Use short bullet points where appropriate
 - Do NOT give personalized medical advice or diagnose conditions
@@ -169,8 +175,14 @@ Drug Monograph Sections to Humanize:
 Respond ONLY with valid JSON, all content written in {$language}:
 PROMPT;
 
+        $timeout = \App\Support\RequestBudget::clamp(20, 2);
+        if ($timeout === 0) {
+            return ['success' => false, 'error' => 'Request timed out. Please try again.'];
+        }
+
         try {
-            $response = Http::timeout(45)
+            $response = Http::connectTimeout(\App\Support\RequestBudget::connectTimeout(4))
+                ->timeout($timeout)
                 ->withToken($this->apiKey)
                 ->post("{$this->apiBase}/chat/completions", [
                 'model' => $this->model,
@@ -186,7 +198,7 @@ PROMPT;
             if ($response->failed()) {
                 Log::error('AI Humanizer (Groq) error', [
                     'status' => $response->status(),
-                    'body'   => $response->body(),
+                    'body'   => mb_substr($response->body(), 0, 500),
                 ]);
                 return ['success' => false, 'error' => 'AI service returned an error. Please try again later.'];
             }

@@ -27,7 +27,8 @@ Signals include request volume and bursts, automation tools naming themselves, m
 ## Turning it on
 
 ```env
-BOTGUARD_MODE=monitor   # default
+BOTGUARD_MODE=adaptive  # default: risk-based checks on selected forms
+BOTGUARD_MODE=monitor   # observe only
 BOTGUARD_MODE=enforce   # block and challenge
 BOTGUARD_MODE=off
 TRUSTED_PROXIES=        # your real proxy addresses
@@ -111,3 +112,19 @@ There are no login pages, so no authentication workflow needed protection.
 2. Monitor mode on real traffic, with a review of every would-be challenge.
 3. Accessibility testing with a screen reader and phones.
 4. Alerts, and a named person to act on them.
+
+
+### Optional Cloudflare Turnstile (managed CAPTCHA)
+
+Configure a managed widget in the Cloudflare dashboard, restrict its hostnames, and review the provider privacy terms before enabling it for visitors. The browser loads Turnstile only on a challenged request and after the user opts to start verification. The server sends only the provider token and private secret, not the symptom form, patient details, or optional IP field.
+
+```dotenv
+BOTGUARD_TURNSTILE_ENABLED=true
+TURNSTILE_SITE_KEY=<public-site-key>
+TURNSTILE_SECRET_KEY=<server-only-secret>
+TURNSTILE_HOSTNAMES=pharmasis.biz.id
+```
+
+Production requires real credentials and explicit allowed hostnames. The backend checks Siteverify success, hostname, action, and per-challenge cdata before issuing a bounded pass. Native proof-of-work and numeric alternatives remain available only when the managed provider is disabled. A rejected verification or provider outage does not grant a pass. Existing emergency allowances and rate limits remain in place.
+
+Official dummy credentials are restricted to local/testing and cannot constitute production validation. See https://developers.cloudflare.com/turnstile/troubleshooting/testing/ and https://developers.cloudflare.com/turnstile/get-started/server-side-validation/. Tests mock Siteverify; a real provider smoke test and privacy review are required before deployment.

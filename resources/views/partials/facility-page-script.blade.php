@@ -4,6 +4,22 @@
         const component = facilityFinder(preset, 'full');
         const lookUpFirstPhotos = component.hydratePhotos;
         const extra = {
+            emergencyNumbers: @js(config('triage.emergency_numbers')),
+            emergencySources: @js(config('facilities.emergency_sources')),
+            visitorEmergencyCountry: '',
+            manualEmergencyCountry: '',
+            get emergencyCountry() { return this.manualEmergencyCountry || this.visitorEmergencyCountry; },
+            get localEmergencyNumber() { return this.emergencyNumbers[this.emergencyCountry] || ''; },
+            get localEmergencySource() { return this.emergencySources[this.emergencyCountry] || ''; },
+            setVisitorEmergencyCountry(country) {
+                this.visitorEmergencyCountry = this.emergencyNumbers[country] ? country : '';
+            },
+            async resolveEmergencyNetwork() {
+                try {
+                    const result = await this.post('/facilities/locate');
+                    this.setVisitorEmergencyCountry(result.emergency?.country);
+                } catch (e) { /* The explicit country selector remains available. */ }
+            },
             limit: 12,
             moreTypes: false,
             mainTypes: ['all', 'emergency', 'hospital', 'puskesmas', 'clinic', 'pharmacy'],

@@ -15,6 +15,19 @@ Route::get('/interactions', [DrugController::class , 'interactionPage'])->name('
 
 // ── Browser check ────────────────────────────────────────────────────────────
 Route::post('/bot/verify', [BotChallengeController::class, 'verify'])->name('bot.verify');
+// Risk check receives no symptoms or patient context. The middleware remains authoritative.
+Route::post('/bot/preflight', fn () => response()->noContent()->header('Cache-Control', 'no-store'))->name('bot.preflight');
+
+
+
+
+// ── CSRF token refresh (keeps long-lived tabs working without disabling CSRF) ─
+Route::get('/csrf-token', function () {
+    return response()->json(['token' => csrf_token()], 200, [
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, private',
+        'Pragma' => 'no-cache',
+    ]);
+})->middleware('throttle:60,1,csrf')->name('csrf.token');
 
 // ── Nearby healthcare facilities ──────────────────────────────────────────────
 Route::get('/facilities', [FacilityController::class, 'index'])->name('facilities.index');
@@ -50,18 +63,5 @@ Route::get('/js/pharmasis-i18n.js', function () {
     abort(404);
 });
 
-// ── Environment Sync Route (Aman, dilindungi token) ──────────────────────────
-Route::get('/sync-env', function (\Illuminate\Http\Request $request) {
-    if ($request->query('token') !== 'pharmasis2026') {
-        abort(403, 'Unauthorized access.');
-    }
-
-    $result = \App\Services\EnvSyncService::sync(true);
-
-    return response()->json([
-        'status' => 'success',
-        'message' => 'Environment GROQ API keys berhasil disinkronkan ke .env!',
-        'details' => $result,
-        'timestamp' => now()->toIso8601String(),
-    ]);
-});
+// Note: The insecure /sync-env HTTP route with a static token has been removed.
+// Manage secrets and environment variables via server configuration or a secret manager.
