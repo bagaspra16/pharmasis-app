@@ -842,6 +842,27 @@
                         <li><a href="{{ route('interactions.index') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="nav_interactions">Check interactions</span></a></li>
                         <li><a href="{{ route('drugs.search') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="nav_browse">Browse medicines</span></a></li>
                     </ul>
+                    <h3 class="text-white/90 mt-8 mb-4 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_contact">Contact &amp; social</h3>
+                    <ul class="space-y-3 text-sm">
+                        <li>
+                            <a href="mailto:teampharmasis@gmail.com" class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 6 8-6"/></svg>
+                                <span dir="ltr" class="break-all">teampharmasis@gmail.com</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="https://www.instagram.com/pharmasis.ai/" target="_blank" rel="noopener noreferrer" class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none"/></svg>
+                                <span dir="ltr">Instagram · @pharmasis.ai</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="https://www.linkedin.com/company/pharmasis-ai/" target="_blank" rel="noopener noreferrer" class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 10v7M11.5 17v-7m0 3.5a3.5 3.5 0 0 1 7 0V17"/><circle cx="7.5" cy="7" r="0.75" fill="currentColor" stroke="none"/></svg>
+                                <span dir="ltr">LinkedIn · Pharmasis</span>
+                            </a>
+                        </li>
+                    </ul>
                 </div>
                 <div>
                     <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_disclaimer">Disclaimer</h3>
