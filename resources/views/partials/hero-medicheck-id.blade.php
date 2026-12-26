@@ -635,14 +635,15 @@
                             x-text="facilityPrefetchStatus.label"></span>
                     </div>
                 </div>
-                <div class="px-5 py-2.5 flex items-center justify-between border-t border-teal-100/60"
+                <div class="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-teal-100/60"
                     style="background:rgba(248,254,254,0.6);">
                     <span class="text-[10px] text-slate-400" data-i18n="concluding_wait">Processing clinical
                         evaluation...</span>
-                    <button type="button" @click="cancelAndReset()"
-                        class="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors px-3 py-1 rounded-full hover:bg-red-50">
-                        <span x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Batalkan' : 'Cancel'"></span>
-                    </button>
+                    <button type="button" @click="cancelAndReset()" data-cancel-assessment
+                            class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 hover:border-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700">
+                            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                            <span data-i18n="assessment_cancel_session">Cancel session</span>
+                        </button>
                 </div>
             </div>
 
@@ -654,7 +655,7 @@
                 x-transition:enter-end="opacity-100 translate-y-0">
 
                 {{-- Classification Badge + Title + Cancel/Reset --}}
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                     <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-white"
                         :style="mcData?.classification === 'medi_facts' ? 'background:linear-gradient(135deg,#0d9488,#0f766e)' : 'background:linear-gradient(135deg,#7c3aed,#6d28d9)'">
                         <template x-if="mcData?.classification === 'medi_facts'"><span data-i18n="mc_facts_badge">Medical Facts</span></template>
@@ -662,14 +663,11 @@
                     </span>
                     <p class="text-sm font-semibold text-slate-700 flex-1 leading-tight" x-text="mcData?.summary_title">
                     </p>
-                    <button type="button" @click="cancelAndReset()"
-                        class="text-slate-400 hover:text-red-600 transition-colors flex-shrink-0"
-                        title="Cancel & Start Over">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                    </button>
+                    <button type="button" @click="cancelAndReset()" data-cancel-assessment
+                            class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 hover:border-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700">
+                            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                            <span data-i18n="assessment_cancel_session">Cancel session</span>
+                        </button>
                 </div>
 
                 <template x-if="mcData?.medical_facts_payload">
@@ -714,11 +712,6 @@
                                 <span x-show="processingElapsed > 0"
                                     class="font-mono text-[11px] font-semibold text-teal-700"
                                     x-text="processingElapsed + 's'"></span>
-                                <button type="button" @click="cancelAndReset()"
-                                    class="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors px-3 py-1 rounded-full hover:bg-red-50">
-                                    <span
-                                        x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Batalkan' : 'Cancel'"></span>
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -845,6 +838,14 @@
             <div id="screening-panel" x-show="phase === 'questions' || phase === 'concluding'" x-cloak
                 class="mt-8 max-w-xl mx-auto text-left" x-transition:enter="transition ease-out duration-500"
                 x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+
+                <div class="mb-3 flex justify-start">
+                    <button type="button" @click="cancelAndReset()" data-cancel-assessment
+                            class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 hover:border-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700">
+                            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                            <span data-i18n="assessment_cancel_session">Cancel session</span>
+                        </button>
+                </div>
 
                 {{-- ── Preserved Medical Facts Brief for medi_combo during screening ── --}}
                 <template x-if="factsData?.medical_facts_payload">
@@ -1465,11 +1466,6 @@
                         <div class="px-5 py-2.5 flex items-center justify-between text-[10px] text-slate-400"
                             style="border-top: 1px solid rgba(62,174,177,0.1); background: rgba(248,254,254,0.6);">
                             <span data-i18n="concluding_wait">Processing your clinical evaluation in real time...</span>
-                            <button type="button" @click="cancelAndReset()"
-                                class="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors px-3 py-1 rounded-full hover:bg-red-50">
-                                <span
-                                    x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Batalkan' : 'Cancel'"></span>
-                            </button>
                         </div>
 
                     </div>{{-- /mc-concluding-card --}}
