@@ -54,12 +54,14 @@ class ClaimExtractor
         if (is_array($node)) {
             // Drug and interaction entries are claims as a whole: a dose means
             // nothing without the drug it belongs to.
-            if (!empty($node['name']) && (!empty($node['dose']) || !empty($node['frequency']))) {
+            if (!empty($node['name']) && (!empty($node['dose']) || !empty($node['frequency']) || isset($node['generic']) || isset($node['drug_class']) || isset($node['contraindications']))) {
                 $regimen = array_filter([$node['dose'] ?? null, $node['frequency'] ?? null, $node['duration'] ?? null], 'is_string');
-                $claims[] = [
-                    'text'     => trim($node['name'] . (empty($node['generic']) ? '' : " ({$node['generic']})") . ': ' . implode(', ', $regimen)),
-                    'critical' => true,
-                ];
+                if ($regimen) {
+                    $claims[] = [
+                        'text'     => trim($node['name'] . (empty($node['generic']) ? '' : " ({$node['generic']})") . ': ' . implode(', ', $regimen)),
+                        'critical' => true,
+                    ];
+                }
                 foreach ((array) ($node['contraindications'] ?? []) as $item) {
                     if (is_string($item) && trim($item) !== '') {
                         $claims[] = ['text' => "{$node['name']} contraindication: {$item}", 'critical' => true];

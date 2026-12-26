@@ -13,6 +13,7 @@
         @isset($contextReasonExpr) contextReason = {{ $contextReasonExpr }} || ''; @endisset
         @isset($prefetchExpr) prefetchedData = {{ $prefetchExpr }} || null; @endisset
         @isset($prefetchPromiseExpr) prefetchPromise = {{ $prefetchPromiseExpr }} || null; @endisset
+        if (mode === 'medicore' && typeof reportLocale === 'function') { lang = reportLocale(); fixedReportLocale = true; }
         autoStart();
     "
     class="rounded-3xl bg-white border border-slate-200 text-left"
@@ -28,7 +29,7 @@
         <div class="flex items-center gap-1.5 flex-shrink-0">
             <span x-show="point" x-cloak
                 class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border"
-                :class="point?.source === 'gps' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-teal-50 text-teal-800 border-teal-200'">
+                :class="point?.source === 'gps' && !point?.rough ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-teal-50 text-teal-800 border-teal-200'">
                 <span x-text="point?.source === 'gps' ? (point?.accuracy_m ? fill(l.gps_precision, { m: point.accuracy_m }) : l.my_location) : (point?.label || l.ip_location)"></span>
             </span>
             <button x-show="mode === 'medicore'" type="button" @click="useMyLocation(false)" :disabled="loading || locating"
@@ -39,10 +40,13 @@
         </div>
     </div>
 
+    <p x-show="mode === 'medicore' && point?.rough === 'ip'" class="text-xs leading-relaxed text-amber-800" x-text="fill(l.rough_ip, { km: point?.km || 10 })"></p>
+    <p x-show="mode === 'medicore' && point?.rough === 'device'" class="text-xs leading-relaxed text-amber-800" x-text="fill(l.rough_device, { km: point?.km || 2 })"></p>
+
     {{-- Emergency direct dial bar --}}
     <div class="rounded-xl bg-rose-50/80 border border-rose-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2" x-show="category === 'emergency'">
         <p class="text-xs sm:text-sm font-semibold text-rose-900" x-text="l.emergency_title"></p>
-        <a :href="'tel:' + number" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors"
+        <a x-show="knownNumber || numberCountry" :href="(knownNumber || numberCountry) ? 'tel:' + number : null" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-2 text-xs sm:text-sm font-bold text-white transition-colors"
             x-text="fill(l.call, { number })"></a>
     </div>
 

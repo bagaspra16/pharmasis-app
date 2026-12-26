@@ -27,7 +27,7 @@ class ResponseQuality
     }
 
     /** Writing rules appended to the generation prompt. Empty when off. */
-    public function rules(?array $triage = null): string
+    public function rules(?array $triage = null, string $role = 'patient'): string
     {
         if (!$this->isActive()) {
             return '';
@@ -35,12 +35,14 @@ class ResponseQuality
 
         $rules = "WRITING RULES (these override earlier instructions about tone or reassurance):\n"
             . "- Answer the person's actual concern first. No introduction.\n"
-            . "- Everyday words and short sentences. Explain any medical term you must use.\n"
+            . ($role === 'doctor'
+                ? "- Use precise clinical terminology for clinician-facing assessment and provisional workup. Do not imply a confirmed diagnosis or prescription.\n"
+                : "- Everyday words and short sentences. Explain any medical term you must use.\n")
             . "- Keep general facts, possible explanations and recommended actions apart. Word explanations about this person as 'may' or 'could'.\n"
             . "- Say what is unknown. Never state or imply a confirmed diagnosis.\n"
             . "- Do not explain symptoms by a condition, habit or exposure the person did not report or confirm.\n"
             . "- Never promise an outcome or tell them not to worry. Any opening sentence only acknowledges the concern.\n"
-            . "- Every list in the JSON must have 2 to 4 entries, even if the example shows one. Each entry is one sentence. Do not repeat points or add more than one disclaimer.";
+            . "- Keep lists concise, usually 2 to 4 entries only if supported. Empty lists are appropriate when there is no supported information; never invent or pad entries. Each prose entry is one sentence. Do not repeat points or add more than one disclaimer.";
 
         if ($triage) {
             $rules .= "\n- A separate safety check rated urgency as: {$triage['title']}. {$triage['meaning']} "
@@ -59,7 +61,7 @@ class ResponseQuality
      */
     public function apply(array $response, string $complaint, array $qa, string $lang, ?array $triage = null, bool $general = false): array
     {
-        $locale = $lang === 'id' ? 'id' : 'en';
+        $locale = \App\Services\LanguageDetector::resolve($lang, '');
         $l = trans('quality', [], $locale);
         $category = $triage['category'] ?? null;
         $cautious = in_array($category, ['urgent', 'unable_to_assess'], true) && ($response['mode'] ?? null) !== 'doctor';

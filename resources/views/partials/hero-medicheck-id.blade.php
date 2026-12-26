@@ -733,7 +733,7 @@
                 @include('partials.triage-card', ['expr' => 'mcData?.triage'])
                 <template x-if="phase === 'emergency' && mcData?.triage">
                     <div>
-                        @include('partials.facility-finder', ['mode' => 'medicore', 'category' => 'emergency', 'numberExpr' => 'mcData.triage.number', 'contextReasonExpr' => 'recommendedFacilityReason', 'prefetchExpr' => 'prefetchedFacilities', 'prefetchPromiseExpr' => '_facilityPrefetchPromise'])
+                        @include('partials.facility-finder', ['mode' => 'medicore', 'category' => 'emergency', 'numberExpr' => 'reportEmergencyContact()?.number || null', 'contextReasonExpr' => 'recommendedFacilityReason', 'prefetchExpr' => 'prefetchedFacilities', 'prefetchPromiseExpr' => '_facilityPrefetchPromise'])
                     </div>
                 </template>
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2.5">
@@ -769,67 +769,31 @@
                 class="w-full max-w-3xl mx-auto space-y-5 text-left relative z-20 focus:outline-none"
                 x-transition:enter="transition ease-out duration-300"
                 x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
-                <div>
-                    {{-- Raised Pharmasis Dossier Tab Ear --}}
-                    <div class="flex items-end">
-                        <div class="dossier-tab-ear active inline-flex items-center gap-2"
-                            style="border-color: rgba(190,18,60,0.35);">
-                            <span class="w-2 h-2 rounded-full bg-rose-700 flex-shrink-0"></span>
-                            <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-rose-800"
-                                data-i18n="mc_emergency_detected">Critical Triage Alert</span>
+                <article class="mc-emergency-sheet" :dir="reportLocale() === 'ar' ? 'rtl' : 'ltr'" role="alert">
+                    <header class="mc-emergency-heading">
+                        <div class="min-w-0 flex-1">
+                            <span class="mc-urgency-badge" data-level="emergency"><span class="mc-urgency-dot" data-level="emergency" aria-hidden="true"></span><span x-text="reportUrgency().label"></span></span>
+                            <h3 x-text="cleanEmergencyTitle"></h3>
+                            <p class="font-semibold" x-text="reportLabel('report_emergency_local_action','Contact local emergency services now. Do not wait for this app.')"></p>
                         </div>
+                        <a x-show="reportEmergencyContact()" :href="reportEmergencyContact() ? 'tel:' + reportEmergencyContact().number : null" class="mc-emergency-action">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5a2 2 0 012-2h3l2 5-2 2a14 14 0 006 6l2-2 5 2v3a2 2 0 01-2 2A16 16 0 013 5Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span x-text="reportLabel('report_emergency_call_action','Call emergency services') + ' · ' + (reportEmergencyContact()?.number || '') + ' (' + (reportEmergencyContact()?.country || '') + ')'"></span>
+                        </a>
+                    </header>
+                    <div class="mc-emergency-body">
+                        <p x-text="cleanEmergencyMessage"></p>
+                        <div x-show="(mcData?.emergency_alert?.actions || []).length">
+                            <h4 x-text="reportLabel('report_urgency','Urgency and next steps')"></h4>
+                            <ol><template x-for="(action,idx) in (mcData?.emergency_alert?.actions || [])" :key="idx"><li x-text="stripEmojis(action)"></li></template></ol>
+                        </div>
+                        <p x-show="firstPrompt || symptoms" class="text-sm"><strong x-text="reportLabel('result_symptoms_described','Symptoms described') + ': '"></strong><span x-text="firstPrompt || symptoms"></span></p>
                     </div>
-
-                    {{-- Pharmasis Glassmorphic Clinical Dossier Sheet --}}
-                    <section role="status" class="dossier-binder-sheet overflow-hidden"
-                        style="border-color: rgba(190,18,60,0.28); box-shadow: 0 20px 48px rgba(15,23,42,0.08), 0 1px 0 rgba(255,255,255,0.95) inset;">
-                        <div class="px-6 sm:px-8 pt-6 pb-5 border-b border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
-                            style="background: linear-gradient(135deg, rgba(255,241,242,0.55) 0%, rgba(255,255,255,0.92) 60%);">
-                            <div class="min-w-0 flex-1">
-                                <h3 class="font-display text-2xl sm:text-[1.85rem] text-ink-900 leading-tight tracking-tight"
-                                    x-text="cleanEmergencyTitle"></h3>
-                                <p x-show="firstPrompt || symptoms"
-                                    class="mt-2 border-l-2 border-primary/50 pl-3 text-xs text-ink-500 italic line-clamp-2"
-                                    x-text="firstPrompt || symptoms"></p>
-                            </div>
-                            <a :href="'tel:' + emergencyCallNumber"
-                                class="inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-sm font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98] flex-shrink-0"
-                                style="background: linear-gradient(135deg, #9f1239 0%, #881337 100%); box-shadow: 0 8px 22px rgba(159,18,57,0.28), 0 1px 0 rgba(255,255,255,0.2) inset;">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                                </svg>
-                                <span class="font-mono tracking-tight"
-                                    x-text="(window.PharmasisI18n ? window.PharmasisI18n.t('mc_emergency_call_119', 'Call Emergency Services') : 'Call Emergency Services') + ' · ' + emergencyCallNumber"></span>
-                            </a>
-                        </div>
-
-                        <div class="px-6 sm:px-8 py-5 space-y-5">
-                            <p class="text-sm sm:text-[15px] text-ink-800 leading-relaxed" x-text="cleanEmergencyMessage"></p>
-                            <div x-show="(mcData?.emergency_alert?.actions || []).length">
-                                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400 mb-2.5"
-                                    x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Protokol Langkah Segera' : 'Immediate Action Protocol'"></p>
-                                <ol class="divide-y divide-slate-100 border-y border-slate-100">
-                                    <template x-for="(action, idx) in (mcData?.emergency_alert?.actions || [])" :key="action">
-                                        <li class="py-3 flex items-baseline gap-3.5 text-sm text-ink-800">
-                                            <span class="font-mono text-[11px] font-semibold text-rose-700 flex-shrink-0"
-                                                x-text="String(idx + 1).padStart(2, '0')"></span>
-                                            <span class="leading-relaxed" x-text="stripEmojis(action)"></span>
-                                        </li>
-                                    </template>
-                                </ol>
-                            </div>
-                        </div>
-
-                        <div class="px-6 sm:px-8 py-3.5 bg-slate-50/60 border-t border-slate-100">
-                            <p class="text-[11px] text-ink-400 leading-relaxed" data-i18n="result_disclaimer">This report
-                                is for educational purposes only. Always consult a healthcare professional.</p>
-                        </div>
-                    </section>
-                </div>
+                    <footer class="mc-emergency-foot" x-text="reportLabel('report_document_notice','AI-assisted educational screening, not a diagnosis.')"></footer>
+                </article>
                 <template x-if="phase === 'emergency' && mcData && !mcData.triage">
                     <div>
-                        @include('partials.facility-finder', ['mode' => 'medicore', 'category' => 'emergency', 'numberExpr' => 'emergencyCallNumber', 'contextReasonExpr' => 'recommendedFacilityReason', 'prefetchExpr' => 'prefetchedFacilities', 'prefetchPromiseExpr' => '_facilityPrefetchPromise'])
+                        @include('partials.facility-finder', ['mode' => 'medicore', 'category' => 'emergency', 'numberExpr' => 'reportEmergencyContact()?.number || null', 'contextReasonExpr' => 'recommendedFacilityReason', 'prefetchExpr' => 'prefetchedFacilities', 'prefetchPromiseExpr' => '_facilityPrefetchPromise'])
                     </div>
                 </template>
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2.5">
@@ -864,7 +828,7 @@
 
 
             {{-- Error with explicit Retry option --}}
-            <div x-show="error" x-cloak role="alert" class="mt-4 bg-white border border-slate-200 text-slate-700 text-sm px-4 py-4 rounded-xl max-w-lg mx-auto text-left">
+            <div x-show="error && phase !== 'result'" x-cloak role="alert" class="mt-4 bg-white border border-slate-200 text-slate-700 text-sm px-4 py-4 rounded-xl max-w-lg mx-auto text-left">
                 <div class="flex items-start gap-3">
                     <svg aria-hidden="true" class="w-5 h-5 shrink-0 mt-0.5 text-teal-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="1.7" d="M12 11v5m0-8h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <div class="min-w-0 flex-1">
@@ -1520,717 +1484,605 @@
     {{-- ════════════════════ OUTPUT PAGE — CONCLUSION ══════════════════════════ --}}
     {{-- ═══════════════════════════════════════════════════════════════════════ --}}
     <section x-show="phase === 'result'" x-cloak id="medicheck-output-page"
-        x-transition:enter="transition ease-out duration-700" x-transition:enter-start="opacity-0 translate-y-6"
+        :lang="reportLocale()" :dir="reportLocale() === 'ar' ? 'rtl' : 'ltr'"
+        x-transition:enter="transition ease-out duration-500" x-transition:enter-start="opacity-0 translate-y-3"
         x-transition:enter-end="opacity-100 translate-y-0"
-        class="relative min-h-screen pt-24 sm:pt-28 pb-24 border-t border-slate-200"
-        style="background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 15%, #F8FAFC 100%); outline: none;">
+        class="relative min-h-screen pt-24 sm:pt-28 pb-24 border-t border-slate-200 mc-report-page">
 
-        {{-- ── Output Header Bar ── --}}
-        <div class="max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between flex-wrap gap-3">
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <a href="/" class="flex items-center gap-2 group">
-                    <img src="/images/icon.png" alt="Pharmasis" class="w-8 h-8 rounded-xl object-contain"
-                        style="box-shadow: 0 3px 10px rgba(13,148,136,0.25);" />
-                    <div class="leading-tight">
-                        <p class="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">Pharmasis
-                        </p>
-                        <p class="text-[10px] text-slate-400 font-medium">MediCheck AI</p>
-                    </div>
-                </a>
-                <span class="w-px h-7 bg-slate-200 mx-1"></span>
-                {{-- Switch perspective without repeating assessment --}}
-                <div role="group" aria-label="Switch Report Perspective"
-                    class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200">
-                    <button type="button" @click="switchPerspective('patient')"
-                        :disabled="perspectiveSwitching || analyzing" :aria-pressed="(!isDoctor).toString()"
-                        class="px-3 py-1 rounded-full text-[11px] font-semibold transition-all disabled:opacity-50"
-                        :class="!isDoctor ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
-                        data-i18n="result_report_health">Health Report</button>
-                    <button type="button" @click="switchPerspective('doctor')"
-                        :disabled="perspectiveSwitching || analyzing" :aria-pressed="(isDoctor).toString()"
-                        class="px-3 py-1 rounded-full text-[11px] font-semibold transition-all disabled:opacity-50 flex items-center gap-1"
-                        :class="isDoctor ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'">
-                        <span data-i18n="result_report_clinical">Clinical Report</span>
-                    </button>
+        <style>
+            #medicheck-output-page { background:#f7fcfc; color:#24363d; text-align:start; font-family:'Geist','Inter',system-ui,sans-serif; }
+            #medicheck-output-page .mc-report-shell { width:min(100%, 1070px); margin-inline:auto; padding-inline:18px; }
+            #medicheck-output-page .mc-report-toolbar { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:20px; }
+            #medicheck-output-page .mc-report-control { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+            #medicheck-output-page .mc-report-button { padding:10px 14px; min-height:44px; border:1px solid #d7e5e4; border-radius:9px; color:#24454d; font-size:.875rem; font-weight:600; background:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:background .18s ease,border-color .18s ease,box-shadow .18s ease; }
+            #medicheck-output-page .mc-report-button:hover { background:#edf7f5; border-color:#84b3b0; box-shadow:0 3px 10px rgba(20,85,89,.08); }
+            #medicheck-output-page .mc-report-button:focus-visible { outline:2px solid #247d80; outline-offset:3px; }
+            #medicheck-output-page .mc-report-button[aria-pressed=true], #medicheck-output-page .mc-report-primary { color:#fff; background:#226d73; border-color:#226d73; }
+            #medicheck-output-page .mc-report-button[aria-pressed=true]:hover, #medicheck-output-page .mc-report-primary:hover { background:#16535a; }
+            #medicheck-output-page .mc-report-button:disabled { opacity:.5; cursor:wait; }
+            #medicheck-output-page .mc-report-paper { background:white; border:1px solid #d3dedf; padding:clamp(22px,4.5vw,52px); box-shadow:0 14px 42px rgba(20,49,55,.065); overflow-wrap:anywhere; counter-reset:report-step; }
+            #medicheck-output-page .mc-report-heading { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:24px; border-block-end:1px solid #bacdcd; padding-block-end:20px; }
+            #medicheck-output-page .mc-report-brand { display:flex; gap:12px; align-items:center; }
+            #medicheck-output-page .mc-report-logo { position:relative; width:46px; height:46px; overflow:hidden; flex:none; direction:ltr; }
+            #medicheck-output-page .mc-report-logo img { position:absolute; width:95.2px; height:67.4px; max-width:none; object-fit:fill; left:-24.7px; top:-8px; }
+            #medicheck-output-page .mc-report-brand-name { font-family:'Instrument Serif',Georgia,serif; font-size:1.48rem; color:#17454b; line-height:1.08; font-weight:400; letter-spacing:-.015em; }
+            #medicheck-output-page .mc-report-brand-caption { color:#50666d; margin-top:4px; font-size:.775rem; line-height:1.3; }
+            #medicheck-output-page .mc-report-title { text-align:end; }
+            #medicheck-output-page .mc-report-title h2 { margin:0; font-family:'Instrument Serif',Georgia,serif; font-size:clamp(2.2rem,5.5vw,3.25rem); font-weight:400; color:#163941; line-height:1.05; letter-spacing:-.015em; }
+            #medicheck-output-page:lang(ar) .mc-report-title h2, #medicheck-output-page:lang(ja) .mc-report-title h2, #medicheck-output-page:lang(zh) .mc-report-title h2, #medicheck-output-page:lang(ko) .mc-report-title h2 { font-family:'Geist',system-ui,sans-serif; font-size:clamp(1.4rem,3vw,2rem); font-weight:650; line-height:1.25; }
+            #medicheck-output-page .mc-report-title p { margin-top:7px; color:#536971; font-size:.86rem; }
+            #medicheck-output-page .mc-report-notice { border-block-end:1px solid #dbe3e5; background:#fff; padding:14px 0 15px; margin-block:0; font-size:.86rem; line-height:1.55; color:#52666a; font-weight:500; }
+            #medicheck-output-page .mc-report-mode-switch { padding:4px; border:1px solid #dce9e8; border-radius:12px; background:#fff; gap:4px; }
+            #medicheck-output-page .mc-report-mode-switch .mc-report-button { border-color:transparent; min-height:40px; }
+            #medicheck-output-page .mc-report-mode-switch .mc-report-button[aria-pressed=true] { box-shadow:0 2px 8px rgba(15,82,86,.12); }
+            #medicheck-output-page .mc-report-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px 22px; padding-block:15px; border-block-end:1px solid #dbe3e5; }
+            #medicheck-output-page .mc-report-nav a { font-size:.83rem; line-height:1.42; color:#38777b; font-weight:600; text-decoration:none; border-block-end:1px solid transparent; }
+            #medicheck-output-page .mc-report-nav a:hover { border-block-end-color:#38777b; }
+            #medicheck-output-page .mc-report-nav a:focus-visible { outline:2px solid #247d80; outline-offset:3px; }
+            #medicheck-output-page .mc-report-section > h3::before,
+            #medicheck-output-page .mc-report-section > .mc-report-row > h3::before,
+            #medicheck-output-page .mc-report-section > .mc-report-urgent > h3::before { counter-increment:report-step; content:counter(report-step, decimal-leading-zero); font:600 .7rem/1.4 'Geist Mono','Geist',system-ui,sans-serif; color:#227579; background:#edf7f5; border-radius:5px; padding:3px 6px; margin-inline-end:10px; vertical-align:2px; letter-spacing:.02em; display:inline-block; }
+            #medicheck-output-page .mc-report-section.mc-report-key { padding-block:29px; }
+            #medicheck-output-page .mc-report-section.mc-report-key > h3, #medicheck-output-page .mc-report-section.mc-report-key > .mc-report-row > h3 { color:#267579; font-size:.84rem; font-weight:650; letter-spacing:.045em; }
+            #medicheck-output-page .mc-report-section.mc-report-key > h4 { font-family:'Instrument Serif',Georgia,serif; color:#193f48; font-size:clamp(1.62rem,4.2vw,2.30rem); line-height:1.12; font-weight:400; letter-spacing:-.01em; margin-block:10px 12px; }
+            #medicheck-output-page .mc-report-key > p:not(.mc-report-muted) { font-size:1.05rem; line-height:1.68; color:#284650; }
+            #medicheck-output-page:lang(ar) .mc-report-key > h4, #medicheck-output-page:lang(ja) .mc-report-key > h4, #medicheck-output-page:lang(zh) .mc-report-key > h4, #medicheck-output-page:lang(ko) .mc-report-key > h4 { font-family:'Geist',system-ui,sans-serif; font-size:clamp(1.25rem,3vw,1.65rem); font-weight:650; line-height:1.4; }
+            .mc-urgency-badge { display:inline-flex; align-items:center; gap:7px; border:1px solid currentColor; border-radius:7px; padding:5px 9px; font-weight:650; font-size:.78rem; line-height:1.35; }
+            .mc-urgency-badge[data-level=routine] { color:#245f49; background:#edf8f1; border-color:#badbc6; }
+            .mc-urgency-badge[data-level=unknown] { color:#785809; background:#fff8df; border-color:#e7d898; }
+            .mc-urgency-badge[data-level=urgent] { color:#974016; background:#fff2e8; border-color:#edc5ab; }
+            .mc-urgency-badge[data-level=emergency] { color:#9c2737; background:#fff1f2; border-color:#e6b7c0; }
+            .mc-urgency-dot { display:inline-block; width:9px; height:9px; border-radius:50%; flex:0 0 9px; background:#50625e; }
+            .mc-urgency-dot[data-level=routine] { background:#36865d; }
+            .mc-urgency-dot[data-level=unknown] { background:#d0a41b; }
+            .mc-urgency-dot[data-level=urgent] { background:#d26829; }
+            .mc-urgency-dot[data-level=emergency] { background:#bf3749; }
+            .mc-urgency-layout { display:flex; flex-direction:column; gap:16px; align-items:stretch; min-width:0; overflow-wrap:anywhere; }
+            .mc-impression-head { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; min-width:0; margin-bottom:8px; }
+            .mc-urgency-label { flex:0 1 auto; display:inline; font-size:.9rem; font-weight:650; line-height:1.4; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:5px; }
+            .mc-urgency-label[data-level=routine],.mc-urgency-guide li[data-level=routine] { color:#246447; }
+            .mc-urgency-label[data-level=unknown],.mc-urgency-guide li[data-level=unknown] { color:#765300; }
+            .mc-urgency-label[data-level=urgent],.mc-urgency-guide li[data-level=urgent] { color:#974016; }
+            .mc-urgency-label[data-level=emergency],.mc-urgency-guide li[data-level=emergency] { color:#a22638; }
+            .mc-urgency-guide li.mc-current { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+            #medicheck-output-page .mc-report-section .mc-urgency-guide .mc-urgency-scope { font-size:.73rem; color:#526b72; line-height:1.45; margin-top:10px; }
+            #medicheck-output-page .mc-report-section .mc-impression-meaning { margin-block:9px 3px; font-size:.89rem; font-weight:650; color:#315f60; letter-spacing:0; }
+            @media(max-width:640px) { .mc-urgency-label { font-size:.83rem; } }
+
+            .mc-urgency-context { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0 12px; }
+            .mc-urgency-caption { font-size:.75rem; color:#526b72; font-weight:600; }
+            #medicheck-output-page .mc-report-section .mc-impression-head>h4 { font-family:'Instrument Serif',Georgia,serif; color:#193f48; font-size:clamp(1.85rem,4.6vw,2.65rem); font-weight:400; line-height:1.13; letter-spacing:-.01em; margin:6px 0 8px; }
+            #medicheck-output-page:lang(ar) .mc-report-section .mc-impression-head>h4,#medicheck-output-page:lang(ja) .mc-report-section .mc-impression-head>h4,#medicheck-output-page:lang(zh) .mc-report-section .mc-impression-head>h4,#medicheck-output-page:lang(ko) .mc-report-section .mc-impression-head>h4 { font-family:'Geist',system-ui,sans-serif; font-size:clamp(1.45rem,3.5vw,1.95rem); font-weight:650; }
+            .mc-urgency-guide { padding:0 0 12px; border-block-end:1px solid #e3ecea; color:#334c50; min-width:0; }
+            .mc-urgency-guide h5 { font-size:.8rem; font-weight:650; color:#244e50; margin:0 0 6px; }
+            .mc-urgency-guide ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px 20px; align-items:center; }
+            .mc-urgency-guide li { display:flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; font-size:.79rem; line-height:1.42; }
+            .mc-urgency-guide li.mc-current { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+            .mc-urgency-guide li .mc-urgency-dot { width:8px; height:8px; flex-basis:8px; }
+            .mc-emergency-sheet { background:#fff; border:1px solid #e4dbdb; border-radius:16px; box-shadow:0 14px 38px #3b263b0d; overflow:hidden; text-align:start; }
+            .mc-emergency-heading { display:flex; flex-wrap:wrap; gap:16px; align-items:start; justify-content:space-between; padding:24px; border-bottom:1px solid #eddfe2; background:#fff7f7; }
+            .mc-emergency-heading h3 { font:400 clamp(1.8rem,4vw,2.45rem)/1.12 'Instrument Serif',Georgia,serif; color:#7e2635; margin:9px 0 7px; }
+            .mc-emergency-heading p,.mc-emergency-body p,.mc-emergency-body li { color:#35474a; line-height:1.55; font-size:.95rem; }
+            .mc-emergency-action { display:inline-flex; align-items:center; justify-content:center; gap:9px; padding:12px 16px; border-radius:9px; background:#9b283a; color:#fff; font-size:.9rem; font-weight:700; text-decoration:none; transition:background .15s; }
+            .mc-emergency-action:hover { background:#7b1e2e; color:#fff; }
+            .mc-emergency-action:focus-visible { outline:3px solid #db8793; outline-offset:3px; }
+            .mc-emergency-body { padding:20px 24px; display:grid; gap:16px; }
+            .mc-emergency-body h4 { color:#7e2635; font-size:.9rem; font-weight:700; margin-bottom:6px; }
+            .mc-emergency-body ol,.mc-emergency-body ul { padding-inline-start:1.3rem; margin:0; list-style:decimal; }
+            .mc-emergency-body ul { list-style:disc; }.mc-emergency-body li+li { margin-top:7px; }
+            .mc-emergency-foot { padding:14px 24px; border-top:1px solid #e8e1e1; color:#58696b; background:#fcfcfc; font-size:.8rem; line-height:1.5; }
+            @media(max-width:640px) { .mc-urgency-layout { gap:12px; } .mc-urgency-guide ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 12px; } .mc-urgency-guide li { font-size:.76rem; } .mc-emergency-heading,.mc-emergency-body { padding:17px; } }
+            #medicheck-output-page .mc-report-intake > p { color:#49616a; }
+            #medicheck-output-page .mc-report-section.mc-report-urgent:not(.mc-report-critical) > h3 { color:#226d73; }
+            #medicheck-output-page .mc-report-section.mc-report-urgent > p { font-weight:550; }
+            #medicheck-output-page .mc-report-notice p+p { margin-top:8px; }
+            #medicheck-output-page .mc-report-section { padding-block:24px; border-block-end:1px solid #dbe3e5; scroll-margin-top:110px; }
+            #medicheck-output-page .mc-report-section h3 { color:#173944; font-size:1.16rem; line-height:1.34; font-weight:650; margin-bottom:12px; letter-spacing:-.014em; }
+            #medicheck-output-page .mc-report-section h4 { color:#284a51; font-size:.965rem; line-height:1.4; font-weight:650; margin-block:10px 7px; }
+            #medicheck-output-page .mc-report-section p, #medicheck-output-page .mc-report-list { font-size:.99rem; line-height:1.68; color:#2d444b; }
+            #medicheck-output-page .mc-report-clinical .mc-report-section p, #medicheck-output-page .mc-report-clinical .mc-report-list { font-size:.935rem; line-height:1.65; }
+            #medicheck-output-page .mc-report-section .mc-report-muted { font-size:.825rem; color:#526b72; line-height:1.55; }
+            #medicheck-output-page .mc-report-section p+p { margin-top:9px; }
+            #medicheck-output-page .mc-report-list { list-style:disc; padding-inline-start:1.3rem; margin-block:8px; }
+            #medicheck-output-page ol.mc-report-list { list-style:decimal; }
+            #medicheck-output-page .mc-report-list li+li { margin-top:7px; }
+            #medicheck-output-page .mc-report-urgent { color:#2d444b; }
+            #medicheck-output-page .mc-report-critical h3 { color:#812b36!important; }
+            #medicheck-output-page .mc-report-urgent h3, #medicheck-output-page .mc-report-urgent p { color:inherit; }
+            #medicheck-output-page .mc-report-differential { list-style:none; margin:0; padding:0; }
+            #medicheck-output-page .mc-report-differential li { border-block-start:1px solid #dce4e5; padding-block:12px; }
+            #medicheck-output-page .mc-report-differential h4 { margin:0; }
+            #medicheck-output-page .mc-report-row { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 18px; }
+            #medicheck-output-page .mc-report-table { width:100%; border-collapse:collapse; text-align:start; table-layout:fixed; font-size:.875rem; }
+            #medicheck-output-page .mc-report-table th, #medicheck-output-page .mc-report-table td { padding:10px 11px; border-block-end:1px solid #dce4e5; text-align:start; vertical-align:top; overflow-wrap:anywhere; }
+            #medicheck-output-page .mc-report-table th { color:#163b45; background:#edf3f4; font-weight:650; }
+            #medicheck-output-page .mc-report-link { color:#17666c; font-size:.9rem; text-decoration:underline; text-underline-offset:3px; font-weight:600; }
+            #medicheck-output-page .mc-report-link:focus-visible { outline:2px solid #247d80; }
+            #medicheck-output-page .mc-drug-list { list-style:none; padding:0; margin:12px 0 0; }
+            #medicheck-output-page .mc-drug-list>li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:start; padding:14px 0; border-bottom:1px solid #e0e9e8; }
+            #medicheck-output-page .mc-drug-index { display:grid; place-items:center; width:32px; height:32px; border:1px solid #d4e6e3; color:#246c68; background:#f4faf8; font-size:.76rem; font-weight:650; border-radius:8px; font-variant-numeric:tabular-nums; }
+            #medicheck-output-page .mc-drug-action { display:inline-flex; align-items:center; gap:7px; border:1px solid #d4e6e3; background:#f4faf8; color:#205f5b; border-radius:8px; padding:8px 12px; font-size:.82rem; font-weight:650; line-height:1.25; transition:background .18s,border-color .18s; }
+            #medicheck-output-page .mc-drug-action:hover { background:#e7f4ee; border-color:#9cbfb5; }
+            #medicheck-output-page .mc-drug-action:focus-visible { outline:2px solid #247d80; outline-offset:2px; }
+            @media(max-width:560px) { #medicheck-output-page .mc-drug-list>li { grid-template-columns:auto minmax(0,1fr); gap:9px; } #medicheck-output-page .mc-drug-action { grid-column:2; justify-self:start; } }
+            .mc-drug-drawer { direction:inherit; color:#243d40; }
+            .mc-drug-drawer .mc-drug-field { padding:12px 0; border-top:1px solid #e0e9e8; }
+            .mc-drug-drawer .mc-drug-field h4 { font-size:.82rem; font-weight:700; color:#23685e; margin:0 0 5px; letter-spacing:-.01em; }
+            .mc-drug-drawer .mc-drug-field p,.mc-drug-drawer .mc-drug-field li { font-size:.875rem; line-height:1.55; color:#243d40; }
+            .mc-drug-drawer .mc-drug-field ul { list-style:disc; padding-inline-start:1.2rem; margin:5px 0 0; }
+            .mc-drug-drawer .mc-drug-field li+li { margin-top:4px; }
+            .mc-drug-drawer .mc-drug-caution h4 { color:#805c16; }
+            .mc-drug-drawer .mc-drug-critical h4 { color:#963c37; }
+            .mc-drug-drawer .mc-drug-select { width:100%; padding:9px 12px; border:1px solid #cddfdb; border-radius:8px; background:#f4faf8; color:#214b44; font-size:.875rem; font-weight:600; }
+            .mc-drug-drawer .mc-drug-select:focus-visible { outline:2px solid #247d80; outline-offset:2px; }
+
+            #medicheck-output-page .mc-report-evidence > section { margin-top:14px!important; border-radius:0!important; box-shadow:none!important; border:0!important; border-block-end:1px solid #dbe3e5!important; padding:16px 0!important; background:none!important; }
+            #medicheck-output-page .mc-report-evidence h3 { font-size:1.08rem!important; color:#173944!important; font-weight:700!important; }
+            #medicheck-output-page .mc-report-evidence p, #medicheck-output-page .mc-report-evidence li, #medicheck-output-page .mc-report-evidence button { font-size:.9rem!important; line-height:1.55!important; }
+            #medicheck-output-page .mc-report-evidence p[role=status], #medicheck-output-page .mc-report-evidence p.bg-red-50 { font-weight:600!important; background:none!important; color:#334b54!important; border:0!important; padding:8px 0!important; border-radius:0!important; }
+            #medicheck-output-page .mc-report-source-section .mc-report-citation { border-block-start:1px solid #e0e7e7; padding-block-start:9px; }
+            #medicheck-output-page .mc-report-reference-list { list-style:none; margin:0; padding:0; }
+            #medicheck-output-page .mc-report-reference-list li { padding:8px 0; border-block-end:1px solid #e0e7e7; }
+            #medicheck-output-page .mc-report-evidence-scope { border-block:1px solid #dbe3e5; padding-block:10px; margin-block:16px; }
+            #medicheck-output-page .mc-report-evidence-scope p+p { margin-top:4px; }
+            #medicheck-output-page .mc-report-actions .mc-report-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+            #medicheck-output-page .mc-report-action-icon { width:17px; height:17px; flex:none; }
+            #medicheck-output-page .mc-report-transcript summary, #medicheck-output-page .mc-report-transcript button { text-align:start; color:#173944; font-weight:650; width:100%; justify-content:space-between; }
+            #medicheck-output-page .mc-report-transcript dl { font-size:.88rem; line-height:1.65; margin-block:14px; }
+            #medicheck-output-page .mc-report-transcript dt { font-weight:650; margin-top:12px; color:#193843; }
+            #medicheck-output-page .mc-report-transcript dd { margin:0; color:#415b62; }
+            #medicheck-output-page .mc-report-footer { padding-block-start:22px; display:flex; gap:14px; align-items:center; }
+            #medicheck-output-page .mc-report-footer p { font-size:.84rem; color:#415c62; line-height:1.5; margin:0; }
+            #medicheck-output-page .mc-report-footer strong { color:#173944; }
+            #medicheck-output-page .mc-report-actions { display:flex; flex-wrap:wrap; gap:10px; margin-block:16px 32px; justify-content:flex-end; }
+            #medicheck-output-page .mc-report-error { background:#fff5f0; border-inline-start:3px solid #9c4a2a; padding:11px 14px; color:#753b20; font-weight:550; margin-block:8px 14px; font-size:.875rem; }
+            #medicheck-output-page .mc-facts-paper { border:1px solid #dce9e5; border-radius:24px; background:linear-gradient(145deg,rgba(241,252,247,.9),rgba(255,255,255,.96) 45%,#fff); box-shadow:0 18px 64px rgba(27,89,81,.09); padding:clamp(18px,4.5vw,45px); }
+            #medicheck-output-page .mc-facts-paper .mc-report-heading { border-bottom:0; padding-bottom:14px; }
+            #medicheck-output-page .mc-facts-paper .mc-report-title h2 { color:#194d46; }
+            #medicheck-output-page .mc-facts-paper .mc-report-notice { background:transparent; border-bottom:0; padding:8px 0 14px; }
+            #medicheck-output-page .mc-facts-answer { position:relative; isolation:isolate; border:1px solid rgba(255,255,255,.95); border-radius:22px; padding:clamp(20px,4.5vw,40px); background:linear-gradient(130deg,rgba(255,255,255,.86),rgba(229,247,239,.77)); box-shadow:0 10px 30px #31685d13,inset 0 0 0 1px #d2ede2; overflow:hidden; backdrop-filter:blur(16px); }
+            #medicheck-output-page .mc-facts-answer::before { content:""; position:absolute; inset:0; z-index:-1; opacity:.7; background:repeating-radial-gradient(ellipse at 100% 2%,transparent 0 28px,rgba(43,136,122,.08) 29px 30px,transparent 31px 58px); pointer-events:none; }
+            #medicheck-output-page .mc-facts-question { padding-block:10px 22px; }
+            #medicheck-output-page .mc-facts-kicker { font-size:.79rem; color:#2e7469; font-weight:650; letter-spacing:.035em; margin:0 0 9px; }
+            #medicheck-output-page .mc-facts-question p { font-size:1rem; color:#2d4745; line-height:1.6; margin:0; white-space:pre-line; }
+            #medicheck-output-page .mc-facts-topic { font-family:'Instrument Serif',Georgia,serif; font-size:clamp(2.2rem,5vw,3.5rem); line-height:1.02; font-weight:400; letter-spacing:-.025em;color:#16483f;margin:3px 0 19px; overflow-wrap:anywhere; }
+            #medicheck-output-page:lang(ar) .mc-facts-topic,#medicheck-output-page:lang(ja) .mc-facts-topic,#medicheck-output-page:lang(zh) .mc-facts-topic,#medicheck-output-page:lang(ko) .mc-facts-topic { font-family:'Geist',system-ui,sans-serif;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.25;font-weight:650; }
+            #medicheck-output-page .mc-facts-direct { color:#25453f;font-size:clamp(1rem,2vw,1.16rem);line-height:1.7;font-weight:500;white-space:pre-line; }
+            #medicheck-output-page .mc-facts-points { padding:25px 0 10px; }
+            #medicheck-output-page .mc-facts-points h3 { color:#194d46;font-size:1.25rem;letter-spacing:-.025em;font-weight:650;margin:0 0 8px; }
+            #medicheck-output-page .mc-facts-points ol { list-style:none;margin:0;padding:0; }
+            #medicheck-output-page .mc-facts-points li { display:grid;grid-template-columns:40px minmax(0,1fr);gap:13px;padding:19px 0;border-bottom:1px solid #dfebe6; }
+            #medicheck-output-page .mc-facts-num { font-family:'Instrument Serif',Georgia,serif;color:#277d70;font-size:1.8rem;line-height:1; }
+            #medicheck-output-page .mc-facts-points h4 { color:#1f514a;font-size:1.07rem;line-height:1.4;font-weight:650;margin:0 0 6px; }
+            #medicheck-output-page .mc-facts-points li p { color:#354d49;font-size:.97rem;line-height:1.65;white-space:pre-line; }
+            #medicheck-output-page .mc-facts-paper .mc-report-section { border-bottom-color:#dfebe6; }
+            #medicheck-output-page .mc-facts-paper .mc-report-footer { border-top:1px solid #dfebe6; }
+            #medicheck-output-page .mc-facts-share-btn { background:#1e7569;color:white;border-color:#1e7569; }
+            #medicheck-output-page .mc-facts-share-btn:hover { background:#155b51; }
+            .mc-facts-share-overlay { position:fixed;inset:0;z-index:115;background:#0d302c80;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); }
+            .mc-facts-share-modal { box-sizing:border-box;min-width:0;max-width:600px;width:100%;max-height:min(90dvh,calc(100dvh - 28px));overflow:auto;overscroll-behavior:contain;background:#f8fdfb;border:1px solid #dcebe6;border-radius:20px;padding:20px;box-shadow:0 18px 60px #173f4240;color:#24413c; }
+            .mc-facts-share-modal header { display:flex;justify-content:space-between;align-items:center;gap:10px; }
+            .mc-facts-share-modal h3 { font-size:1.2rem;font-weight:650;color:#174c43;min-width:0;overflow-wrap:anywhere; }
+            .mc-facts-share-modal .mc-share-preview-image { width:100%;max-height:54dvh;object-fit:contain;display:block;margin:14px 0;background:#e6f6ef;border-radius:12px; }
+            .mc-facts-share-modal .mc-share-actions { display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end; }
+            .mc-facts-share-modal .mc-report-button { min-height:44px;min-width:0;white-space:normal;touch-action:manipulation; } .mc-facts-share-modal .mc-report-button span { overflow-wrap:anywhere; } .mc-facts-share-modal header .mc-report-button { flex-shrink:0;min-width:44px; }
+            .mc-share-platforms { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+            .mc-platform-button { touch-action:manipulation;display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px; border:1px solid #d7e7e1; border-radius:12px; background:#fff; transition:background .18s,border-color .18s,transform .18s; }
+            .mc-platform-button:hover { background:#eef8f5; border-color:#a5cfc4; transform:translateY(-1px); }
+            .mc-platform-button:focus-visible { outline:2px solid #247d80; outline-offset:2px; }
+            .mc-platform-button:disabled { opacity:.45; cursor:default; }
+            .mc-platform-icon { width:24px; height:24px; background:var(--platform-color); mask:var(--platform-icon) center/contain no-repeat; -webkit-mask:var(--platform-icon) center/contain no-repeat; }
+
+            @media(max-width:560px) { #medicheck-output-page .mc-facts-paper { border-radius:16px;padding:18px 14px; } #medicheck-output-page .mc-facts-answer { border-radius:16px;padding:20px 15px; } #medicheck-output-page .mc-facts-points li { grid-template-columns:30px minmax(0,1fr);gap:10px; } .mc-facts-share-modal { padding:16px; } .mc-facts-share-modal .mc-share-actions button { flex:1 1 130px;min-width:0; } }
+            @media (max-width:560px) {
+                #medicheck-output-page .mc-report-shell { padding-inline:10px; }
+                #medicheck-output-page .mc-report-paper { padding:20px 15px; }
+                #medicheck-output-page .mc-report-title { text-align:start; }
+                #medicheck-output-page .mc-report-heading { gap:18px; }
+                #medicheck-output-page .mc-report-table th, #medicheck-output-page .mc-report-table td { padding:8px 6px; }
+                #medicheck-output-page .mc-report-actions { justify-content:stretch; }
+                #medicheck-output-page .mc-report-actions button { flex:1 1 40%; }
+            }
+        </style>
+
+        <div class="mc-report-shell">
+            <div class="mc-report-toolbar">
+                <div role="group" :aria-label="reportLabel('report_perspective', 'Report perspective')" class="mc-report-control mc-report-mode-switch">
+                    <button type="button" @click="switchPerspective('patient')" :disabled="perspectiveSwitching || analyzing"
+                        :aria-pressed="(!isDoctor).toString()" class="mc-report-button"
+                        ><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.7A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z"/><path d="M8 13h2l1-2 2 4 1-2h2"/></svg><span x-text="reportLabel('result_report_health', 'Health Report')"></span></button>
+                    <button type="button" @click="switchPerspective('doctor')" :disabled="perspectiveSwitching || analyzing"
+                        :aria-pressed="isDoctor.toString()" class="mc-report-button"
+                        ><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="18" x="5" y="3" rx="2"/><path d="M9 9h6m-3-3v6M8 15h8m-8 3h6"/></svg><span x-text="reportLabel('result_report_clinical', 'Clinical Report')"></span></button>
                 </div>
-                <span x-show="perspectiveSwitching" x-cloak
-                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700">
-                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
-                        </circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z">
-                        </path>
-                    </svg>
-                    <span
-                        x-text="(window.PharmasisI18n?.getLanguage() === 'id') ? 'Menyusun tampilan...' : 'Switching view...'"></span>
-                </span>
+                <div class="mc-report-control">
+                    <span x-show="isKioskMode" class="text-xs font-semibold text-amber-800" x-text="reportLabel('report_kiosk_mode','Kiosk mode')"></span>
+                    <button x-show="questions.length > 0 && dossierClassification !== 'medi_facts'" type="button" @click="editAnswersFromResult()"
+                        class="mc-report-button" ><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7"/><path d="m11 14 2.5-.5 7-7-2-2-7 7L11 14Z"/></svg><span x-text="reportLabel('result_edit_answers', 'Edit Answers')"></span></button>
+                    <button type="button" @click="startFreshAssessment()" class="mc-report-button"
+                        ><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span x-text="reportLabel('result_new_analysis', 'New Analysis')"></span></button>
+                </div>
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full"
-                    :class="dossierClassification === 'medi_facts' ? 'bg-teal-100 text-teal-800' : (dossierClassification === 'medi_combo' ? 'bg-violet-100 text-violet-800' : 'bg-sky-100 text-sky-800')"
-                    x-text="dossierClassification === 'medi_facts' ? 'MediFacts' : (dossierClassification === 'medi_combo' ? 'MediCombo' : 'MediCheck')"></span>
-                <span x-show="isKioskMode" x-cloak
-                    class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
-                    Kiosk Mode
-                </span>
-                <button x-show="questions.length > 0 && dossierClassification !== 'medi_facts'" type="button"
-                    @click="editAnswersFromResult()"
-                    class="flex items-center gap-1.5 text-[11px] font-semibold px-4 py-2 rounded-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition-all active:scale-95">
-                    <span data-i18n="result_edit_answers">Edit Answers</span>
-                </button>
-                <button @click="startFreshAssessment()"
-                    class="flex items-center gap-1.5 text-[11px] font-semibold px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all active:scale-95">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    <span data-i18n="result_new_analysis">New Analysis</span>
-                </button>
-            </div>
-        </div>
+            <p x-show="perspectiveSwitching" x-cloak aria-live="polite" class="mc-report-error"
+                x-text="reportLabel('report_perspective_switching', 'Preparing the other report view…')"></p>
+            <p x-show="reportPerspectiveError" x-cloak role="alert" class="mc-report-error" x-text="reportPerspectiveError"></p>
 
-        {{-- Perspective Switching Progress Banner --}}
-        <div x-show="perspectiveSwitching" x-cloak aria-live="polite" class="max-w-5xl mx-auto px-4 mt-3">
-            <div class="rounded-2xl overflow-hidden bg-white/95 border border-teal-200 shadow-sm">
-                <div class="relative h-1 w-full bg-teal-100 overflow-hidden">
-                    <div
-                        class="absolute inset-y-0 w-1/2 bg-gradient-to-r from-teal-500 via-emerald-400 to-teal-500 mc-progress-indeterminate">
+            <article id="medicheck-report-document" class="mc-report-paper" :class="{'mc-report-clinical': isDoctor, 'mc-facts-paper': dossierClassification === 'medi_facts'}" :aria-busy="perspectiveSwitching.toString()">
+                <header class="mc-report-heading">
+                    <a href="https://pharmasis.biz.id/" class="mc-report-brand">
+                        <span class="mc-report-logo"><img src="{{ asset('images/icon.png') }}" alt="Pharmasis" /></span>
+                        <span>
+                            <span class="mc-report-brand-name block">Pharmasis</span>
+                            <span class="mc-report-brand-caption block" x-text="dossierClassification === 'medi_facts' ? 'MediFacts' : (dossierClassification === 'medi_combo' ? 'MediCombo' : 'MediCheck')"></span>
+                        </span>
+                    </a>
+                    <div class="mc-report-title">
+                        <h2 x-text="dossierClassification === 'medi_facts' ? 'MediFacts' : (isDoctor ? reportLabel('result_report_clinical', 'Clinical Report') : reportLabel('result_report_health', 'Health Report'))"></h2>
+                        <p x-text="dossierClassification === 'medi_facts' ? reportLabel('report_facts_brief','Medical information summary') : reportLabel('report_generated_label', 'AI-assisted pre-consultation summary')"></p>
                     </div>
-                </div>
-                <div class="px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-teal-900">
-                    <div class="flex items-center gap-2">
-                        <svg class="w-4 h-4 text-teal-700 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                            <path class="opacity-75" fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
-                        <span class="font-semibold"
-                            x-text="isDoctor
-                                ? ((window.PharmasisI18n?.getLanguage() === 'id') ? 'Menyusun Laporan Kesehatan pasien tanpa mengulang skrining...' : 'Preparing patient Health Report without repeating screening...')
-                                : ((window.PharmasisI18n?.getLanguage() === 'id') ? 'Menyusun Laporan Klinis profesional tanpa mengulang skrining...' : 'Preparing professional Clinical Report without repeating screening...')"></span>
-                    </div>
-                    <span x-show="processingElapsed > 0" class="font-mono text-[11px] font-semibold text-teal-700"
-                        x-text="processingElapsed + 's'"></span>
-                </div>
-            </div>
-        </div>
+                </header>
 
-        <div class="max-w-5xl mx-auto px-4 py-8 space-y-6 transition-opacity duration-200"
-            :class="perspectiveSwitching ? 'opacity-50 pointer-events-none' : ''">
+                <aside role="note" class="mc-report-notice">
+                    <p x-text="dossierClassification === 'medi_facts' ? reportLabel('facts_educational_notice','AI-assisted educational information, not a diagnosis or prescription.') : reportLabel('report_document_notice', 'AI-assisted pre-consultation information, not a diagnosis, prescription, or validated medical record. Confirm the findings with a licensed healthcare professional.')"></p>
+                    <p x-show="isDoctor" x-text="reportLabel('report_clinician_notice', 'Professional review is required. Verify findings, drug selection, dosing, allergies and contraindications independently before acting.')"></p>
+                    <p class="font-semibold text-slate-700" x-show="dossierClassification === 'medi_facts' ? factsEvidenceNotice() : reportEvidenceNotice(conclusion?.evidence)" x-text="dossierClassification === 'medi_facts' ? factsEvidenceNotice() : reportEvidenceNotice(conclusion?.evidence)"></p>
+                </aside>
 
-            {{-- ══ BAND 1: URGENCY & IMMEDIATE ACTION (Clinical-First Hierarchy #1) ══ --}}
-            @include('partials.triage-card', ['expr' => 'conclusion?.triage'])
+                <nav x-show="conclusion && dossierClassification !== 'medi_facts'" class="mc-report-nav" :aria-label="isDoctor ? reportLabel('result_report_clinical','Clinical report') : reportLabel('result_report_health','Health report')">
+                    <a x-show="!isDoctor && (result?.symptoms || firstPrompt)" href="#mc-report-input" x-text="reportLabel('result_symptoms_described','The symptoms you described')"></a>
+                    <a x-show="!isDoctor && (conclusion?.assumed_condition?.name || conclusion?.reassurance || conclusion?.assumed_condition?.plain_explanation)" href="#mc-report-impression" x-text="reportLabel('result_likely_condition','Possible explanation')"></a>
+                    <a x-show="!isDoctor && conclusion?.when_to_seek_care" href="#mc-report-care" x-text="reportLabel('result_seek_care_title','When to seek medical care')"></a>
+                    <a x-show="isDoctor && (conclusion?.clinical_summary || conclusion?.icd10)" href="#mc-report-summary" x-text="reportLabel('result_summary_title','Clinical summary')"></a>
+                    <a x-show="isDoctor && conclusion?.differential?.length" href="#mc-report-differential" x-text="reportLabel('result_differential_title','Differential diagnosis')"></a>
+                    <a x-show="isDoctor && conclusion?.workup?.length" href="#mc-report-workup" x-text="reportLabel('mc_workup','Diagnostic workup')"></a>
+                </nav>
 
-            {{-- ══ BAND 2: CLINICIAN REFERENCE GUARDRAIL (Doctor mode only) ══ --}}
-            <template x-if="isDoctor && conclusion">
-                <div
-                    class="rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-3 flex items-start gap-2.5 text-left">
-                    <span class="text-sm font-black text-amber-700 mt-0.5">Rx</span>
-                    <p class="text-xs text-amber-900 leading-relaxed" data-i18n="dossier_clinician_caution">
-                        <strong>Clinician Reference Material:</strong> Structured summary for healthcare professionals.
-                        Verify drug selection, dosing, allergies, and contraindications against clinical guidelines
-                        before prescribing. Not personal medical instructions.
-                    </p>
-                </div>
-            </template>
+                {{-- Clinical safety information is deliberately first. --}}
+                <template x-for="t in [conclusion?.triage].filter(Boolean)" :key="t.category + t.title">
+                    <section role="status" class="mc-report-section" :class="{'mc-report-urgent': t.category === 'urgent' || t.category === 'emergency', 'mc-report-critical':t.category === 'emergency'}">
+                        <p class="mc-report-muted" x-text="t.labels?.heading"></p>
+                        <div class="mc-report-row">
+                            <h3 x-text="t.title"></h3>
+                            <span class="mc-urgency-badge" :data-level="reportUrgency().level"><span class="mc-urgency-dot" :data-level="reportUrgency().level" aria-hidden="true"></span><span x-text="reportUrgency().label"></span></span>
+                        </div>
+                        <p x-show="!t.reviewed" class="font-semibold" x-text="t.labels?.unreviewed"></p>
+                        <p x-text="t.meaning"></p>
+                        <p x-show="t.category === 'emergency'" class="font-semibold" x-text="reportLabel('report_emergency_local_action','Contact local emergency services now; do not wait for this app.')"></p>
+                        <a x-show="t.category === 'emergency' && reportEmergencyContact()" :href="reportEmergencyContact() ? 'tel:' + reportEmergencyContact().number : null" class="mc-emergency-action mt-3" x-text="reportLabel('report_emergency_call_action','Call emergency services') + ' · ' + (reportEmergencyContact()?.number || '') + ' (' + (reportEmergencyContact()?.country || '') + ')'"></a>
+                        <div x-show="t.next_steps?.length">
+                            <h4 x-text="t.labels?.steps"></h4>
+                            <ol class="mc-report-list"><template x-for="(step, idx) in (t.next_steps || [])" :key="idx"><li x-text="step"></li></template></ol>
+                        </div>
+                        <div x-show="t.reasons?.length">
+                            <h4 x-text="t.labels?.why"></h4>
+                            <ul class="mc-report-list"><template x-for="(reason, idx) in (t.reasons || [])" :key="idx"><li x-text="reason"></li></template></ul>
+                        </div>
+                        <div x-show="t.missing?.length">
+                            <h4 x-text="t.labels?.unknown"></h4>
+                            <ul class="mc-report-list"><template x-for="(gap, idx) in (t.missing || [])" :key="idx"><li x-text="gap"></li></template></ul>
+                        </div>
+                        <p x-show="t.watch_for" class="font-semibold" x-text="t.watch_for"></p>
+                        <div x-show="t.sources?.length">
+                            <h4 x-text="t.labels?.basis"></h4>
+                            <ul class="mc-report-list"><template x-for="s in (t.sources || [])" :key="s.url"><li><a :href="s.url" target="_blank" rel="noopener noreferrer" class="mc-report-link" x-text="s.title"></a></li></template></ul>
+                        </div>
+                        <p class="mc-report-muted" x-text="t.labels?.not_diagnosis"></p>
+                    </section>
+                </template>
 
-            {{-- ══ BAND 3: PURE MEDIFACTS PRIMARY DOSSIER (when classification === medi_facts) ══ --}}
-            <template x-if="dossierClassification === 'medi_facts' && factsData">
-                <div class="space-y-6 text-left">
-                    {{-- Primary Medical Facts Overview --}}
-                    <template x-if="factsData.medical_facts_payload">
-                        <div class="glass-card rounded-3xl overflow-hidden">
-                            <div class="px-6 py-5"
-                                style="background:linear-gradient(135deg,rgba(62,174,177,0.08),rgba(97,186,202,0.05)); border-bottom:1px solid rgba(62,174,177,0.12);">
-                                <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-                                    <span class="text-[11px] font-bold text-primary uppercase tracking-widest"
-                                        data-i18n="mc_facts_badge">Medical Facts</span>
-                                    <span x-show="factsData.confidence_score"
-                                        class="text-[10px] font-semibold text-slate-500"
-                                        x-text="`Match confidence: ${Math.round((factsData.confidence_score || 0) * 100)}%`"></span>
+                {{-- Patient report: everyday language and next-step guidance. --}}
+                <template x-if="!isDoctor && conclusion && dossierClassification !== 'medi_facts'">
+                    <div>
+                        <section id="mc-report-input" class="mc-report-section mc-report-intake" x-show="result?.symptoms || firstPrompt">
+                            <h3 x-text="reportLabel('result_symptoms_described', 'The symptoms you described')"></h3>
+                            <p x-text="result?.symptoms || firstPrompt"></p>
+                        </section>
+                        <section id="mc-report-impression" class="mc-report-section mc-report-key" x-show="conclusion.assumed_condition?.name || conclusion.reassurance || conclusion.assumed_condition?.plain_explanation">
+                            <h3 x-text="reportLabel('result_likely_condition', 'Possible explanation')"></h3>
+                            <p x-show="conclusion.quality?.labels?.possibility" class="mc-report-muted" x-text="conclusion.quality?.labels?.possibility"></p>
+                            <div class="mc-urgency-layout">
+                                @include('partials.report-urgency-legend')
+                                <div class="mc-impression-main">
+                                    <div class="mc-impression-head">
+                                        <h4 x-show="conclusion.assumed_condition?.name" x-text="reportSafeGeneratedText(conclusion.assumed_condition?.name)"></h4>
+                                        @include('partials.report-urgency-badge')
+                                    </div>
+                                    <h5 class="mc-impression-meaning" x-show="conclusion.assumed_condition?.plain_explanation" x-text="reportLabel('report_impression_meaning','What this may mean')"></h5>
+                                    <p x-show="conclusion.assumed_condition?.plain_explanation" x-text="reportSafeGeneratedText(conclusion.assumed_condition?.plain_explanation)"></p>
+                                    <p x-show="conclusion.reassurance && conclusion.reassurance !== conclusion.assumed_condition?.plain_explanation" x-text="reportSafeGeneratedText(conclusion.reassurance)"></p>
                                 </div>
-                                <h3 class="text-xl font-bold text-slate-800 mb-2"
-                                    x-text="factsData.summary_title || result?.symptoms"></h3>
-                                <p class="text-sm text-slate-700 leading-relaxed"
-                                    x-text="factsData.medical_facts_payload.core_explanation"></p>
                             </div>
-                            <template x-if="factsData.medical_facts_payload.key_points?.length">
-                                <div class="divide-y divide-slate-100">
-                                    <template x-for="(kp, i) in factsData.medical_facts_payload.key_points" :key="i">
-                                        <div class="px-6 py-4">
-                                            <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1"
-                                                x-text="kp.heading"></p>
-                                            <p class="text-sm text-slate-600 leading-relaxed" x-text="kp.content"></p>
+                        </section>
+                        <section id="mc-report-care" class="mc-report-section mc-report-urgent" x-show="conclusion.when_to_seek_care">
+                            <h3 x-text="reportLabel('result_seek_care_title', 'When to seek medical care')"></h3>
+                            <p x-text="reportSafeGeneratedText(conclusion.when_to_seek_care)"></p>
+                        </section>
+                        <section class="mc-report-section" x-show="conclusion.self_care?.length || conclusion.lifestyle?.length">
+                            <h3 x-show="conclusion.self_care?.length" x-text="reportLabel('result_selfcare_title', 'What you can do')"></h3>
+                            <p x-show="conclusion.quality?.labels?.recommendation" class="mc-report-muted" x-text="conclusion.quality?.labels?.recommendation"></p>
+                            <ul class="mc-report-list" x-show="conclusion.self_care?.length">
+                                <template x-for="(item, i) in (conclusion.self_care || [])" :key="i"><li x-text="reportSafeGeneratedText(item)"></li></template>
+                            </ul>
+                            <h3 x-show="conclusion.lifestyle?.length" class="mt-5" x-text="reportLabel('result_lifestyle_title', 'Everyday habits')"></h3>
+                            <ul class="mc-report-list" x-show="conclusion.lifestyle?.length">
+                                <template x-for="(item, i) in (conclusion.lifestyle || [])" :key="i"><li x-text="reportSafeGeneratedText(item)"></li></template>
+                            </ul>
+                        </section>
+                        <section class="mc-report-section" x-show="conclusion.which_doctor || conclusion.what_to_ask_doctor?.length">
+                            <h3 x-show="conclusion.which_doctor" x-text="reportLabel('result_should_see_title', 'Healthcare professional to consider')"></h3>
+                            <p x-show="conclusion.which_doctor" x-text="reportSafeGeneratedText(conclusion.which_doctor)"></p>
+                            <h3 class="mt-5" x-show="conclusion.what_to_ask_doctor?.length" x-text="reportLabel('result_what_to_ask_title', 'Questions to ask')"></h3>
+                            <ol class="mc-report-list" x-show="conclusion.what_to_ask_doctor?.length">
+                                <template x-for="(item, i) in (conclusion.what_to_ask_doctor || [])" :key="i"><li x-text="reportSafeGeneratedText(item)"></li></template>
+                            </ol>
+                        </section>
+                    </div>
+                </template>
+
+                {{-- Clinician report: professional terminology, reviewable evidence, structured differential and workup. --}}
+                <template x-if="isDoctor && conclusion && dossierClassification !== 'medi_facts'">
+                    <div>
+                        <section id="mc-report-summary" class="mc-report-section mc-report-key" x-show="conclusion.clinical_summary || conclusion.icd10">
+                            <div class="mc-report-row">
+                                <h3 x-text="reportLabel('result_summary_title', 'Clinical Summary')"></h3>
+                                <p class="mc-report-muted" x-show="conclusion.icd10"><span x-text="reportLabel('report_clinical_code','ICD-10 (unverified)') + ': '"></span><span x-text="conclusion.icd10"></span></p>
+                            </div>
+                            <div class="mc-urgency-layout">
+                                @include('partials.report-urgency-legend')
+                                <div>
+                                    @include('partials.report-urgency-badge')
+                                    <p x-text="reportSafeGeneratedText(conclusion.clinical_summary)"></p>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="mc-report-section" x-show="conclusion.red_flags?.length">
+                            <div class="mc-report-urgent mc-report-critical">
+                                <h3 x-text="reportLabel('result_redflags_title', 'Red flags')"></h3>
+                                <ul class="mc-report-list"><template x-for="(item, i) in (conclusion.red_flags || [])" :key="i"><li x-text="reportSafeGeneratedText(item)"></li></template></ul>
+                            </div>
+                        </section>
+                        <section id="mc-report-differential" class="mc-report-section" x-show="conclusion.differential?.length">
+                            <h3 x-text="reportLabel('result_differential_title', 'Differential diagnosis')"></h3>
+                            <p class="mc-report-muted mb-3" x-text="reportLabel('result_differential_desc', 'Possible differentials based on reported information')"></p>
+                            <ul class="mc-report-differential">
+                                <template x-for="(cond, i) in (conclusion.differential || [])" :key="i">
+                                    <li>
+                                        <div class="mc-report-row"><h4 x-text="reportSafeGeneratedText(cond.name)"></h4><span class="mc-report-muted font-semibold" x-text="likelihoodLabel(cond.likelihood)"></span></div>
+                                        <p x-text="reportSafeGeneratedText(cond.rationale)"></p>
+                                    </li>
+                                </template>
+                            </ul>
+                        </section>
+                        <section id="mc-report-workup" class="mc-report-section" x-show="conclusion.workup?.length">
+                            <h3 x-text="reportLabel('mc_workup', 'Diagnostic workup')"></h3>
+                            <ul class="mc-report-list"><template x-for="(item, i) in (conclusion.workup || [])" :key="i"><li x-text="reportSafeGeneratedText(item)"></li></template></ul>
+                        </section>
+                        <section class="mc-report-section" x-show="conclusion.management?.length">
+                            <h3 x-text="reportLabel('result_management_title', 'Management considerations')"></h3>
+                            <ul class="mc-report-list"><template x-for="(item, i) in (conclusion.management || [])" :key="i"><li x-text="reportSafeGeneratedText(item)"></li></template></ul>
+                        </section>
+                        <section class="mc-report-section" x-show="conclusion.drugs?.length || conclusion.medication_safety?.notice">
+                            <h3 x-text="reportLabel('result_regimen_title', 'Pharmacologic considerations')"></h3>
+                            <p class="mc-report-muted mb-3" x-text="conclusion.medication_safety?.notice || reportLabel('report_medication_safety_notice', 'Medication selection and dosing require professional verification. This report does not provide a prescription.')"></p>
+                            <ol class="mc-drug-list">
+                                <template x-for="(d, i) in (conclusion.drugs || [])" :key="i">
+                                    <li>
+                                        <span class="mc-drug-index" aria-hidden="true" x-text="String(i+1).padStart(2,'0')"></span>
+                                        <div class="min-w-0">
+                                            <h4 x-text="reportSafeGeneratedText(d.name || d.generic)"></h4>
+                                            <p class="mc-report-muted" x-show="d.generic || d.drug_class" x-text="reportSafeGeneratedText([d.generic !== d.name ? d.generic : '', d.drug_class].filter(Boolean).join(' · '))"></p>
+                                            <p class="!text-xs !mt-1" :class="d.db_found ? '!text-teal-800' : '!text-amber-800'" x-text="d.db_found ? reportLabel('report_catalog_match', 'Catalog match, not clinically verified') : reportLabel('report_ai_reference', 'Unverified AI reference')"></p>
                                         </div>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-
-                    {{-- MediFacts Patient Brief --}}
-                    <template x-if="!isDoctor && factsData.conclusions?.patient_mode">
-                        <div class="space-y-4">
-                            <div class="glass-card rounded-3xl p-6">
-                                <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-widest mb-1.5"
-                                    data-i18n="mc_patient_header">For Patient / General Public</p>
-                                <p class="text-sm text-slate-700 leading-relaxed"
-                                    x-text="factsData.conclusions.patient_mode.explanation"></p>
-                            </div>
-                            <div x-show="factsData.conclusions.patient_mode.self_care_tips?.length"
-                                class="glass-card rounded-3xl p-6">
-                                <h4 class="text-base font-bold text-slate-800 mb-3" data-i18n="mc_self_care_header">
-                                    Self-Care Steps</h4>
-                                <ul class="space-y-2">
-                                    <template x-for="tip in (factsData.conclusions.patient_mode.self_care_tips || [])"
-                                        :key="tip">
-                                        <li class="flex items-start gap-2 text-sm text-slate-600">
-                                            <span
-                                                class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0 flex items-center justify-center mt-0.5 text-[10px] font-bold">✓</span>
-                                            <span x-text="tip"></span>
-                                        </li>
-                                    </template>
-                                </ul>
-                            </div>
-                            <div x-show="factsData.conclusions.patient_mode.recommended_specialist"
-                                class="glass-card rounded-2xl px-6 py-4 flex items-center gap-2 text-sm">
-                                <span class="text-slate-500" data-i18n="mc_recommended_doctor">Recommended
-                                    Doctor:</span>
-                                <span class="font-bold text-slate-800"
-                                    x-text="factsData.conclusions.patient_mode.recommended_specialist"></span>
-                            </div>
-                        </div>
-                    </template>
-
-                    {{-- MediFacts Clinician Dossier --}}
-                    <template x-if="isDoctor && factsData.conclusions?.clinician_mode">
-                        <div class="space-y-4">
-                            <div x-show="factsData.conclusions.clinician_mode.differential_diagnoses?.length"
-                                class="glass-card rounded-3xl p-6">
-                                <h4 class="text-base font-bold text-slate-800 mb-3"
-                                    data-i18n="result_differential_title">Differential Diagnosis</h4>
-                                <div class="space-y-2">
-                                    <template
-                                        x-for="dd in (factsData.conclusions.clinician_mode.differential_diagnoses || [])"
-                                        :key="dd.disease">
-                                        <div
-                                            class="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-100">
-                                            <div>
-                                                <p class="text-sm font-bold text-slate-800" x-text="dd.disease"></p>
-                                                <p x-show="dd.icd_10" class="text-[11px] font-mono text-slate-400"
-                                                    x-text="'ICD-10: ' + dd.icd_10"></p>
-                                            </div>
-                                            <span
-                                                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700"
-                                                x-text="dd.likelihood"></span>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                            <div x-show="factsData.conclusions.clinician_mode.pathophysiology"
-                                class="glass-card rounded-3xl p-6">
-                                <p class="text-[11px] font-bold text-violet-700 uppercase tracking-widest mb-1.5"
-                                    data-i18n="mc_pathophysiology">Pathophysiology</p>
-                                <p class="text-sm text-slate-700 leading-relaxed"
-                                    x-text="factsData.conclusions.clinician_mode.pathophysiology"></p>
-                            </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div x-show="factsData.conclusions.clinician_mode.recommended_workup?.length"
-                                    class="glass-card rounded-3xl p-6">
-                                    <p class="text-[11px] font-bold text-violet-700 uppercase tracking-widest mb-2"
-                                        data-i18n="mc_workup">Recommended Workup</p>
-                                    <ul class="space-y-1.5">
-                                        <template
-                                            x-for="wu in (factsData.conclusions.clinician_mode.recommended_workup || [])"
-                                            :key="wu">
-                                            <li class="text-sm text-slate-600 flex items-start gap-2">
-                                                <span
-                                                    class="w-1.5 h-1.5 rounded-full bg-violet-500 mt-1.5 flex-shrink-0"></span>
-                                                <span x-text="wu"></span>
-                                            </li>
-                                        </template>
-                                    </ul>
-                                </div>
-                                <div x-show="normalizedFactsDrugConsiderations.length"
-                                    class="glass-card rounded-3xl p-6">
-                                    <p class="text-[11px] font-bold text-violet-700 uppercase tracking-widest mb-2"
-                                        data-i18n="mc_drug_regimen">Drug Regimen Considerations</p>
-                                    <ul class="space-y-1.5">
-                                        <template x-for="dr in normalizedFactsDrugConsiderations" :key="dr">
-                                            <li class="text-sm text-slate-600 flex items-start gap-2">
-                                                <span
-                                                    class="w-1.5 h-1.5 rounded-full bg-violet-500 mt-1.5 flex-shrink-0"></span>
-                                                <span x-text="dr"></span>
-                                            </li>
-                                        </template>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-            </template>
-
-            {{-- ════════════════════════ DOCTOR BRANCH (Screening Dossier) ══════════════════════════ --}}
-            <template x-if="isDoctor && conclusion">
-                <div class="space-y-6">
-
-                    {{-- Clinical summary + ICD-10 (Primary Assessment First in Clinician Mode) --}}
-                    <div x-show="conclusion.clinical_summary || conclusion.icd10" class="glass-card rounded-3xl p-6">
-                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-                            <h3 class="text-base font-bold text-slate-800" data-i18n="result_summary_title">Clinical
-                                Summary</h3>
-                            <span x-show="conclusion.icd10"
-                                class="text-xs font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
-                                ICD-10: <span x-text="conclusion.icd10"></span>
-                            </span>
-                        </div>
-                        <p class="text-sm text-slate-600 leading-relaxed" x-text="conclusion.clinical_summary"></p>
+                                        <button type="button" class="mc-drug-action" @click="openDrugDrawer(d, i)">
+                                            <span x-text="reportLabel('report_details', 'View reference details')"></span>
+                                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 10l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        </button>
+                                    </li>
+                                </template>
+                            </ol>
+                        </section>
+                        <section class="mc-report-section" x-show="conclusion.interactions?.length">
+                            <h3 x-text="reportLabel('result_interactions_title', 'Drug interactions')"></h3>
+                            <ul class="mc-report-differential">
+                                <template x-for="(item, i) in (conclusion.interactions || [])" :key="i">
+                                    <li>
+                                        <div class="mc-report-row"><h4 x-text="[item.drug_a,item.drug_b].filter(Boolean).join(' + ')"></h4><span class="mc-report-muted font-semibold" x-text="severityLabel(item.severity)"></span></div>
+                                        <p x-text="reportSafeGeneratedText(item.effect)"></p>
+                                        <p x-show="item.management"><strong x-text="reportLabel('report_interaction_management', 'Management') + ': '"></strong><span x-text="reportSafeGeneratedText(item.management)"></span></p>
+                                    </li>
+                                </template>
+                            </ul>
+                        </section>
                     </div>
+                </template>
 
-                    {{-- Differential diagnosis --}}
-                    <div x-show="conclusion.differential?.length" class="glass-card rounded-3xl overflow-hidden">
-                        <div class="px-6 py-4 flex items-center gap-3"
-                            style="border-bottom: 1px solid rgba(62,174,177,0.1); background: linear-gradient(90deg,rgba(62,174,177,0.06),transparent);">
-                            <span
-                                class="w-10 h-10 bg-primary/15 rounded-2xl flex items-center justify-center text-primary flex-shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 class="text-lg font-bold text-slate-800" data-i18n="result_differential_title">
-                                    Differential Diagnosis</h3>
-                                <p class="text-xs text-slate-400" data-i18n="result_differential_desc">Possible
-                                    differentials based on the screening results</p>
-                            </div>
-                        </div>
-                        <div class="p-6 space-y-2">
-                            <template x-for="cond in (conclusion.differential || [])" :key="cond.name">
-                                <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/80 border border-slate-100">
-                                    <div class="w-1.5 min-h-[2rem] rounded-full flex-shrink-0 mt-0.5"
-                                        :class="(cond.likelihood === 'High' || cond.likelihood === 'Tinggi') ? 'bg-red-400' : ((cond.likelihood === 'Moderate' || cond.likelihood === 'Sedang') ? 'bg-amber-400' : 'bg-emerald-400')">
-                                    </div>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex items-center gap-2 flex-wrap mb-0.5">
-                                            <span
-                                                class="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded"
-                                                :class="(cond.likelihood === 'High' || cond.likelihood === 'Tinggi') ? 'bg-red-100 text-red-700' : ((cond.likelihood === 'Moderate' || cond.likelihood === 'Sedang') ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')"
-                                                x-text="likelihoodLabel(cond.likelihood)"></span>
-                                            <p class="text-sm font-bold text-slate-800" x-text="cond.name"></p>
-                                        </div>
-                                        <p class="text-xs text-slate-500 leading-snug" x-text="cond.rationale"></p>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
+                {{-- Standalone MediFacts is an educational answer, not a screening report. --}}
+                <template x-if="dossierClassification === 'medi_facts' && factsData?.medical_facts_payload">
+                    <div>
+                        <section class="mc-facts-question" x-show="result?.symptoms || firstPrompt">
+                            <h3 class="mc-facts-kicker" x-text="reportLabel('facts_question','Your question')"></h3>
+                            <p x-text="result?.symptoms || firstPrompt"></p>
+                        </section>
+                        <section class="mc-facts-answer">
+                            <p class="mc-facts-kicker">MediFacts</p>
+                            <h3 class="mc-facts-topic" x-text="factsBrief().title"></h3>
+                            <h4 class="mc-facts-kicker" x-text="reportLabel('facts_answer','The short answer')"></h4>
+                            <p class="mc-facts-direct" x-text="factsBrief().answer || reportLabel('report_unavailable','Not available')"></p>
+                        </section>
+                        <section class="mc-facts-points" x-show="factsBrief().points.length">
+                            <h3 x-text="reportLabel('facts_key_points','Key facts')"></h3>
+                            <ol>
+                                <template x-for="(point,i) in factsBrief().points" :key="i">
+                                    <li><span class="mc-facts-num" aria-hidden="true" x-text="String(i+1).padStart(2,'0')"></span><div>
+                                        <h4 x-show="point.heading" x-text="point.heading"></h4><p x-text="point.content"></p>
+                                    </div></li>
+                                </template>
+                            </ol>
+                        </section>
+                        <p x-show="factsBrief().disclaimer" class="text-sm text-slate-600 leading-relaxed mt-3" x-text="factsBrief().disclaimer"></p>
                     </div>
-
-                    {{-- Drug regimen (only renders fields actually present — never invents missing details) --}}
-                    <div x-show="conclusion.drugs?.length" class="glass-card rounded-3xl overflow-hidden">
-                        <div class="px-6 py-4 flex items-center gap-3"
-                            style="border-bottom: 1px solid rgba(62,174,177,0.1); background: linear-gradient(90deg,rgba(62,174,177,0.06),transparent);">
-                            <span
-                                class="w-10 h-10 bg-primary/15 rounded-2xl flex items-center justify-center text-primary flex-shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 class="text-lg font-bold text-slate-800" data-i18n="result_regimen_title">
-                                    Pharmacologic Regimen</h3>
-                                <p class="text-xs text-slate-400" data-i18n="result_regimen_desc">Tap a medicine name
-                                    for full details</p>
-                            </div>
+                </template>
+                {{-- In MediCombo retain the factual reference within the existing clinical document. --}}
+                <template x-if="dossierClassification !== 'medi_facts' && factsData?.medical_facts_payload">
+                    <section class="mc-report-section">
+                        <h3 x-text="reportLabel(dossierClassification === 'medi_facts' ? 'mc_facts_badge' : 'mc_facts_brief','Medical reference information')"></h3>
+                        <h4 x-show="factsData.summary_title" x-text="factsData.summary_title"></h4>
+                        <p x-text="reportSafeGeneratedText(factsData.medical_facts_payload.core_explanation)"></p>
+                        <template x-for="(kp, i) in (factsData.medical_facts_payload.key_points || [])" :key="i">
+                            <div class="mt-4"><h4 x-text="reportSafeGeneratedText(kp.heading)"></h4><p x-text="reportSafeGeneratedText(kp.content)"></p></div>
+                        </template>
+                        <div x-show="factsData.detected_entities?.medications?.length">
+                            <h4 x-text="reportLabel('report_medication', 'Medication')"></h4>
+                            <p x-text="(factsData.detected_entities?.medications || []).join(', ')"></p>
                         </div>
-                        <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <template x-for="(d, di) in (conclusion.drugs || [])" :key="di">
-                                <button type="button" @click="openDrugDrawer(d)"
-                                    class="text-left bg-white rounded-2xl border border-slate-100 p-4 shadow-sm hover:shadow-md hover:border-primary/30 transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
-                                    <div class="flex items-center gap-2 flex-wrap mb-1">
-                                        <p class="text-base font-bold text-slate-900" x-text="d.name"></p>
-                                        <span x-show="d.drug_class"
-                                            class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold uppercase"
-                                            x-text="d.drug_class"></span>
-                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full ml-auto"
-                                            :class="d.db_found ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'"
-                                            x-text="d.db_found ? 'Catalog Match' : 'AI Reference'"></span>
-                                    </div>
-                                    <p x-show="d.generic" class="text-xs text-slate-500 mb-1.5" x-text="d.generic"></p>
-                                    <p x-show="d.dose || d.frequency || d.duration"
-                                        class="text-sm font-semibold text-slate-700"
-                                        x-text="[d.dose, d.frequency, d.duration].filter(Boolean).join(' · ')"></p>
-                                    <p x-show="d.route" class="text-xs text-slate-400 mt-0.5 capitalize"
-                                        x-text="'Route: ' + d.route"></p>
-                                    <p
-                                        class="text-xs font-semibold text-primary mt-2 group-hover:translate-x-0.5 transition-transform">
-                                        Tap for details →</p>
-                                </button>
-                            </template>
+                        <div x-show="factsData.detected_entities?.symptoms?.length">
+                            <h4 x-text="reportLabel('result_symptoms_described', 'Reported symptoms')"></h4>
+                            <p x-text="(factsData.detected_entities?.symptoms || []).join(', ')"></p>
                         </div>
-                    </div>
-
-                    {{-- Interactions --}}
-                    <div x-show="conclusion.interactions?.length" class="glass-card rounded-3xl p-6">
-                        <h3 class="text-lg font-bold text-slate-800 mb-3" data-i18n="result_interactions_title">Drug
-                            Interactions</h3>
-                        <div class="space-y-2">
-                            <template x-for="i in (conclusion.interactions || [])" :key="i.drug_a + i.drug_b">
-                                <div class="flex items-start gap-2 p-3 rounded-xl"
-                                    :class="(i.severity==='Avoid'||i.severity==='Hindari') ? 'bg-red-50' : ((i.severity==='Caution'||i.severity==='Hati-hati') ? 'bg-amber-50' : 'bg-slate-50')">
-                                    <span class="text-xs font-bold px-1.5 py-0.5 rounded flex-shrink-0 mt-0.5"
-                                        :class="(i.severity==='Avoid'||i.severity==='Hindari') ? 'bg-red-200 text-red-800' : ((i.severity==='Caution'||i.severity==='Hati-hati') ? 'bg-amber-200 text-amber-800' : 'bg-slate-200 text-slate-700')"
-                                        x-text="severityLabel(i.severity)"></span>
-                                    <div class="flex-1 min-w-0">
-                                        <p class="text-sm font-semibold text-slate-800"
-                                            x-text="`${i.drug_a} + ${i.drug_b}`"></p>
-                                        <p class="text-xs text-slate-500" x-text="i.effect"></p>
-                                        <p x-show="i.management" class="text-xs text-primary mt-0.5"
-                                            x-text="'→ Management: ' + i.management"></p>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-
-                    {{-- Diagnostic Workup + Management + Red flags --}}
-                    <div x-show="conclusion.workup?.length" class="glass-card rounded-3xl p-6 text-left">
-                        <h3 class="text-base font-bold text-slate-800 mb-3" data-i18n="mc_workup">Targeted Exam &amp; Diagnostic Workup</h3>
-                        <ul class="space-y-2">
-                            <template x-for="(wu, wi) in (conclusion.workup || [])" :key="wi">
-                                <li class="flex items-start gap-2 text-sm text-slate-600">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0 mt-1.5"></span>
-                                    <span x-text="wu"></span>
-                                </li>
+                    </section>
+                </template>
+                <template x-if="dossierClassification === 'medi_facts' && !isDoctor && factsData?.conclusions?.patient_mode && (factsData.conclusions.patient_mode.explanation !== factsData.medical_facts_payload?.core_explanation || factsData.conclusions.patient_mode.self_care_tips?.length || factsData.conclusions.patient_mode.recommended_specialist)">
+                    <section class="mc-report-section">
+                        <h3 x-text="reportLabel('facts_more_context', 'Further context')"></h3>
+                        <p x-show="factsData.conclusions.patient_mode.explanation && factsData.conclusions.patient_mode.explanation !== factsData.medical_facts_payload?.core_explanation" x-text="reportSafeGeneratedText(factsData.conclusions.patient_mode.explanation)"></p>
+                        <h4 x-show="factsData.conclusions.patient_mode.self_care_tips?.length" x-text="reportLabel('mc_self_care_header', 'Self-care steps')"></h4>
+                        <ul class="mc-report-list" x-show="factsData.conclusions.patient_mode.self_care_tips?.length">
+                            <template x-for="(tip, i) in (factsData.conclusions.patient_mode.self_care_tips || [])" :key="i"><li x-text="reportSafeGeneratedText(tip)"></li></template>
+                        </ul>
+                        <p x-show="factsData.conclusions.patient_mode.recommended_specialist"><strong x-text="reportLabel('mc_recommended_doctor', 'Recommended clinician:') + ' '"></strong><span x-text="reportSafeGeneratedText(factsData.conclusions.patient_mode.recommended_specialist)"></span></p>
+                    </section>
+                </template>
+                <template x-if="dossierClassification === 'medi_facts' && isDoctor && factsData?.conclusions?.clinician_mode">
+                    <section class="mc-report-section">
+                        <h3 x-show="factsData.conclusions.clinician_mode.differential_diagnoses?.length" x-text="reportLabel('result_differential_title', 'Differential diagnosis')"></h3>
+                        <ul class="mc-report-differential">
+                            <template x-for="(dd,i) in (factsData.conclusions.clinician_mode.differential_diagnoses || [])" :key="i">
+                                <li><div class="mc-report-row"><h4 x-text="reportSafeGeneratedText(dd.disease)"></h4><span class="mc-report-muted" x-text="likelihoodLabel(dd.likelihood)"></span></div><p x-show="dd.icd_10" class="mc-report-muted"><span x-text="reportLabel('report_clinical_code','ICD-10 (unverified)') + ': '"></span><span x-text="dd.icd_10"></span></p></li>
                             </template>
                         </ul>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div x-show="conclusion.management?.length" class="glass-card rounded-3xl p-6">
-                            <h3 class="text-base font-bold text-slate-800 mb-3" data-i18n="result_management_title">
-                                Management</h3>
-                            <ul class="space-y-2">
-                                <template x-for="(m, mi) in (conclusion.management || [])" :key="mi">
-                                    <li class="flex items-start gap-2 text-sm text-slate-600">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0 mt-1.5"></span>
-                                        <span x-text="m"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </div>
-                        <div x-show="conclusion.red_flags?.length"
-                            class="rounded-3xl p-6 bg-red-50 border border-red-100">
-                            <h3 class="text-base font-bold text-red-700 mb-3 flex items-center gap-2">
-                                <span
-                                    class="w-6 h-6 rounded-lg bg-red-500 text-white flex items-center justify-center font-black">!</span>
-                                <span data-i18n="result_redflags_title">Red Flags</span>
-                            </h3>
-                            <ul class="space-y-2">
-                                <template x-for="(w, wi) in (conclusion.red_flags || [])" :key="wi">
-                                    <li class="flex items-start gap-2 text-sm text-red-800">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0 mt-1.5"></span>
-                                        <span x-text="w"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </template>
-
-            {{-- ════════════════════════ PATIENT BRANCH (Screening Dossier) ═════════════════════════ --}}
-            <template x-if="!isDoctor && conclusion">
-                <div class="space-y-6">
-
-                    {{-- Primary Clinical Assessment (Authoritative clinical synthesis + likely explanation — zero chatbot greeting banner) --}}
-                    <div x-show="conclusion.assumed_condition?.name || conclusion.reassurance"
-                        class="glass-card rounded-3xl p-6 text-left border border-teal-200/70">
-                        <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
-                            <p class="text-[11px] font-bold text-primary uppercase tracking-widest" data-i18n="result_likely_condition">Primary Clinical Impression</p>
-                            <span x-show="conclusion.quality" class="text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full"
-                                x-text="conclusion.quality?.labels.possibility"></span>
-                        </div>
-                        <h3 x-show="conclusion.assumed_condition?.name" class="text-xl font-bold text-slate-900 mb-2"
-                            x-text="conclusion.assumed_condition?.name"></h3>
-                        <p x-show="conclusion.reassurance"
-                            class="text-xs font-medium text-slate-600 bg-slate-50/90 border border-slate-200/80 rounded-xl px-3.5 py-2.5 mb-3 leading-relaxed"
-                            x-text="conclusion.reassurance"></p>
-                        <p x-show="conclusion.assumed_condition?.plain_explanation" class="text-sm text-slate-700 leading-relaxed"
-                            x-text="conclusion.assumed_condition?.plain_explanation"></p>
-                    </div>
-
-                    {{-- Self-care + Lifestyle (Recommended Next Steps #4) --}}
-                    <p x-show="conclusion.quality && (conclusion.self_care?.length || conclusion.lifestyle?.length)"
-                        class="text-xs font-semibold text-slate-600 text-left"
-                        x-text="conclusion.quality?.labels.recommendation"></p>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
-                        <div x-show="conclusion.self_care?.length" class="glass-card rounded-3xl p-6">
-                            <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
-                                <span
-                                    class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M5 13l4 4L19 7" />
-                                    </svg>
-                                </span>
-                                <span data-i18n="result_selfcare_title">Self-Care</span>
-                            </h3>
-                            <ul class="space-y-2">
-                                <template x-for="(s, si) in (conclusion.self_care || [])" :key="si">
-                                    <li class="flex items-start gap-2 text-sm text-slate-600">
-                                        <span
-                                            class="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0 mt-1.5"></span>
-                                        <span x-text="s"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </div>
-                        <div x-show="conclusion.lifestyle?.length" class="glass-card rounded-3xl p-6">
-                            <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
-                                <span
-                                    class="w-8 h-8 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                    </svg>
-                                </span>
-                                <span data-i18n="result_lifestyle_title">Lifestyle Adjustments</span>
-                            </h3>
-                            <ul class="space-y-2">
-                                <template x-for="(s, si) in (conclusion.lifestyle || [])" :key="si">
-                                    <li class="flex items-start gap-2 text-sm text-slate-600">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-teal-400 flex-shrink-0 mt-1.5"></span>
-                                        <span x-text="s"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {{-- When to seek care (Red Flags #5) --}}
-                    <div x-show="conclusion.when_to_seek_care"
-                        class="rounded-3xl p-6 bg-amber-50 border border-amber-200 text-left">
-                        <h3 class="text-base font-bold text-amber-800 mb-2 flex items-center gap-2">
-                            <span
-                                class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-black">!</span>
-                            <span data-i18n="result_seek_care_title">When to Seek Medical Care</span>
-                        </h3>
-                        <p class="text-sm text-amber-900 leading-relaxed" x-text="conclusion.when_to_seek_care"></p>
-                    </div>
-
-                    {{-- Which doctor + What to ask --}}
-                    <div x-show="conclusion.which_doctor || conclusion.what_to_ask_doctor?.length"
-                        class="glass-card rounded-3xl p-6 text-left">
-                        <div x-show="conclusion.which_doctor" class="mb-4 pb-4 border-b border-slate-100">
-                            <p class="text-[11px] font-bold text-primary uppercase tracking-widest mb-1"
-                                data-i18n="result_should_see_title">You Should See</p>
-                            <p class="text-lg font-bold text-slate-800" x-text="conclusion.which_doctor"></p>
-                        </div>
-                        <div x-show="conclusion.what_to_ask_doctor?.length">
-                            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-2"
-                                data-i18n="result_what_to_ask_title">What to Ask Your Doctor</p>
-                            <ul class="space-y-2">
-                                <template x-for="(q, qi) in (conclusion.what_to_ask_doctor || [])" :key="qi">
-                                    <li class="flex items-start gap-2 text-sm text-slate-600">
-                                        <span
-                                            class="w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5"
-                                            x-text="qi + 1"></span>
-                                        <span x-text="q"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {{-- Disclaimer --}}
-                    <div x-show="conclusion.disclaimer" class="px-2">
-                        <p class="text-[11px] text-slate-400 italic leading-relaxed text-center"
-                            x-text="conclusion.disclaimer"></p>
-                    </div>
-                </div>
-            </template>
-
-            {{-- ══ BAND 5: MEDICOMBO EDUCATIONAL FACTS BRIEF & DETECTED ENTITIES (when medi_combo) ══ --}}
-            <template x-if="dossierClassification !== 'medi_facts' && factsData?.medical_facts_payload">
-                <div class="rounded-3xl overflow-hidden text-left"
-                    style="background:rgba(255,255,255,0.95); backdrop-filter:blur(24px); border:1px solid rgba(124,58,237,0.18); box-shadow:0 8px 32px rgba(124,58,237,0.08);">
-                    <div class="px-6 py-4"
-                        style="background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(62,174,177,0.06)); border-bottom:1px solid rgba(124,58,237,0.1);">
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <span
-                                class="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white"
-                                style="background:linear-gradient(135deg,#7c3aed,#6d28d9);"
-                                data-i18n="mc_facts_brief">Medical Facts Brief</span>
-                            <span class="text-[11px] font-medium text-violet-700"
-                                data-i18n="mc_facts_in_screening">Educational context from your query</span>
-                        </div>
-                        <p class="mt-2.5 text-sm font-medium text-slate-800 leading-relaxed"
-                            x-text="factsData.medical_facts_payload.core_explanation"></p>
-                        {{-- Detected clinical entities linked across Facts + Screening --}}
-                        <div x-show="(factsData.detected_entities?.medications?.length || 0) + (factsData.detected_entities?.symptoms?.length || 0) > 0"
-                            class="mt-2.5 flex flex-wrap gap-1.5">
-                            <template x-for="m in (factsData.detected_entities?.medications || [])" :key="'m-' + m">
-                                <span
-                                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-800"
-                                    x-text="'Rx: ' + m"></span>
-                            </template>
-                            <template x-for="s in (factsData.detected_entities?.symptoms || [])" :key="'s-' + s">
-                                <span
-                                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800"
-                                    x-text="s"></span>
-                            </template>
-                        </div>
-                    </div>
-                    <template x-if="factsData.medical_facts_payload.key_points?.length">
-                        <div class="divide-y divide-slate-100/80">
-                            <template x-for="(kp, i) in factsData.medical_facts_payload.key_points" :key="i">
-                                <div class="px-6 py-3.5">
-                                    <p class="text-[10px] font-bold text-primary uppercase tracking-widest mb-1"
-                                        x-text="kp.heading"></p>
-                                    <p class="text-xs text-slate-600 leading-relaxed" x-text="kp.content"></p>
-                                </div>
-                            </template>
-                        </div>
+                        <h3 x-show="factsData.conclusions.clinician_mode.pathophysiology" x-text="reportLabel('mc_pathophysiology', 'Pathophysiology')"></h3>
+                        <p x-show="factsData.conclusions.clinician_mode.pathophysiology" x-text="reportSafeGeneratedText(factsData.conclusions.clinician_mode.pathophysiology)"></p>
+                        <h3 x-show="factsData.conclusions.clinician_mode.recommended_workup?.length" class="mt-5" x-text="reportLabel('mc_workup', 'Recommended workup')"></h3>
+                        <ul class="mc-report-list"><template x-for="(wu,i) in (factsData.conclusions.clinician_mode.recommended_workup || [])" :key="i"><li x-text="reportSafeGeneratedText(wu)"></li></template></ul>
+                        <h3 x-show="normalizedFactsDrugConsiderations.length" class="mt-5" x-text="reportLabel('mc_drug_regimen', 'Drug considerations')"></h3>
+                        <ul class="mc-report-list"><template x-for="(dr,i) in normalizedFactsDrugConsiderations" :key="i"><li x-text="reportSafeGeneratedText(dr)"></li></template></ul>
+                    </section>
+                </template>
+                {{-- Detailed evidence and limitations remain visible, immediately before the transcript. --}}
+                <div class="mc-report-evidence">
+                    <template x-if="dossierClassification !== 'medi_facts'">
+                        <div>@include('partials.report-evidence-panel', ['expr' => 'conclusion?.evidence'])</div>
                     </template>
+                    <template x-if="dossierClassification === 'medi_facts' && factsSources().length">
+                        <section class="mc-report-section">
+                            <h3 x-text="reportLabel('facts_share_sources','Matching source passages')"></h3>
+                            <ul class="mc-report-differential">
+                                <template x-for="src in factsSources()" :key="src.url">
+                                    <li><a :href="src.url" target="_blank" rel="noopener noreferrer" class="mc-report-link" x-text="src.title"></a>
+                                        <p class="mc-report-muted" x-text="[src.publisher,src.date].filter(Boolean).join(' · ')"></p>
+                                    </li>
+                                </template>
+                            </ul>
+                        </section>
+                    </template>
+                    @include('partials.quality-card', ['expr' => 'conclusion?.quality && (conclusion.quality.notices?.length || conclusion.quality.limits?.length) ? conclusion.quality : null'])
                 </div>
-            </template>
 
-            {{-- ══ BAND 6: EVIDENCE, CAUTION & CLINICAL TRANSPARENCY (After main clinical guidance) ══ --}}
-            <div class="space-y-4">
-                @include('partials.quality-card', ['expr' => 'conclusion?.quality'])
-                @include('partials.evidence-panel', ['expr' => 'conclusion?.evidence'])
+                <section class="mc-report-section mc-report-transcript" x-show="dossierClassification !== 'medi_facts' && (result?.symptoms || result?.qa?.length || result?.patient_context)">
+                    <button type="button" @click="showResultTranscript = !showResultTranscript" :aria-expanded="showResultTranscript.toString()" class="mc-report-button">
+                        <span x-text="reportLabel('dossier_transcript_toggle','Consultation input and screening transcript')"></span>
+                        <span class="float-end" x-text="showResultTranscript ? '−' : '+'" aria-hidden="true"></span>
+                    </button>
+                    <div x-show="showResultTranscript" x-cloak class="pt-4">
+                        <p x-show="result?.symptoms" x-text="result?.symptoms"></p>
+                        <dl x-show="result?.patient_context">
+                            <dt x-show="result?.patient_context?.patient_identity?.subject" x-text="reportLabel('report_patient_context','Patient')"></dt>
+                            <dd x-show="result?.patient_context?.patient_identity?.subject" x-text="reportPatientSubject(result?.patient_context?.patient_identity?.subject)"></dd>
+                            <dt x-show="result?.patient_context?.allergies_status === 'none_known' || result?.patient_context?.allergies?.length" x-text="reportLabel('report_allergy','Allergy')"></dt>
+                            <dd x-show="result?.patient_context?.allergies_status === 'none_known'" x-text="reportLabel('report_allergy_none','No known allergies reported')"></dd>
+                            <template x-for="(al,i) in (result?.patient_context?.allergies || [])" :key="i"><dd x-text="al.allergen || al.name"></dd></template>
+                            <dt x-show="result?.patient_context?.medications?.length" x-text="reportLabel('report_medication','Medication')"></dt>
+                            <template x-for="(med,i) in (result?.patient_context?.medications || [])" :key="i"><dd x-text="[med.name, med.dose].filter(Boolean).join(' ')"></dd></template>
+                        </dl>
+                        <dl x-show="result?.qa?.length">
+                            <template x-for="(pair,i) in (result?.qa || [])" :key="i"><div><dt x-text="pair.question"></dt><dd x-text="pair.answer"></dd></div></template>
+                        </dl>
+                    </div>
+                </section>
+
+                <footer class="mc-report-footer">
+                    <span class="mc-report-logo"><img src="{{ asset('images/icon.png') }}" alt="Pharmasis" /></span>
+                    <div>
+                        <p><strong x-text="dossierClassification === 'medi_facts' ? 'Pharmasis MediFacts' : dossierClassification === 'medi_combo' ? 'Pharmasis MediCombo' : 'Pharmasis MediCheck'"></strong> · <a href="https://pharmasis.biz.id/" class="mc-report-link">pharmasis.biz.id</a></p>
+                        <p x-text="dossierClassification === 'medi_facts' ? reportLabel('facts_explore','Explore medical information at Pharmasis') : reportLabel('result_disclaimer','Educational information only. Always consult a healthcare professional.')"></p>
+                        <p x-show="conclusion?.disclaimer && conclusion.disclaimer !== reportLabel('result_disclaimer','Educational information only. Always consult a healthcare professional.')" x-text="reportSafeGeneratedText(conclusion?.disclaimer)"></p>
+                    </div>
+                </footer>
+            </article>
+            <p x-show="reportExportError" x-cloak role="status" class="mc-report-error" x-text="reportExportError"></p>
+            <div id="ceksehat-actions" class="mc-report-actions">
+                <button type="button" @click="copyResult()" class="mc-report-button"><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="11" height="13" x="9" y="8" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h4"/></svg><span x-text="copyFeedback || reportLabel('result_btn_copy','Copy Report')"></span></button>
+                <button type="button" @click="dossierClassification === 'medi_facts' && !isDoctor ? prepareFactsShare() : shareResult()" class="mc-report-button" :class="{'mc-facts-share-btn':dossierClassification === 'medi_facts' && !isDoctor}"><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"/></svg><span x-text="dossierClassification === 'medi_facts' && !isDoctor ? reportLabel('facts_share_preview','Share MediFacts') : reportLabel('result_btn_share','Share')"></span></button>
+                <button type="button" @click="savePdf()" class="mc-report-button mc-report-primary"><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg><span x-text="reportLabel('result_btn_save_pdf','Save PDF')"></span></button>
+                <button type="button" @click="startFreshAssessment()" class="mc-report-button"><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span x-text="reportLabel('result_btn_start_over','Start over')"></span></button>
             </div>
 
-            {{-- ══ BAND 7: COLLAPSIBLE CONSULTATION INPUT & TRANSCRIPT (Collapsed by default) ══ --}}
-            <div class="rounded-2xl overflow-hidden text-left"
-                style="background: rgba(255,255,255,0.92); border: 1px solid rgba(62,174,177,0.14);">
-                <button type="button" @click="showResultTranscript = !showResultTranscript"
-                    :aria-expanded="showResultTranscript.toString()"
-                    class="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
-                    <div class="min-w-0 flex-1">
-                        <p class="text-[11px] font-bold text-primary uppercase tracking-widest"
-                            data-i18n="dossier_transcript_toggle">
-                            Consultation Input & Screening Transcript
-                        </p>
-                        <p class="text-xs text-slate-500 truncate mt-0.5" x-text="result?.symptoms || ''"></p>
+            <img id="mc-facts-share-emblem" src="{{ 'data:image/png;base64,' . base64_encode(file_get_contents(public_path('images/pharmasis-emblem-share.png'))) }}" alt="" hidden aria-hidden="true">
+            <div x-show="factsShareOpen" x-cloak class="mc-facts-share-overlay" @click.self="closeFactsShare()" @keydown.escape.window="if (factsShareOpen) closeFactsShare()">
+                <section role="dialog" aria-modal="true" aria-labelledby="mc-facts-share-title" class="mc-facts-share-modal" :dir="reportLocale() === 'ar' ? 'rtl' : 'ltr'">
+                    <header><h3 id="mc-facts-share-title" x-text="reportLabel('facts_share_preview','Share MediFacts')"></h3>
+                        <button type="button" @click="closeFactsShare()" :aria-label="reportLabel('report_close_details','Close details')" class="mc-report-button"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </header>
+                    <p class="text-xs text-slate-700 leading-relaxed mt-2" x-text="reportLabel('facts_share_privacy','Review the image before sharing. Your original consultation input is not included.')"></p>
+                    <p x-show="factsShareBusy" role="status" class="text-sm py-4" x-text="reportLabel('report_perspective_switching','Preparing preview…')"></p>
+                    <p x-show="factsShareError" role="alert" class="mc-report-error" x-text="factsShareError"></p>
+                    <img x-show="factsShareUrl" :src="factsShareUrl || null" class="mc-share-preview-image" :alt="reportLabel('facts_share_preview','Share MediFacts')">
+                    <div class="mc-share-actions">
+                        <button type="button" class="mc-report-button" @click="downloadFactsShareImage()" :disabled="!factsShareUrl">
+                            <svg class="mc-report-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+                            <span x-text="reportLabel('facts_image_save','Save image')"></span>
+                        </button>
+                        <button type="button" class="mc-report-button mc-facts-share-btn" @click="sendFactsShareImage()" :disabled="!factsShareUrl">
+                            <svg class="mc-report-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+                            <span x-text="reportLabel('facts_image_share','Share image')"></span>
+                        </button>
                     </div>
-                    <svg class="w-4 h-4 text-slate-400 flex-shrink-0 transition-transform duration-200"
-                        :class="showResultTranscript ? 'rotate-180' : ''" fill="none" stroke="currentColor"
-                        viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
-                <div x-show="showResultTranscript" x-collapse x-cloak
-                    class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3">
-                    <p class="text-sm text-slate-700 italic leading-relaxed"
-                        x-text='"« " + (result?.symptoms || "") + " »"'></p>
-                    {{-- Patient context badges (allergies, meds, subject) --}}
-                    <div x-show="result?.patient_context" class="flex flex-wrap gap-1.5 text-[11px]">
-                        <span x-show="result?.patient_context?.patient_identity?.subject"
-                            class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium"
-                            x-text="'Patient: ' + result.patient_context.patient_identity.subject"></span>
-                        <span x-show="result?.patient_context?.allergies_status === 'none_known'"
-                            class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
-                            Allergies: None known
-                        </span>
-                        <template x-for="al in (result?.patient_context?.allergies || [])" :key="al.raw || al.allergen">
-                            <span
-                                class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-800 border border-red-200 font-medium"
-                                x-text="'Allergy: ' + (al.allergen || al.name)"></span>
-                        </template>
-                        <template x-for="med in (result?.patient_context?.medications || [])"
-                            :key="med.raw || med.name">
-                            <span
-                                class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-medium"
-                                x-text="'Med: ' + med.name + (med.dose ? ' ' + med.dose : '')"></span>
-                        </template>
+                    <p x-show="factsShareStatus" x-cloak role="status" class="text-xs mt-2 leading-relaxed text-slate-700" x-text="factsShareStatus"></p>
+                    <div x-show="factsShareUrl" class="mt-4 border-t border-teal-100 pt-3">
+                        <p class="text-xs font-semibold text-slate-700 mb-2" x-text="reportLabel('facts_share_platforms','Other platforms')"></p>
+                        <div class="mc-share-platforms" role="group" :aria-label="reportLabel('facts_share_platforms','Other platforms')">
+                            @foreach ([
+                                'whatsapp'=>['WhatsApp','#128c52'],'instagram'=>['Instagram','#c13584'],
+                                'x'=>['X','#151515'],'threads'=>['Threads','#181818'],
+                                'facebook'=>['Facebook','#0866ff'],'linkedin'=>['LinkedIn','#0a66c2'],
+                                'telegram'=>['Telegram','#229ed9'],'pinterest'=>['Pinterest','#bd081c'],
+                                'reddit'=>['Reddit','#ff4500'],'tiktok'=>['TikTok','#161616']
+                            ] as $platform => [$name,$color])
+                                <button type="button" @click="openFactsSharePlatform('{{ $platform }}')" class="mc-platform-button" :disabled="!factsShareUrl"
+                                    title="{{ $name }}" aria-label="{{ $name }}" style="--platform-icon:url('{{ asset('images/share-platforms/'.$platform.'.svg') }}');--platform-color:{{ $color }}">
+                                    <span class="mc-platform-icon" aria-hidden="true"></span>
+                                </button>
+                            @endforeach
+                        </div>
+                        <p class="text-xs leading-relaxed text-slate-600 mt-2" x-text="reportLabel('facts_share_platform_help','Share via your device menu, or save the image and attach it yourself.')"></p>
                     </div>
-                    <div x-show="result?.qa?.length" class="pt-2 border-t border-slate-100 space-y-2">
-                        <template x-for="(pair, i) in (result?.qa || [])" :key="i">
-                            <div class="text-xs sm:text-sm">
-                                <p class="font-semibold text-slate-700" x-text="pair.question"></p>
-                                <p class="text-slate-500" x-text="'↳ ' + pair.answer"></p>
-                            </div>
-                        </template>
-                    </div>
-                </div>
+                </section>
             </div>
 
-            {{-- ════════════════ NEARBY FACILITIES (Patient & Clinician across MediCheck/MediCombo/MediFacts) ════════════════ --}}
-            {{-- Recreated per result, so a position never carries over to the next person. --}}
+            {{-- Facility search is separate from the clinical document, not a clinical recommendation. --}}
             <template x-if="phase === 'result' && (conclusion || dossierClassification === 'medi_facts')">
                 <div id="mc-faskes">
                     @include('partials.facility-finder', [
                         'mode' => 'medicore',
                         'categoryExpr' => 'recommendedFacilityCategory',
                         'contextReasonExpr' => 'recommendedFacilityReason',
-                        'numberExpr' => 'conclusion?.triage?.number || null',
+                        'numberExpr' => 'reportEmergencyContact()?.number || null',
                         'prefetchExpr' => 'prefetchedFacilities',
                         'prefetchPromiseExpr' => '_facilityPrefetchPromise',
                     ])
                 </div>
             </template>
-
-                {{-- Watermark --}}
-                <div class="text-center pt-4">
-                    <div class="flex items-center justify-center gap-2 mb-1">
-                        <div class="w-5 h-5 rounded-lg flex items-center justify-center"
-                            style="background: linear-gradient(135deg,#0d9488,#0f766e);">
-                            <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                                    d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z" />
-                            </svg>
-                        </div>
-                        <span class="text-xs font-bold text-slate-500">Pharmasis <span
-                                class="text-primary">MediCheck</span></span>
-                    </div>
-                    <p class="text-[11px] text-slate-300 mt-0.5" data-i18n="result_disclaimer">This report is for
-                        educational purposes only. Always consult a healthcare professional.</p>
-                </div>
-
-                {{-- Action Bar --}}
-                <div class="pb-10 flex flex-wrap items-center justify-center gap-3" id="ceksehat-actions">
-                    <button @click="copyResult()"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95"
-                        style="background: rgba(255,255,255,0.88); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 4px 20px rgba(62,174,177,0.12); color: #16323a;">
-                        <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                        <span x-text="copyFeedback || 'Copy Report'"></span>
-                    </button>
-                    <button @click="shareResult()"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95"
-                        style="background: linear-gradient(135deg,#3EAEB1,#2d8a8d); box-shadow: 0 4px 16px rgba(62,174,177,0.35); color: #fff;">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                        </svg>
-                        <span data-i18n="result_btn_share">Share</span>
-                    </button>
-                    <button @click="savePdf()"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95"
-                        style="background: rgba(255,255,255,0.88); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 4px 20px rgba(62,174,177,0.12); color: #16323a;">
-                        <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        <span data-i18n="result_btn_save_pdf">Save PDF</span>
-                    </button>
-                    <button @click="startFreshAssessment()"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95 bg-slate-100 text-slate-600 hover:bg-slate-200">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        <span data-i18n="result_btn_start_over">Start Over</span>
-                    </button>
-                </div>
-
-        </div>{{-- /max-w-5xl --}}
+        </div>
 
         {{-- ══════════════ BOTTOM-SHEET DRAWER (enriched drug detail) ══════════════ --}}
         <div x-show="drawerOpen" x-cloak x-transition:enter="transition ease-out duration-300"
@@ -2256,7 +2108,7 @@
                             <p x-show="drawerData?.__drug?.generic" class="text-xs text-slate-500"
                                 x-text="drawerData?.__drug?.generic"></p>
                         </div>
-                        <button @click="closeDrawer()" aria-label="Close details"
+                        <button @click="closeDrawer()" :aria-label="reportLabel('report_close_details','Close details')"
                             class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center flex-shrink-0 transition-colors">
                             <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -2265,81 +2117,45 @@
                         </button>
                     </div>
                 </div>
-                <div class="p-6 space-y-4 text-left">
+                <div class="mc-drug-drawer px-6 py-4 text-start" :dir="reportLocale() === 'ar' ? 'rtl' : 'ltr'">
+                    <div x-show="(conclusion?.drugs || []).length > 1" class="mb-4">
+                        <label for="mc-drug-choice" class="block text-xs font-semibold text-teal-800 mb-1.5" x-text="reportLabel('result_regimen_title','Pharmacologic considerations')"></label>
+                        <select id="mc-drug-choice" class="mc-drug-select" :value="drawerDrugIndex" @change="selectDrawerDrug($event.target.value)">
+                            <template x-for="(drug, i) in (conclusion?.drugs || [])" :key="i">
+                                <option :value="i" :selected="i === drawerDrugIndex" x-text="String(i+1).padStart(2,'0') + ' · ' + reportSafeGeneratedText(drug.name || drug.generic)"></option>
+                            </template>
+                        </select>
+                    </div>
                     <template x-if="drawerData?.__drug">
-                        <div class="flex flex-wrap gap-2">
-                            <span class="text-xs px-2.5 py-1 rounded-full font-bold uppercase"
-                                :class="drawerData.__drug.db_found ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'"
-                                x-text="drawerData.__drug.db_found ? 'Catalog Verified' : 'AI Reference Only'"></span>
-                            <span x-show="drawerData.__drug.drug_class"
-                                class="text-xs bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-medium"
-                                x-text="drawerData.__drug.drug_class"></span>
-                            <span x-show="drawerData.__drug.dosage"
-                                class="text-xs bg-primary/10 text-primary px-3 py-1 rounded-full font-semibold"
-                                x-text="drawerData.__drug.dosage"></span>
+                        <div class="mb-3 space-y-1">
+                            <p class="text-xs font-semibold" :class="drawerData.__drug.db_found ? 'text-teal-800' : 'text-amber-800'" x-text="drawerData.__drug.db_found ? reportLabel('report_catalog_match','Catalog match, not clinically verified') : reportLabel('report_ai_reference','Unverified AI reference')"></p>
+                            <p class="text-sm text-slate-700" x-show="drawerData.__drug.drug_class"><strong x-text="reportLabel('report_drug_class','Drug class') + ': '"></strong><span x-text="drawerData.__drug.drug_class"></span></p>
                         </div>
                     </template>
-                    <div x-show="drawerData?.how_to_take" class="bg-teal-50/70 rounded-2xl px-4 py-3">
-                        <p class="text-xs font-bold text-teal-700 uppercase tracking-wider mb-1">Instructions /
-                            Administration</p>
-                        <p class="text-sm text-slate-700 leading-relaxed" x-text="drawerData?.how_to_take"></p>
+                    <p class="text-xs leading-relaxed text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 mb-4" x-text="reportLabel('report_medication_safety_notice', 'Medication selection and dosing require professional verification. This report does not provide a prescription.')"></p>
+                    <div x-show="drawerData?.mechanism" class="mc-drug-field">
+                        <h4 x-text="reportLabel('report_mechanism','Mechanism of action')"></h4>
+                        <p x-text="reportSafeGeneratedText(drawerData?.mechanism)"></p>
                     </div>
-                    <div x-show="drawerData?.mechanism">
-                        <p class="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-1">Mechanism of Action
-                        </p>
-                        <p class="text-sm text-slate-700 leading-relaxed" x-text="drawerData?.mechanism"></p>
+                    <div x-show="drawerData?.side_effects?.length" class="mc-drug-field mc-drug-caution">
+                        <h4 x-text="reportLabel('report_sideeffects','Side effects')"></h4>
+                        <ul><template x-for="(se,i) in (drawerData?.side_effects || [])" :key="i"><li x-text="reportSafeGeneratedText(se)"></li></template></ul>
                     </div>
-                    <div x-show="drawerData?.duration || drawerData?.route" class="grid grid-cols-2 gap-3">
-                        <div x-show="drawerData?.duration" class="bg-slate-50 rounded-xl px-3 py-2">
-                            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Duration</p>
-                            <p class="text-sm font-semibold text-slate-800" x-text="drawerData?.duration"></p>
-                        </div>
-                        <div x-show="drawerData?.route" class="bg-slate-50 rounded-xl px-3 py-2">
-                            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Route</p>
-                            <p class="text-sm font-semibold text-slate-800 capitalize" x-text="drawerData?.route"></p>
-                        </div>
+                    <div x-show="drawerData?.contraindications?.length" class="mc-drug-field mc-drug-critical">
+                        <h4 x-text="reportLabel('report_contraindications','Contraindications')"></h4>
+                        <ul><template x-for="(ci,i) in (drawerData?.contraindications || [])" :key="i"><li x-text="reportSafeGeneratedText(ci)"></li></template></ul>
                     </div>
-                    <div x-show="drawerData?.side_effects?.length" class="bg-amber-50 rounded-2xl px-4 py-3">
-                        <p class="text-xs font-bold text-amber-700 uppercase tracking-wider mb-1.5">Side Effects</p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <template x-for="se in (drawerData?.side_effects || [])" :key="se">
-                                <span class="text-xs bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full"
-                                    x-text="se"></span>
-                            </template>
-                        </div>
+                    <div x-show="drawerData?.interactions?.length" class="mc-drug-field mc-drug-critical">
+                        <h4 x-text="reportLabel('result_interactions_title','Drug interactions')"></h4>
+                        <ul><template x-for="(it,i) in (drawerData?.interactions || [])" :key="i">
+                            <li><strong x-text="[it.drug_a,it.drug_b].filter(Boolean).join(' + ') + ' · ' + severityLabel(it.severity)"></strong><p x-text="reportSafeGeneratedText(it.effect)"></p><p x-show="it.management"><strong x-text="reportLabel('report_interaction_management','Management') + ': '"></strong><span x-text="reportSafeGeneratedText(it.management)"></span></p></li>
+                        </template></ul>
                     </div>
-                    <div x-show="drawerData?.contraindications?.length" class="bg-red-50 rounded-2xl px-4 py-3">
-                        <p class="text-xs font-bold text-red-600 uppercase tracking-wider mb-1.5">Contraindications</p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <template x-for="ci in (drawerData?.contraindications || [])" :key="ci">
-                                <span class="text-xs bg-red-100 text-red-700 px-2.5 py-1 rounded-full"
-                                    x-text="ci"></span>
-                            </template>
-                        </div>
-                    </div>
-                    <div x-show="drawerData?.interactions?.length"
-                        class="bg-rose-50/80 border border-rose-200 rounded-2xl px-4 py-3 space-y-1.5">
-                        <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">Related Interactions</p>
-                        <template x-for="it in (drawerData?.interactions || [])" :key="it.drug_a + it.drug_b">
-                            <div class="text-xs text-rose-900">
-                                <span class="font-bold"
-                                    x-text="`[${severityLabel(it.severity)}] ${it.drug_a} + ${it.drug_b}: `"></span>
-                                <span x-text="it.effect"></span>
-                            </div>
-                        </template>
-                    </div>
-                    <div x-show="drawerData?.reference_source">
-                        <p class="text-xs font-bold text-teal-600 uppercase tracking-wider mb-1">Clinical Notes</p>
-                        <p class="text-sm text-slate-700 leading-relaxed" x-text="drawerData?.reference_source"></p>
-                    </div>
-                    <div x-show="drawerData?.__drug?.db_url" class="pt-2">
-                        <a :href="drawerData?.__drug?.db_url" target="_blank"
-                            class="inline-flex items-center gap-2 text-sm font-semibold text-primary bg-primary/10 px-4 py-2.5 rounded-full hover:bg-primary/20 transition-colors">
-                            View full medicine page
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 5l7 7-7 7" />
-                            </svg>
+                    <div x-show="drawerData?.__drug?.db_url" class="mc-drug-field">
+                        <a :href="drawerData?.__drug?.db_url" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center gap-2 text-sm font-semibold text-teal-800 bg-teal-50 border border-teal-100 px-3 py-2 rounded-lg hover:bg-teal-100 transition-colors">
+                            <span x-text="reportLabel('report_full_medicine','View full medicine page')"></span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
                         </a>
                     </div>
                 </div>

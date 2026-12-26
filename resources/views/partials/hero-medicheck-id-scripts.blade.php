@@ -57,6 +57,8 @@
             firstPrompt: '',
             recording: false,
             error: '',
+            reportPerspectiveError: '',
+            reportExportError: '',
 
             /* ── Screening flow ──
                phase: 'intake' → 'medicore'|'emergency' (medi_facts/emergency)
@@ -83,6 +85,8 @@
             screeningStep: 0,                // live milestone during initial routing/screening
             prefetchedFacilities: null,      // transient in-memory IP/GPS + nearest facilities cache (never saved to storage)
             _facilityPrefetchPromise: null,
+            _facilityPrefetchGeneration: 0,
+            _facilityGpsAttempted: false,
             _screeningAbort: null,           // AbortController for in-flight startScreening() fetches
             _replanAbort: null,              // AbortController for in-flight replan() fetch
             _concludeAbort: null,            // AbortController for in-flight runConclude() fetch
@@ -106,8 +110,7 @@
             },
             get normalizedFactsDrugConsiderations() {
                 const raw = this.factsData?.conclusions?.clinician_mode?.drug_regimen_considerations;
-                if (Array.isArray(raw)) return raw.filter(Boolean);
-                if (typeof raw === 'string' && raw.trim() && raw.trim().toUpperCase() !== 'N/A') return [raw.trim()];
+                if ((Array.isArray(raw) && raw.some(Boolean)) || (typeof raw === 'string' && raw.trim() && raw.trim().toUpperCase() !== 'N/A')) return [this.reportMedicationNotice()];
                 return [];
             },
 
@@ -150,6 +153,457 @@
                 const dict = window.PharmasisI18n?.translations;
                 return dict?.[this.intakeLocale]?.[key] || dict?.en?.[key] || fallback || key;
             },
+            reportLocale() {
+                const dict = window.PharmasisI18n?.translations || {};
+                const supported = ['en','id','ja','es','zh','ar','fr','de','ko','pt','ru'];
+                const candidates = [this.phase === 'emergency' ? this.mcData?.resolved_lang : this.result?.lang, this.conversationLang, this.mcData?.resolved_lang, this.intakeLocale, window.PharmasisI18n?.getLanguage()];
+                return candidates.map(value => String(value || '').toLowerCase().replace('_', '-').split('-')[0])
+                    .find(code => supported.includes(code) && (!Object.keys(dict).length || dict[code])) || 'en';
+            },
+            reportLabel(key, fallback = '') {
+                const dict = window.PharmasisI18n?.translations || {};
+                return dict[this.reportLocale()]?.[key] || dict.en?.[key] || fallback || key;
+            },
+            // Only generated, already-displayed educational facts are used by
+            // the visual share card. Never include the raw prompt, patient
+            // profile, answers, hidden clinician view, or location.
+            factsBrief() {
+                const fd = this.factsData || this.result?.facts_data || {};
+                const fp = fd.medical_facts_payload || {};
+                const safe = v => typeof v === 'string' ? String(this.reportSafeGeneratedText(v)).trim() : '';
+                const answer = safe(fp.core_explanation);
+                const points = (Array.isArray(fp.key_points) ? fp.key_points : []).map(p => ({
+                    heading: safe(p?.heading), content: safe(p?.content)
+                })).filter(p => p.content && p.content !== answer);
+                const seen = new Set();
+                const unique = points.filter(p => { if (seen.has(p.content)) return false; seen.add(p.content); return true; });
+                return {
+                    title: safe(fd.summary_title) || this.reportLabel('report_facts_brief','Medical information summary'),
+                    answer, points: unique, disclaimer:fp.medication_safety?.withheld > 0 ? safe(fp.medication_safety.notice) : '', evidence:fd.evidence || this.conclusion?.evidence || null,
+                };
+            },
+            factsEvidence(facts = this.factsBrief()) {
+                const ev = facts.evidence || {};
+                const visible = [facts.answer,...facts.points.map(p=>p.content)].join(' ').toLowerCase();
+                const claims = (Array.isArray(ev.claims) ? ev.claims : []).filter(c =>
+                    typeof c.text === 'string' && c.text.trim() && visible.includes(c.text.trim().toLowerCase()));
+                return {...ev,claims,summary:{...ev.summary,total:claims.length,supported:claims.filter(c=>c.status==='supported').length}};
+            },
+            factsSources(ev = this.factsEvidence()) {
+                const ids = new Set();
+                for (const c of ev.claims || []) {
+                    if (c.status !== 'supported' || (c.contradicts || []).length) continue;
+                    for (const ref of (c.supports || [])) ids.add(String(ref.source));
+                }
+                return this.reportEvidenceSources(ev).filter(s => ids.has(String(s.id)));
+            },
+            factsEvidenceNotice(ev = this.factsEvidence()) {
+                const L = (k,f)=>this.reportLabel(k,f);
+                const sources = this.factsSources(ev);
+                const ids = new Set(sources.map(s=>String(s.id)));
+                const supported = c => c.status === 'supported' && !(c.contradicts || []).length && (c.supports || []).some(ref=>ids.has(String(ref.source)));
+                const relevant = ev.claims || [];
+                const conflicting = relevant.some(c=>['contradicted','conflicting'].includes(c.status));
+                let note = conflicting
+                    ? L('facts_evidence_conflict','Some statements conflict with sources. Confirm before relying on them.')
+                    : !sources.length ? L('facts_evidence_unchecked','Reference support has not been confirmed.')
+                    : relevant.every(supported) && ev.status === 'verified' ? L('facts_evidence_matched','Matching passages were found; not clinical validation.')
+                    : L('facts_evidence_partial','Some statements have matching source passages; not clinical validation.');
+                if (relevant.some(c=>c.critical && !supported(c))) note += ' ' + this.reportLabel('report_evidence_critical_notice','Safety-related statements remain unverified; review them with a clinician or pharmacist before acting.');
+                return note;
+            },
+            factsShareData() {
+                if (this.phase !== 'result' || this.dossierClassification !== 'medi_facts' || this.isDoctor) return null;
+                const facts = this.factsBrief();
+                if (!facts.answer) return null;
+                // A social card is an excerpt, never a medical report.
+                // Keep one complete answer and never crop a safety warning.
+                const contains=(whole,part)=>String(whole||'').toLowerCase().includes(String(part||'').trim().toLowerCase());
+                const relevant=[facts.answer,...facts.points.map(p=>p.content)].join(' ');
+                const critical=(facts.evidence?.claims || []).filter(c=>c.critical && typeof c.text==='string' && c.text.trim() && contains(relevant,c.text));
+                if(facts.answer.length>330 || critical.some(c=>!contains(facts.answer,c.text))) return null;
+                const visible={...facts,points:[]};
+                const evidence=this.factsEvidence(visible);
+                const sources=this.factsSources(evidence);
+                return {
+                    title:facts.title, answer:facts.answer, points:[],
+                    disclaimer:facts.disclaimer,
+                    notice:this.reportLabel('facts_share_notice','AI educational information, not diagnosis or medical advice. Confirm health decisions with a professional.'),
+                    evidenceNotice:this.factsEvidenceNotice(evidence),
+                    sources:sources.map(source => ({title:source.title,publisher:source.publisher || '',url:source.url})),
+                    excerpt:this.reportLabel('facts_share_excerpt','A snapshot of the answer. Explore the complete context on Pharmasis.'),
+                    lang:this.reportLocale(),
+                };
+            },
+            closeFactsShare() {
+                this.factsShareVersion++;
+                this.factsShareOpen = false;
+                this.factsShareBusy = false;
+                if (this.factsShareUrl) URL.revokeObjectURL(this.factsShareUrl);
+                this.factsShareUrl = '';
+                this.factsShareFile = null;
+                this.factsShareError = '';
+                this.factsShareStatus = '';
+            },
+            async prepareFactsShare() {
+                this.closeFactsShare();
+                this.factsShareOpen = true;
+                const version = this.factsShareVersion;
+                const data = this.factsShareData();
+                if (!data) { this.factsShareError = this.reportLabel('facts_share_cannot_shorten','This answer cannot be safely shortened into a share image. Copy or save the complete answer instead.'); return; }
+                this.factsShareBusy = true;
+                try {
+                    const blob = await this.renderFactsShareImage(data);
+                    if (!this.factsShareOpen || version !== this.factsShareVersion) return;
+                    if (!blob) { this.factsShareError = this.reportLabel('facts_image_too_long','The answer is too long for a readable image. Copy or save the full answer instead.'); return; }
+                    this.factsShareFile = new File([blob], 'pharmasis-medifacts.png', {type:'image/png'});
+                    this.factsShareUrl = URL.createObjectURL(blob);
+                } catch (e) { if(version === this.factsShareVersion) this.factsShareError = this.reportLabel('report_export_failed','Report export failed. Please try again.'); }
+                finally { if(version === this.factsShareVersion) this.factsShareBusy = false; }
+            },
+            async sendFactsShareImage() {
+                if (!this.factsShareFile) return;
+                this.factsShareStatus = '';
+                // A native share MUST contain the actual PNG. Do not include
+                // title, text or URL that a receiving app could substitute.
+                const payload = {files:[this.factsShareFile]};
+                let supportsFiles = false;
+                try { supportsFiles = !!navigator.share && navigator.canShare?.(payload) === true; } catch(e) {}
+                if (supportsFiles) {
+                    try { await navigator.share(payload); this.factsShareStatus = ''; return; }
+                    catch(e) { if(e.name === 'AbortError') { this.factsShareStatus = ''; return; } }
+                    // No text-only fallback. A failed native transfer retains
+                    // the actual image for manual attachment.
+                    this.factsShareStatus = this.reportLabel('facts_share_file_fallback','Download started. Attach the PNG in the app you want to share to.');
+                    this.downloadFactsShareImage();
+                    return;
+                }
+                this.factsShareStatus = this.reportLabel('facts_share_file_fallback','Download started. Attach the PNG in the app you want to share to.');
+                this.downloadFactsShareImage();
+            },
+            downloadFactsShareImage() {
+                if (!this.factsShareUrl) return;
+                const a = document.createElement('a');
+                a.href = this.factsShareUrl; a.download = 'pharmasis-medifacts.png';a.click();
+            },
+            openFactsSharePlatform(platform) {
+                const target = {
+                    whatsapp:['WhatsApp','https://web.whatsapp.com/'],
+                    instagram:['Instagram','https://www.instagram.com/'],
+                    x:['X','https://x.com/'], threads:['Threads','https://www.threads.com/'],
+                    facebook:['Facebook','https://www.facebook.com/'], linkedin:['LinkedIn','https://www.linkedin.com/'],
+                    telegram:['Telegram','https://web.telegram.org/'], pinterest:['Pinterest','https://www.pinterest.com/'],
+                    reddit:['Reddit','https://www.reddit.com/'], tiktok:['TikTok','https://www.tiktok.com/']
+                }[platform];
+                if (!target || !this.factsShareFile || !this.factsShareUrl) return;
+                // Platform buttons are explicit shortcuts, never a duplicate
+                // of the system picker. A normal website cannot attach a
+                // local file to another app or preselect its native target.
+                this.downloadFactsShareImage();
+                this.factsShareStatus = this.reportLabel('facts_share_platform_status','Download started. Attach the PNG in {platform}.').replace('{platform}',target[0]);
+                window.open(target[1],'_blank','noopener,noreferrer');
+            },
+
+            async renderFactsShareImage(data) {
+                // Canvas is local-only. The fixed square retains every included
+                // line and caveat. If too large, fail closed.
+                if (document.fonts?.ready) await document.fonts.ready;
+                const embeddedLogo = document.getElementById('mc-facts-share-emblem');
+                let logo = embeddedLogo?.complete && embeddedLogo.naturalWidth ? embeddedLogo : null;
+                if (!logo && embeddedLogo?.decode) {
+                    try { await embeddedLogo.decode(); if(embeddedLogo.naturalWidth) logo=embeddedLogo; } catch(e) {}
+                }
+                if (!logo) logo = await new Promise(resolve => {
+                    const img = new Image();
+                    const timer = setTimeout(()=>resolve(null),5000);
+                    img.onload=()=>{clearTimeout(timer);resolve(img);};
+                    img.onerror=()=>{clearTimeout(timer);resolve(null);};
+                    img.src=window.location.origin + '/images/icon.png';
+                });
+                if (!logo) throw new Error('Pharmasis emblem unavailable');
+                const canvas = document.createElement('canvas');
+                const W=1080,H=1080,scale=2,pad=70,content=72,inner=W-2*pad-2*content;
+                let ctx=canvas.getContext('2d');
+                const rtl=data.lang==='ar';
+                const fonts='Geist, system-ui, -apple-system, Arial, sans-serif';
+                const serif=['ar','ja','zh','ko'].includes(data.lang)?fonts:'Instrument Serif, Georgia, serif';
+                const wrap = (text, width, paragraphEnds) => {
+                    const lines = [];
+                    for (const para of String(text).split(/\r?\n/)) {
+                        let line='';
+                        const rawUnits = typeof Intl.Segmenter === 'function'
+                            ? Array.from(new Intl.Segmenter(data.lang,{granularity:'word'}).segment(para),s=>s.segment)
+                            : Array.from(para);
+                        const units = [];
+                        for (const token of rawUnits) {
+                            // Closing punctuation belongs to its preceding word;
+                            // never strand a period or comma at a new line.
+                            if (units.length && /^[.,!?;:،؛؟。！？、）)\]»”’]+$/u.test(token)) units[units.length-1]+=token;
+                            else units.push(token);
+                        }
+                        for (const unit of units) {
+                            if (ctx.measureText(line+unit).width<=width) {line+=unit;continue;}
+                            if (line.trim()) {lines.push(line.trim());line='';}
+                            if (ctx.measureText(unit).width<=width) {line=unit.trimStart();continue;}
+                            for (const ch of Array.from(unit)) {
+                                if (ctx.measureText(line+ch).width>width && line) {lines.push(line);line='';}
+                                line+=ch;
+                            }
+                        }
+                        if(line.trim()) lines.push(line.trim());
+                        if(lines.length) paragraphEnds.add(lines.length-1);
+                    }
+                    return lines;
+                };
+
+
+                const measure=(value,size,weight=450,family=fonts,width=inner,line=1.28)=>{
+                    ctx.font=weight+' '+size+'px '+family;
+                    const paragraphEnds=new Set();
+                    const lines=wrap(String(value||''),width,paragraphEnds);
+                    const lh=Math.ceil(size*line);
+                    return{lines,paragraphEnds,size,weight,family,lh,height:lines.length*lh};
+                };
+                const footerWidth=W-pad*2;
+                const notices=[data.notice,data.evidenceNotice,data.disclaimer].filter((v,i,a)=>v&&a.indexOf(v)===i).map(v=>measure(v,23,500,fonts,footerWidth,1.26));
+                // The square card always retains the exact answer and the
+                // source/safety context. Never shrink the answer below 32 px.
+                const footerHeight=notices.reduce((total,n)=>total+n.height+7,0);
+                const cta=measure(this.reportLabel('facts_share_cta','Explore more on Pharmasis'),27,650,fonts,footerWidth,1.2);
+                const domain=measure('pharmasis.biz.id',34,700,fonts,footerWidth,1.15);
+                const footerBottom=H-58;
+                const ctaY=footerBottom-domain.height-cta.height-7;
+                const safetyY=ctaY-footerHeight-24;
+                const top=198,maxBottom=safetyY-34;
+                let title,answer,bodyHeight;
+                for(const size of [76,68,60]){
+                    title=measure(data.title,size,400,serif,inner,1.08);
+                    answer=measure(data.answer,size===76?33:32,500,fonts,inner,1.30);
+                    bodyHeight=title.height+26+answer.height;
+                    if(bodyHeight+106<=maxBottom-top)break;
+                }
+                if(bodyHeight+106>maxBottom-top)return null;
+                const cardHeight=Math.max(bodyHeight+106,Math.min(460,maxBottom-top));
+                const cardY=top+Math.max(0,(maxBottom-top-cardHeight)/2);
+                // Render at 2x physical resolution, preserving the approved square layout.
+                canvas.width=W*scale;canvas.height=H*scale;ctx=canvas.getContext('2d');
+                ctx.scale(scale,scale);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+                const draw=(b,y,c,x=rtl?W-pad-content:pad+content,justify=false)=>{
+                    ctx.font=b.weight+' '+b.size+'px '+b.family;ctx.fillStyle=c;
+                    ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left';ctx.textBaseline='top';
+                    for(const [i,ln] of b.lines.entries()){
+                        // Justify full prose lines, not the final line of each
+                        // paragraph. Keep natural shaping for RTL/CJK and
+                        // avoid conspicuously stretched word spacing.
+                        const gaps=(ln.match(/ /g)||[]).length;
+                        const extra=gaps?(inner-ctx.measureText(ln).width)/gaps:0;
+                        if(justify && !b.paragraphEnds.has(i) && gaps>0 && extra>0 && extra<=b.size*.55){
+                            if('wordSpacing' in ctx) {
+                                ctx.wordSpacing=extra+'px';
+                                ctx.fillText(ln,x,y);
+                                ctx.wordSpacing='0px';
+                            } else if(!rtl){
+                                const words=ln.split(' ');let xx=x;
+                                for(const [j,word] of words.entries()){
+                                    ctx.fillText(word,xx,y);
+                                    xx+=ctx.measureText(word).width+(j<words.length-1?ctx.measureText(' ').width+extra:0);
+                                }
+                            } else ctx.fillText(ln,x,y);
+                        } else ctx.fillText(ln,x,y);
+                        y+=b.lh;
+                    }return y;
+                };
+                const radiate=(cx,cy,r,c0)=>{
+                    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,c0);g.addColorStop(1,'rgba(255,255,255,0)');
+                    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+                };
+                const bg=ctx.createLinearGradient(0,0,W,H);
+                bg.addColorStop(0,'#d6f4e6');bg.addColorStop(.52,'#b6e5dc');bg.addColorStop(1,'#75bcb6');
+                ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+                // Luminous abstract background: restrained concentric rings
+                // in the brand palette, visible through the one glass surface.
+                radiate(100,90,580,'rgba(255,255,255,.90)');
+                radiate(W-34,H*.46,480,'rgba(231,255,247,.72)');
+                ctx.strokeStyle='rgba(26,115,107,.16)';ctx.lineWidth=2;
+                for(let i=0;i<10;i++){ctx.beginPath();ctx.ellipse(W-35,H*.50,130+i*68,90+i*62,-.30,0,Math.PI*2);ctx.stroke();}
+                ctx.strokeStyle='rgba(255,255,255,.36)';
+                for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(30,H-20,110+i*67,68+i*44,-.22,0,Math.PI*2);ctx.stroke();}
+                const emblem=(x,y,size)=>{
+                    if(logo.naturalWidth===logo.naturalHeight) ctx.drawImage(logo,x,y,size,size);
+                    else ctx.drawImage(logo,logo.naturalWidth*.259,logo.naturalHeight*.119,logo.naturalWidth*.484,logo.naturalHeight*.683,x,y,size,size);
+                };
+                // Attribution is outside the card. Logo is large and is the
+                // actual Pharmasis emblem, never a generic medical icon.
+                const logoSize=82,logoX=rtl?W-pad-logoSize:pad;
+                emblem(logoX,65,logoSize);
+                const brandX=rtl?logoX-18:logoX+logoSize+16;
+                draw(measure(this.reportLabel('facts_shared_from','Shared from'),25,500,fonts,500),64,'#171b19',brandX);
+                draw(measure('Pharmasis',44,680,fonts,500,1.1),100,'#171b19',brandX);
+                // Product wordmark: its own restrained, brand-teal treatment.
+                ctx.font='700 36px '+fonts;ctx.textBaseline='top';ctx.direction='ltr';ctx.textAlign=rtl?'left':'right';
+                const featureWidth=ctx.measureText('MediFacts').width;
+                const featureLeft=rtl?pad:W-pad-featureWidth;
+                const featureInk=ctx.createLinearGradient(featureLeft,104,featureLeft+featureWidth,140);
+                featureInk.addColorStop(0,'#115e59');featureInk.addColorStop(.58,'#0f766e');featureInk.addColorStop(1,'#197d83');
+                ctx.save();
+                ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,.84)';ctx.lineWidth=3.2;
+                ctx.strokeText('MediFacts',rtl?pad:W-pad,104);
+                ctx.fillStyle=featureInk;ctx.fillText('MediFacts',rtl?pad:W-pad,104);
+                ctx.restore();
+                // Only a single panel; no header cards, footer cards, badges or
+                // nested boxes. A thin real frosted border and soft inner light.
+                const glass=ctx.createLinearGradient(pad,cardY,W-pad,cardY+cardHeight);
+                glass.addColorStop(0,'rgba(255,255,255,.89)');glass.addColorStop(.52,'rgba(255,255,255,.60)');glass.addColorStop(1,'rgba(225,255,244,.50)');
+                ctx.save();ctx.shadowColor='rgba(15,85,77,.18)';ctx.shadowBlur=44*scale;ctx.shadowOffsetY=17*scale;
+                ctx.fillStyle=glass;ctx.beginPath();ctx.roundRect(pad,cardY,W-pad*2,cardHeight,42);ctx.fill();ctx.restore();
+                ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(pad,cardY,W-pad*2,cardHeight,42);ctx.stroke();
+                const textY=cardY+(cardHeight-bodyHeight)/2;
+                let yy=draw(title,textY,'#0f766e')+26;
+                draw(answer,yy,'#171b19',rtl?W-pad-content:pad+content,true);
+                // Outside: a short, legible safety note and unboxed CTA.
+                yy=safetyY;
+                for(const n of notices) yy=draw(n,yy,'#171b19',rtl?W-pad:pad)+7;
+                ctx.strokeStyle='rgba(18,82,73,.26)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pad,ctaY-15);ctx.lineTo(W-pad,ctaY-15);ctx.stroke();
+                draw(cta,ctaY,'#171b19',rtl?W-pad:pad);
+                // Address is a small, legible branded signature rather than
+                // a second card. A light edge and teal underline add definition.
+                const domainY=ctaY+cta.height+7;
+                ctx.save();ctx.direction='ltr';ctx.textAlign=rtl?'right':'left';ctx.textBaseline='top';
+                ctx.font=domain.weight+' '+domain.size+'px '+domain.family;
+                const domainWidth=ctx.measureText('pharmasis.biz.id').width;
+                const domainLeft=rtl?W-pad-domainWidth:pad;
+                const domainInk=ctx.createLinearGradient(domainLeft,domainY,domainLeft+domainWidth,domainY+domain.height);
+                domainInk.addColorStop(0,'#103f3b');domainInk.addColorStop(1,'#116761');
+                ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=2.7;
+                ctx.strokeText('pharmasis.biz.id',rtl?W-pad:pad,domainY);
+                ctx.fillStyle=domainInk;ctx.fillText('pharmasis.biz.id',rtl?W-pad:pad,domainY);
+                ctx.strokeStyle=domainInk;ctx.lineWidth=1.7;ctx.beginPath();
+                ctx.moveTo(domainLeft,domainY+domain.height+2);ctx.lineTo(domainLeft+domainWidth,domainY+domain.height+2);ctx.stroke();
+                ctx.restore();
+                const arrowX=rtl?pad:W-pad,arrowY=ctaY+31;
+                ctx.strokeStyle='#15594e';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(arrowX+(rtl?30:-30),arrowY);ctx.lineTo(arrowX,arrowY);ctx.lineTo(arrowX+(rtl?13:-13),arrowY-13);ctx.moveTo(arrowX,arrowY);ctx.lineTo(arrowX+(rtl?13:-13),arrowY+13);ctx.stroke();
+                return await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+            },
+            reportUrgencyScale() {
+                return [
+                    {level:'routine', label:this.reportLabel('report_urgency_routine','Non-urgent')},
+                    {level:'unknown', label:this.reportLabel('report_urgency_unknown','Needs assessment')},
+                    {level:'urgent', label:this.reportLabel('report_urgency_urgent','Urgent: seek care today')},
+                    {level:'emergency', label:this.reportLabel('report_urgency_emergency','Emergency: seek help now')},
+                ];
+            },
+            reportUrgency() {
+                const triage = this.phase === 'emergency' ? this.mcData?.triage : this.conclusion?.triage;
+                let level = 'unknown';
+                if (this.phase === 'emergency' || triage?.category === 'emergency') level = 'emergency';
+                else if (triage?.category === 'urgent') level = 'urgent';
+                // A routine label can reassure. Only use it with reviewed rules,
+                // real ruleset provenance and no unresolved findings.
+                else if (triage?.category === 'routine' && triage.reviewed === true &&
+                    typeof triage.ruleset === 'string' && triage.ruleset.trim() &&
+                    Array.isArray(triage.missing) && triage.missing.length === 0) level = 'routine';
+                return this.reportUrgencyScale().find(item => item.level === level);
+            },
+            reportEmergencyContact() {
+                // No dialing a guessed number based on language. Prefer a
+                // country-associated emergency number from the facility lookup.
+                const t = this.phase === 'emergency' ? this.mcData?.triage : this.conclusion?.triage;
+                const f = this.prefetchedFacilities;
+                const options = [{number:f?.fallbackNumber,country:f?.numberCountry},{number:t?.number,country:t?.number_country}];
+                for (const option of options) {
+                    const number = String(option.number || '');
+                    if (option.country && /^\d{2,6}$/.test(number)) return {number,country:option.country};
+                }
+                return null;
+            },
+            // Server request failures are displayed in the best known report/intake language.
+            // Never convert a bot challenge or server rejection into an apparent clinical success.
+            requestError(data = {}, status = 0, stage = 'screen') {
+                const dictionary = window.PharmasisI18n?.translations || {};
+                const locale = [data?.resolved_lang, data?.lang, this.conversationLang, this.intakeLocale, window.PharmasisI18n?.getLanguage()]
+                    .map(value => String(value || '').toLowerCase().replace('_','-').split('-')[0])
+                    .find(code => dictionary[code]) || 'en';
+                const L = (key, fallback) => dictionary[locale]?.[key] || dictionary.en?.[key] || fallback;
+                const raw = typeof data.error === 'string' ? data.error : typeof data.message === 'string' ? data.message : '';
+                // BotGuard sends localized emergency instructions and can include an explicit challenge.
+                if ((status === 419 || status === 429 || data.bot_challenge) && raw) return raw;
+                if (stage === 'replan') return L('report_error_replan','Could not refresh follow-up questions. Continuing with the current list.');
+                if (status === 503 || data.error_code === 'ai_unavailable' || /AI service is temporarily unavailable/i.test(raw))
+                    return L('report_error_ai_unavailable','The AI service is temporarily unavailable. Your information is preserved. Please try again shortly.');
+                if (status === 0) return L('report_error_network','Connection interrupted. Your information is preserved. Please try again.');
+                if (status === 422 || data.error_code === 'validation')
+                    return L('report_error_validation','Please check the required information before trying again.');
+                if (status >= 500 || data.error_code === 'unexpected')
+                    return L('report_error_unexpected','The assessment could not be completed. Your information is preserved. Please try again.');
+                return stage === 'conclude' ? L('report_error_conclude','Unable to complete the report. Your answers are preserved. Please try again.')
+                    : L('report_error_prepare','Unable to prepare follow-up questions. Please try again.');
+            },
+            // Audit references only when an actual, traceable source is cited by a nonempty statement.
+            reportEvidenceSources(ev) {
+                if (!ev) return [];
+                const claims = Array.isArray(ev.claims) ? ev.claims : [];
+                const ids = new Set();
+                for (const claim of claims) {
+                    if (!claim || typeof claim.text !== 'string' || !claim.text.trim()) continue;
+                    const associated = [...(Array.isArray(claim.supports) ? claim.supports : []), ...(Array.isArray(claim.contradicts) ? claim.contradicts : [])];
+                    associated.forEach(ref => { if (ref?.source != null && String(ref.source).trim()) ids.add(String(ref.source).trim()); });
+                }
+                return (Array.isArray(ev.sources) ? ev.sources : []).filter(src => src &&
+                    ids.has(String(src.id ?? '').trim()) && typeof src.title === 'string' && src.title.trim() &&
+                    typeof src.url === 'string' && /^https:\/\/[^\s]+$/i.test(src.url.trim()));
+            },
+            reportEvidenceHasReferences(ev) {
+                return this.reportEvidenceSources(ev).length > 0;
+            },
+            reportEvidenceNotice(ev) {
+                const L = (key, fallback) => this.reportLabel(key, fallback);
+                const claims = (Array.isArray(ev?.claims) ? ev.claims : []).filter(claim => typeof claim?.text === 'string' && claim.text.trim());
+                const ids = new Set(this.reportEvidenceSources(ev).map(src => String(src.id).trim()));
+                const supported = claim => claim.status === 'supported' &&
+                    (Array.isArray(claim.supports) ? claim.supports : []).some(ref => ids.has(String(ref?.source ?? '').trim())) &&
+                    !(Array.isArray(claim.contradicts) ? claim.contradicts : []).length &&
+                    this.reportSafeGeneratedText(claim.text) === claim.text;
+                const matches = claims.filter(supported).length;
+                const conflicting = claims.some(claim => ['conflicting','contradicted'].includes(claim.status) &&
+                    (Array.isArray(claim.contradicts) ? claim.contradicts : []).some(ref => ids.has(String(ref?.source ?? '').trim())));
+                const critical = Number(ev?.summary?.critical_unsupported || 0) > 0 || claims.some(claim => !!claim.critical && !supported(claim));
+                let notice;
+                if (conflicting) notice = L('report_evidence_conflicting_notice','Some statements conflict with a source. Confirm them with a clinician or pharmacist before acting.');
+                else if (!ids.size || !matches) notice = L('report_evidence_unchecked_notice','No matching source excerpts could be verified. Treat this information as preliminary.');
+                else if (matches === claims.length && !critical && ev?.status === 'verified' && (Number(ev?.summary?.total || claims.length) === claims.length)) notice = L('report_evidence_matched_notice','Source excerpts match the assessed statements, but this is not medical verification. Read the original references.');
+                else notice = L('report_evidence_limited_notice','Only some statements have matching source excerpts. Treat the rest as unverified.');
+                if (critical) notice += ' ' + L('report_evidence_critical_notice','Safety-related statements remain unverified; review them with a clinician or pharmacist before acting.');
+                return notice;
+            },
+            reportMedicationNotice() {
+                return this.conclusion?.medication_safety?.notice || this.reportLabel('report_medication_safety_notice',
+                    'Generated medication regimen details are withheld. This information is educational and must not be used to choose medicines or doses; confirm with a licensed clinician or pharmacist.');
+            },
+            // Legacy saved reports can contain AI-authored dosage or administration suggestions.
+            // Mask actionable numeric dosage/frequency text while retaining user-reported input/history.
+            reportSafeGeneratedText(value) {
+                if (typeof value !== 'string') return value;
+                const dose = /\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:mg|mcg|µg|μg|milligrams?|iu|international units?|毫克|微克|ミリグラム|밀리그램|ملغ|مغ|ميكروغرام|мг|мкг)(?![\p{L}\p{N}]|\s*\/\s*(?:dl|dL|l|L|litre|liter))/iu;
+                const weakDose = /\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:g|ml|units?|tablets?|capsules?|克|毫升|錠|ミリリットル|밀리리터|مل|мл)(?![\p{L}\p{N}]|\s*\/\s*(?:dl|dL|l|L))/iu;
+                const medication = /(?:\b(?:drug|medicine|medication|dose|dosage|tablet|capsule|pill|syrup|cream|ointment|obat|dosis|kapsul|sirup|krim|medicament|médicament|medicamento|medicação|medikament|arzneimittel)\b|用量|薬|药|剂量|복용량|약물|دواء|جرعة|лекарств|дозировк)/iu;
+                const take = /(?:\b(?:take|administer|apply|consume|ingest|minum|konsumsi|gunakan|oles|toma|tomar|prendre|einnehmen|nehmen)\b|принимайте|принимать|服用|服药|投与|복용|تناول)/iu;
+                const frequency = /(?:\b(?:daily|twice|thrice|every|per day|times a day|times daily|kali sehari|setiap hari|sehari|mal am|diario|cada día|cada dia|par jour|quotidien|täglich)\b|ч[ае]са|раз в день|每日|毎日|一日|하루|يوميا|يوميًا)/iu;
+                return dose.test(value) || (weakDose.test(value) && (medication.test(value) || value.includes(':'))) || (take.test(value) && frequency.test(value) && medication.test(value))
+                    ? this.reportMedicationNotice() : value;
+            },
+            reportPatientSubject(value) {
+                const key = String(value || '').toLowerCase();
+                if (key === 'self') return this.reportLabel('patient_rel_self', 'Myself');
+                if (key === 'child') return this.reportLabel('patient_rel_child', 'Child');
+                const labels = { parent:'Parent', spouse:'Spouse', relative:'Relative', patient:'Patient (someone else)', other:'Other person', unknown:'Unknown' };
+                return labels[key] ? this.reportLabel('report_subject_' + key, labels[key]) : this.reportLabel('report_subject_unknown', 'Unknown');
+            },
+            clearReportErrors() {
+                this.error = '';
+                this.reportPerspectiveError = '';
+                this.reportExportError = '';
+                this.lastRetryFn = null;
+            },
             get patientRelationOptions() {
                 return [
                     { value: 'self', label: this.intakeLabel('patient_rel_self', 'Myself') },
@@ -182,11 +636,20 @@
 
             /* ── Report actions ── */
             copyFeedback: '',
+            factsShareOpen: false,
+            factsShareBusy: false,
+            factsShareUrl: '',
+            factsShareFile: null,
+            factsShareError: '',
+            factsShareStatus: '',
+            factsShareVersion: 0,
+
 
             /* ── Drawer (drug detail) ── */
             drawerOpen: false,
             drawerTitle: '',
             drawerData: null,
+            drawerDrugIndex: 0,
 
             /* ── Kiosk popup ── */
             showKioskPopup: false,
@@ -434,36 +897,17 @@
             },
 
             get recommendedFacilityReason() {
-                const isId = (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en') === 'id';
                 const cat = this.recommendedFacilityCategory;
-                if (cat === 'emergency') {
-                    return isId
-                        ? 'Tanda darurat atau mendesak terdeteksi. Rumah sakit dengan layanan IGD diprioritaskan.'
-                        : 'Urgent or emergency signs detected. Nearby hospitals with emergency services are prioritized.';
-                }
-                if (cat === 'care') {
-                    return isId
-                        ? 'Keluhan perlu pemeriksaan segera. Daftar menunjukkan fasilitas kesehatan terdekat.'
-                        : 'Prompt medical review is recommended. Nearby healthcare facilities are shown.';
-                }
-                if (cat === 'dentist') {
-                    return isId
-                        ? 'Daftar menunjukkan dokter gigi terdekat sesuai konteks keluhan. Kategori dapat diubah.'
-                        : 'Dental symptoms detected. Nearby dentists are prioritized. You can change the category.';
-                }
-                if (cat === 'laboratory') {
-                    return isId
-                        ? 'Daftar menunjukkan laboratorium terdekat sesuai konteks pemeriksaan.'
-                        : 'The search highlights nearby laboratories.';
-                }
-                if (cat === 'pharmacy') {
-                    return isId
-                        ? 'Daftar menunjukkan apotek terdekat sesuai konteks obat.'
-                        : 'The search highlights nearby pharmacies.';
-                }
-                return isId
-                    ? 'Menampilkan rumah sakit, puskesmas, klinik, dan apotek terdekat yang diurutkan paling dekat dari lokasi Anda.'
-                    : 'Showing the closest hospitals, clinics, puskesmas, and pharmacies ranked by distance from your device.';
+                const labels = {
+                    emergency: 'Emergency signs detected. Hospitals with emergency services are prioritized.',
+                    care: 'Prompt medical review is recommended. Nearby healthcare facilities are shown.',
+                    dentist: 'The search highlights nearby dental care.',
+                    laboratory: 'The search highlights nearby laboratories.',
+                    pharmacy: 'The search highlights nearby pharmacies.',
+                    all: 'Nearby healthcare facilities are shown by distance.',
+                };
+                const key = labels[cat] ? cat : 'all';
+                return this.reportLabel('report_facility_' + key, labels[key]);
             },
 
             init() {
@@ -513,11 +957,12 @@
 
                             if (draft.phase === 'concluding') {
                                 this.phase = this.questions.length ? 'questions' : 'intake';
-                                this.error = 'Your previous submission was interrupted. Your answers are preserved. You can continue.';
+                                this.error = this.reportLabel('report_error_interrupted','Your previous submission was interrupted. Your answers are preserved. You can continue.');
                             } else if (draft.phase && ['intake', 'questions', 'medicore', 'emergency', 'result'].includes(draft.phase)) {
                                 this.phase = draft.phase;
                             }
                             if (this.phase === 'result') {
+                                this.clearReportErrors();
                                 this.scheduleKiosk();
                                 this.$nextTick(() => setTimeout(() => this.scrollToResult('auto'), 100));
                             } else if (this.phase === 'emergency') {
@@ -558,6 +1003,7 @@
                     } else if (st.phase === 'intake') {
                         this.phase = 'intake';
                     } else if (st.phase === 'result' && this.result) {
+                        this.clearReportErrors();
                         this.phase = 'result';
                     }
                     this.persistDraft();
@@ -640,6 +1086,7 @@
                 this.perspectiveCache[this.role] = r;
                 if (Array.isArray(parsed.questions)) this.questions = parsed.questions;
                 if (parsed.answers && typeof parsed.answers === 'object') this.answers = parsed.answers;
+                this.clearReportErrors();
                 this.phase = 'result';
                 this.pushNavState('result', this.currentQ);
                 this.persistDraft();
@@ -947,38 +1394,43 @@
                     return this._facilityPrefetchPromise;
                 }
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+                const generation = this._facilityPrefetchGeneration;
                 const run = async () => {
                     try {
                         let point = this.prefetchedFacilities?.point ? { ...this.prefetchedFacilities.point } : null;
                         let fallbackNumber = this.prefetchedFacilities?.fallbackNumber || null;
                         let numberCountry = this.prefetchedFacilities?.numberCountry || null;
 
-                        if (!point && navigator.permissions && navigator.permissions.query && window.isSecureContext && navigator.geolocation) {
+                        // Prefer an accurate device fix; a browser permission prompt is user-controlled.
+                        // Ask once per assessment, not on every rerender/role switch.
+                        if ((!point || point.source !== 'gps') && !this._facilityGpsAttempted && window.isSecureContext && navigator.geolocation) {
+                            this._facilityGpsAttempted = true;
+                            let permission = null;
                             try {
-                                const perm = await navigator.permissions.query({ name: 'geolocation' });
-                                if (perm.state === 'granted') {
-                                    point = await new Promise(resolve => {
-                                        navigator.geolocation.getCurrentPosition(
-                                            pos => {
-                                                const metres = Math.round(pos.coords.accuracy || 0);
-                                                resolve({
-                                                    lat: pos.coords.latitude.toFixed(5),
-                                                    lon: pos.coords.longitude.toFixed(5),
-                                                    label: '',
-                                                    country: '',
-                                                    source: 'gps',
-                                                    accuracy_m: metres > 0 && metres <= 1000 ? metres : null,
-                                                    rough: metres > 1000 ? 'device' : null,
-                                                    km: Math.max(1, Math.round(metres / 1000)),
-                                                });
-                                            },
-                                            () => resolve(null),
-                                            { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
-                                        );
-                                    });
-                                }
+                                permission = navigator.permissions?.query
+                                    ? (await navigator.permissions.query({ name: 'geolocation' })).state : null;
                             } catch (e) {}
+                            if (permission !== 'denied') {
+                                const position = await new Promise(resolve => {
+                                    navigator.geolocation.getCurrentPosition(resolve, () => resolve(null),
+                                        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+                                });
+                                if (position && Number.isFinite(position.coords.latitude) && Number.isFinite(position.coords.longitude) && Math.abs(position.coords.latitude) <= 90 && Math.abs(position.coords.longitude) <= 180) {
+                                    const metres = Math.round(position.coords.accuracy || 0);
+                                    point = {
+                                        lat: position.coords.latitude.toFixed(5),
+                                        lon: position.coords.longitude.toFixed(5),
+                                        label: '',
+                                        country: '',
+                                        source: 'gps',
+                                        accuracy_m: metres > 0 && metres <= 1000 ? metres : null,
+                                        rough: metres > 1000 || !metres ? 'device' : null,
+                                        km: Math.max(1, Math.ceil(metres / 1000)),
+                                    };
+                                }
+                            }
                         }
+                        if (generation !== this._facilityPrefetchGeneration) return null;
 
                         if (!point) {
                             const locRes = await fetch('/facilities/locate', {
@@ -990,25 +1442,8 @@
                                 fallbackNumber = locData.emergency.number;
                                 numberCountry = locData.emergency.country;
                             }
-                            let loc = locData.success && locData.location ? locData.location : null;
-                            const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-                            if ((!loc || loc.ip_is_private) && !isLocalHost) {
-                                try {
-                                    const ctrl = new AbortController();
-                                    setTimeout(() => ctrl.abort(), 3000);
-                                    const br = await fetch('https://ipwho.is/', { signal: ctrl.signal });
-                                    const bd = await br.json().catch(() => null);
-                                    if (bd && bd.success === true && bd.latitude && bd.longitude) {
-                                        loc = {
-                                            lat: Number(bd.latitude),
-                                            lon: Number(bd.longitude),
-                                            label: [bd.city, bd.region, bd.country].filter(Boolean).join(', '),
-                                            country_code: (bd.country_code || '').toLowerCase(),
-                                            accuracy_km: bd.city ? 10 : 35,
-                                        };
-                                    }
-                                } catch (e) {}
-                            }
+                            // Same-origin approximate fallback only. Do not mistake a private proxy IP for a visitor location.
+                            const loc = locData.success && locData.location && !locData.location.ip_is_private ? locData.location : null;
                             if (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon))) {
                                 point = {
                                     lat: Number(loc.lat).toFixed(4),
@@ -1022,7 +1457,7 @@
                             }
                         }
 
-                        if (!point) return null;
+                        if (!point || generation !== this._facilityPrefetchGeneration) return null;
 
                         const body = new FormData();
                         body.append('lat', point.lat);
@@ -1038,6 +1473,7 @@
                             headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
                         });
                         const sd = await sr.json().catch(() => ({}));
+                        if (generation !== this._facilityPrefetchGeneration) return null;
                         if (sd.emergency) {
                             fallbackNumber = sd.emergency.number;
                             numberCountry = sd.emergency.country;
@@ -1066,6 +1502,7 @@
                             } catch (e) {}
                         }
 
+                        if (generation !== this._facilityPrefetchGeneration) return null;
                         this.prefetchedFacilities = {
                             point,
                             results,
@@ -1078,7 +1515,7 @@
                     } catch (e) {
                         return null;
                     } finally {
-                        this._facilityPrefetchPromise = null;
+                        if (generation === this._facilityPrefetchGeneration) this._facilityPrefetchPromise = null;
                     }
                 };
                 this._facilityPrefetchPromise = run();
@@ -1251,6 +1688,7 @@
                     };
                     this.lastRetryFn = null;
                     this.showResultTranscript = false;
+                    this.clearReportErrors();
                     this.phase = 'result';
                     this.pushNavState('result', 0);
                     this.persistDraft();
@@ -1303,11 +1741,7 @@
                     if (data.triage?.category === 'emergency') {
                         this.showEmergency(data.triage, 'intake');
                     } else if (!res.ok || !data.success) {
-                        let errMsg = 'Failed to prepare questions. Please try again.';
-                        if (typeof data.error === 'string') errMsg = data.error;
-                        else if (typeof data.message === 'string') errMsg = data.message;
-                        else if (typeof data.error === 'object') errMsg = Object.values(data.error).flat()[0] || errMsg;
-                        this.error = errMsg;
+                        this.error = this.requestError(data, res.status, 'screen');
                         if (classification !== 'medi_combo') this.phase = 'intake';
                     } else {
                         const prevAnswers = samePrompt ? { ...this.answers } : {};
@@ -1331,7 +1765,7 @@
                     }
                 } catch (e) {
                     if (e.name === 'AbortError' || signal.aborted) return; // user cancelled: silent exit
-                    this.error = 'Network error. Please try again.';
+                    this.error = this.requestError({}, 0, 'screen');
                     if (classification !== 'medi_combo') this.phase = 'intake';
                 } finally {
                     this._screeningAbort = null;
@@ -1409,6 +1843,7 @@
 
             /* Reset from medicore/emergency panel back to a clean intake */
             resetMcPanel() {
+                this.clearReportErrors();
                 this.abortInflightRequests();
                 this.stopProcessingTimer();
                 this.screening = false;
@@ -1419,6 +1854,8 @@
                 this.screeningStep = 0;
                 this.prefetchedFacilities = null;
                 this._facilityPrefetchPromise = null;
+                this._facilityPrefetchGeneration++;
+                this._facilityGpsAttempted = false;
                 this.phase = 'intake';
                 this.mcData = null;
                 this.factsData = null;
@@ -1442,6 +1879,7 @@
 
             /* Cancel any active screening cycle (loading, questions, concluding) and reset to clean intake */
             cancelAndReset() {
+                this.clearReportErrors();
                 this.abortInflightRequests();
                 this.cancelKiosk();
                 this.stopProcessingTimer();
@@ -1470,6 +1908,8 @@
                 this.lastRetryFn = null;
                 this.prefetchedFacilities = null;
                 this._facilityPrefetchPromise = null;
+                this._facilityPrefetchGeneration++;
+                this._facilityGpsAttempted = false;
                 this.completedSteps = [];
                 this.currentStep = 0;
                 this.stageSummary = null;
@@ -1489,6 +1929,7 @@
 
             /* Start a clean new assessment for normal users WITHOUT reloading or wiping saved history */
             startFreshAssessment() {
+                this.closeFactsShare();
                 this.cancelKiosk();
                 this.abortRecordingCleanly();
                 this.resetMcPanel();
@@ -1507,6 +1948,7 @@
                 this.drawerOpen = false;
                 this.drawerTitle = '';
                 this.drawerData = null;
+                this.drawerDrugIndex = 0;
                 this.copyFeedback = '';
                 this.medDraft = { name: '', dose: '', status: 'current' };
                 this.medSuggestions = [];
@@ -1651,7 +2093,7 @@
                     const data = await res.json().catch(() => ({}));
                     if (replanSignal.aborted) return false;
                     if (!res.ok || !data.success) {
-                        this.error = data.error || data.message || 'Could not refresh follow-up questions; continuing with current list.';
+                        this.error = this.requestError(data, res.status, 'replan');
                         return true;
                     }
                     if (data.triage?.category === 'emergency') {
@@ -1671,7 +2113,7 @@
                     this.persistDraft();
                 } catch (e) {
                     if (e.name === 'AbortError' || replanSignal.aborted) return false;
-                    this.error = 'Network issue while updating questions. Your answers are preserved.';
+                    this.error = this.requestError({}, 0, 'replan');
                 } finally {
                     this._replanAbort = null;
                 }
@@ -1721,8 +2163,9 @@
             /* Switch perspective directly on the results page — uses cached result or re-concludes without repeating intake */
             async switchPerspective(newRole) {
                 const targetRole = newRole === 'doctor' ? 'doctor' : 'patient';
-                if (this.perspectiveSwitching || this.analyzing || !this.result) return;
+                if (this.phase !== 'result' || this.perspectiveSwitching || this.analyzing || !this.result) return;
                 if (targetRole === (this.role || this.perspective)) return;
+                this.clearReportErrors();
 
                 if (this.perspectiveCache && this.perspectiveCache[targetRole]) {
                     this.role = targetRole;
@@ -1749,7 +2192,7 @@
                         triage: this.collectTriageObject(),
                         role: targetRole,
                         perspective: targetRole,
-                        lang: this.conversationLang || this.result?.lang || 'auto',
+                        lang: this.reportLocale(),
                         ui_lang: uiLang,
                         patient_context: this.patientContext,
                         submission_id: 'persp_' + targetRole + '_' + this.newSubmissionId(),
@@ -1762,7 +2205,11 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (perspSignal.aborted) return;
-                    if (res.ok && data.success && data.data) {
+                    if (data.data?.conclusion?.triage?.category === 'emergency') {
+                        this.showEmergency(data.data.conclusion.triage, 'result');
+                        return;
+                    }
+                    if (res.ok && data.success && data.data?.conclusion && data.data.role === targetRole) {
                         this.role = targetRole;
                         this.perspective = targetRole;
                         this.result = data.data;
@@ -1773,11 +2220,11 @@
                         }
                         this.persistDraft();
                     } else {
-                        this.error = data.error || data.message || 'Could not switch perspective. Please try again.';
+                        this.reportPerspectiveError = this.reportLabel('report_perspective_error', 'Could not change the report view. Your current report is still available. Please try again.');
                     }
                 } catch (e) {
                     if (e.name === 'AbortError' || perspSignal.aborted) return;
-                    this.error = 'Network error switching perspective.';
+                    this.reportPerspectiveError = this.reportLabel('report_perspective_network_error', 'Connection interrupted while changing the report view. Your current report is still available.');
                 } finally {
                     this._perspectiveAbort = null;
                     this.stopProcessingTimer();
@@ -1884,11 +2331,7 @@
                     }
 
                     if (!res.ok || !data.success) {
-                        let errMsg = 'Failed to build the conclusion. Please try again.';
-                        if (typeof data.error === 'string') errMsg = data.error;
-                        else if (typeof data.message === 'string') errMsg = data.message;
-                        else if (typeof data.error === 'object') errMsg = Object.values(data.error).flat()[0] || errMsg;
-                        this.error = errMsg;
+                        this.error = this.requestError(data, res.status, 'conclude');
                         this.phase = 'questions';
                         this.persistDraft();
                     } else {
@@ -1899,6 +2342,7 @@
                         this.conclusion = data.data?.conclusion || null;
                         this.perspectiveCache[targetRole] = data.data;
                         this.lastRetryFn = null;
+                        this.clearReportErrors();
                         this.phase = 'result';
                         this.pushNavState('result', this.currentQ);
                         this.persistDraft();
@@ -1914,7 +2358,7 @@
                 } catch (e) {
                     if (e.name === 'AbortError') return; // user cancelled: silent exit
                     this.stopProcessingTimer();
-                    this.error = 'The connection was interrupted. Your answers are saved. Please try again.';
+                    this.error = this.requestError({}, 0, 'conclude');
                     this.phase = 'questions';
                     this.persistDraft();
                 } finally {
@@ -2074,43 +2518,60 @@
                 return list.filter(i => {
                     const a = String(i.drug_a || '').toLowerCase();
                     const b = String(i.drug_b || '').toLowerCase();
-                    return terms.some(t => a.includes(t) || b.includes(t) || t.includes(a) || t.includes(b));
+                    return terms.some(t => (a && (a.includes(t) || t.includes(a))) || (b && (b.includes(t) || t.includes(b))));
                 });
             },
-            openDrugDrawer(d) {
+            selectDrawerDrug(index) {
+                const i = Number(index);
+                const drugs = this.conclusion?.drugs || [];
+                if (!Number.isInteger(i) || i < 0 || i >= drugs.length) return;
+                this.openDrugDrawer(drugs[i], i);
+            },
+            openDrugDrawer(d, index) {
                 if (!d) return;
-                this.openDrawer(d.name || 'Medication Details', {
-                    mechanism: d.mechanism || '',
-                    how_to_take: d.how_to_take || '',
-                    duration: d.duration || '',
-                    route: d.route || '',
-                    contraindications: Array.isArray(d.contraindications) ? d.contraindications : [],
-                    side_effects: Array.isArray(d.side_effects) ? d.side_effects : [],
-                    interactions: this.drugInteractionsFor(d),
-                    reference_source: d.notes || '',
+                const drugs = this.conclusion?.drugs || [];
+                this.drawerDrugIndex = Number.isInteger(index) && drugs[index] === d ? index : Math.max(0, drugs.indexOf(d));
+                this.openDrawer(this.reportSafeGeneratedText(d.name || d.generic) || this.reportLabel('report_medication','Medicines'), {
+                    mechanism: this.reportSafeGeneratedText(d.mechanism || ''),
+                    how_to_take: '',
+                    duration: '',
+                    route: '',
+                    contraindications: Array.isArray(d.contraindications) ? d.contraindications.map(value => this.reportSafeGeneratedText(value)) : [],
+                    side_effects: Array.isArray(d.side_effects) ? d.side_effects.map(value => this.reportSafeGeneratedText(value)) : [],
+                    interactions: this.drugInteractionsFor(d).map(item => ({...item, effect:this.reportSafeGeneratedText(item.effect), management:this.reportSafeGeneratedText(item.management)})),
+                    reference_source: this.reportMedicationNotice(),
                     __drug: {
-                        generic: d.generic || '',
-                        drug_class: d.drug_class || '',
-                        dosage: [d.dose, d.frequency].filter(Boolean).join(' · '),
+                        generic: this.reportSafeGeneratedText(d.generic || ''),
+                        drug_class: this.reportSafeGeneratedText(d.drug_class || ''),
+                        dosage: '',
                         db_found: !!d.db_found,
-                        db_url: d.db_url || '',
+                        db_url: this.safeDrugReferenceUrl(d.db_url),
                     }
                 });
+            },
+            safeDrugReferenceUrl(value) {
+                if (!value) return '';
+                try {
+                    const url = new URL(String(value), window.location.origin);
+                    if ((url.origin === window.location.origin && ['https:','http:'].includes(url.protocol)) || url.origin === 'https://pharmasis.biz.id') return url.href;
+                } catch (e) {}
+                return '';
             },
             openDrawer(title, data) { this.drawerTitle = title; this.drawerData = data; this.drawerOpen = true; },
             closeDrawer() { this.drawerOpen = false; },
 
-            /* The AI mirrors the user's input language, so normalize its badge
-               labels back to English to keep the chrome consistent. */
+            /* The result schema uses stable enum values. Localize them for the document language. */
             severityLabel(v) {
-                const m = { 'hindari': 'Avoid', 'hati-hati': 'Caution', 'pantau': 'Monitor' };
-                const k = String(v || '').toLowerCase();
-                return m[k] || v;
+                const k = String(v || '').trim().toLowerCase();
+                const normalized = ({ 'hindari': 'avoid', 'hati-hati': 'caution', 'pantau': 'monitor' })[k] || k;
+                const labels = { avoid: 'Avoid', caution: 'Caution', monitor: 'Monitor' };
+                return labels[normalized] ? this.reportLabel('report_severity_' + normalized, labels[normalized]) : (v || '');
             },
             likelihoodLabel(v) {
-                const m = { 'tinggi': 'High', 'sedang': 'Moderate', 'rendah': 'Low' };
-                const k = String(v || '').toLowerCase();
-                return m[k] || v;
+                const k = String(v || '').trim().toLowerCase();
+                const normalized = ({ 'tinggi': 'high', 'sedang': 'moderate', 'rendah': 'low', 'medium': 'moderate' })[k] || k;
+                const labels = { high: 'High', moderate: 'Moderate', low: 'Low' };
+                return labels[normalized] ? this.reportLabel('report_likelihood_' + normalized, labels[normalized]) : (v || '');
             },
 
             /* ══════════════ Scroll helpers ══════════════ */
@@ -2242,322 +2703,417 @@
                 } catch (e) { return null; }
             },
 
-            /* ══════════════ Plain-text report (Unified Dossier parity across all types) ══════════════ */
-            buildReport() {
-                const r = this.result, c = this.conclusion;
-                if (!r && this.phase === 'emergency' && this.mcData) {
-                    const ea = this.mcData.emergency_alert || {};
+            /* One semantic document shared by copy, native share and print.
+               Export only the displayed report, never a hidden alternate perspective or location. */
+            reportDocument() {
+                const emergency = this.phase === 'emergency' && !!this.mcData;
+                const factsOnly = this.phase === 'result' && this.dossierClassification === 'medi_facts' && !!this.factsData;
+                const r = this.result || (factsOnly ? { role:this.role || this.perspective, classification:'medi_facts', symptoms:this.firstPrompt } : null);
+                const c = this.conclusion || (factsOnly ? { evidence:this.factsData.evidence, quality:this.factsData.quality } : null);
+                if (!emergency && (!r || !c)) return null;
+                const L = (key, fallback) => this.reportLabel(key, fallback);
+                const list = value => Array.isArray(value) ? value.filter(x => typeof x === 'string' && x.trim()) : (typeof value === 'string' && value.trim() ? [value] : []);
+                const text = value => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+                const line = (name, value) => text(value) ? name + ': ' + text(value) : '';
+                const rows = [];
+                const section = (title, content, emphasis = false, generated = true, linkReferences = false) => {
+                    const items = list(content).map(item => generated ? this.reportSafeGeneratedText(item) : item);
+                    if (items.length) rows.push({ title, items: [...new Set(items)], emphasis, linkReferences });
+                };
+                const lang = this.reportLocale();
+                const date = !emergency && r?.timestamp ? new Date(r.timestamp) : new Date();
+                const dateString = (Number.isNaN(date.getTime()) ? new Date() : date).toLocaleString(lang);
+                const isDoctor = !emergency && r.role === 'doctor';
+                const cls = emergency ? 'emergency_alert' : r.classification || this.dossierClassification;
+                const type = emergency ? L('report_emergency_brief', 'Urgent care guidance') :
+                    cls === 'medi_facts' ? L('report_facts_brief', 'Medical information summary') :
+                    cls === 'medi_combo' ? L('mc_combo_badge', 'Facts + Screening') : 'MediCheck';
+                const notice = cls === 'medi_facts' ? L('facts_educational_notice','AI-assisted educational information, not a diagnosis or prescription.') : L('report_document_notice', 'AI-assisted information for preparing a consultation. This is not a diagnosis, prescription or validated medical record. Always consult a licensed healthcare professional.');
+                const clinicianNotice = isDoctor ? L('report_clinician_notice', 'For professional review. Verify independently against clinical findings, local guidelines, patient status and known allergies before making decisions.') : '';
+                const product = cls === 'medi_check' ? 'MediCheck' : cls === 'medi_facts' ? 'MediFacts' : cls === 'medi_combo' ? 'MediCombo' : 'MediCore';
+                const brand = 'Pharmasis ' + product;
+                const heading = emergency ? type : cls === 'medi_facts' ? L('report_facts_brief','Medical information summary') : isDoctor ? L('result_report_clinical','Clinical Report') : L('result_report_health','Health Report');
+                const title = brand + ' | ' + heading;
+                const metadata = [line(L('report_type','Report type'), type), line(L('report_date','Date'), dateString)];
+                const urgency = cls === 'medi_facts' ? null : this.reportUrgency();
+                if (urgency) metadata.push(line(L('report_case_urgency','Case urgency (screening)'), urgency.label));
+                const symptom = emergency ? this.firstPrompt || this.symptoms : r.symptoms || this.firstPrompt;
+                if (emergency) {
                     const tri = this.mcData.triage;
-                    let et = 'PHARMASIS MEDICORE EMERGENCY BRIEF\n';
-                    et += `Date: ${new Date().toLocaleString('en-US')}\n`;
-                    et += `Input: ${this.firstPrompt || this.symptoms || 'N/A'}\n\n`;
-                    if (tri) {
-                        et += `URGENCY: ${tri.title}\n${tri.meaning}\n`;
-                        [...(tri.next_steps || []), tri.watch_for].filter(Boolean).forEach(x => et += `- ${x}\n`);
-                    } else if (ea.title || this.cleanEmergencyTitle) {
-                        et += `${this.stripEmojis(ea.title) || this.cleanEmergencyTitle}\n${this.stripEmojis(ea.message) || this.cleanEmergencyMessage}\n`;
-                        (ea.actions || []).forEach(x => et += `- ${this.stripEmojis(x)}\n`);
-                    }
-                    return et + '\nGenerated by Pharmasis MediCore\nhttps://pharmasis.id\n';
+                    const ea = this.mcData.emergency_alert || {};
+                    section(L('report_urgency', 'Urgency and next steps'), tri ?
+                        [tri.title, !tri.reviewed ? tri.labels?.unreviewed : '', tri.meaning, this.reportEmergencyContact() ? line(L('report_emergency_call_action','Call emergency services'), this.reportEmergencyContact().number + ' (' + this.reportEmergencyContact().country + ')') : L('report_emergency_local_action','Contact local emergency services or go to the nearest emergency department now. Do not wait for this app.'), ...list(tri.next_steps), ...list(tri.reasons), ...list(tri.missing), tri.watch_for, tri.labels?.not_diagnosis].filter(Boolean) :
+                        [L('report_emergency_local_action','Contact local emergency services or go to the nearest emergency department now. Do not wait for this app.'), this.reportEmergencyContact() ? line(L('report_emergency_call_action','Call emergency services'), this.reportEmergencyContact().number + ' (' + this.reportEmergencyContact().country + ')') : '', this.stripEmojis(ea.title || this.cleanEmergencyTitle), this.stripEmojis(ea.message || this.cleanEmergencyMessage), ...list(ea.actions).map(value => this.stripEmojis(value))].filter(Boolean), true);
+                    section(L('result_symptoms_described','Symptoms described'), text(symptom), false, false);
+                    return { title, brand, heading, lang, metadata, rows, notice, clinicianNotice, evidenceNotice:'', isDoctor, urgency };
                 }
-                if (!r || !c) return '';
-                const watermark = '\nGenerated by Pharmasis MediCore\nhttps://pharmasis.id\n';
-                const cls = r.classification || this.dossierClassification;
-                const fd = this.factsData || r.facts_data || r.factsData || null;
-                const clsLabel = cls === 'medi_facts' ? 'MediFacts Educational Brief' : (cls === 'medi_combo' ? 'MediCombo Facts + Screening Dossier' : 'MediCheck Clinical Triage Dossier');
-
-                let t = 'PHARMASIS MEDICORE DOSSIER\n';
-                t += `Type: ${clsLabel}\n`;
-                t += `Date: ${new Date().toLocaleString('en-US')}\n`;
-                t += `Perspective: ${r.role === 'doctor' ? 'Clinician Dossier (Professional reference material only. Not personal prescribing advice.)' : 'Patient Brief'}\n`;
-                t += `Initial Query / Symptoms: ${r.symptoms || 'N/A'}\n\n`;
-
-                // 1. Urgency & Immediate Action
+                section(cls === 'medi_facts' ? L('facts_question','Your question') : L('result_symptoms_described','Symptoms described'), text(symptom), false, false);
+                if (cls === 'medi_facts') {
+                    const brief = this.factsBrief();
+                    if (brief.answer) rows.push({kind:'facts_answer',title:L('facts_answer','The short answer'),name:brief.title,items:[brief.title,brief.answer],answer:brief.answer,emphasis:false});
+                    if (brief.points.length) section(L('facts_key_points','Key facts'),brief.points.map((p,i)=>String(i+1).padStart(2,'0')+'. '+line(p.heading,p.content)),false,false);
+                    if (brief.disclaimer) section(L('report_document_notice','Medical information limitations'),brief.disclaimer,true,false);
+                }
                 const tri = c.triage;
-                if (tri) {
-                    t += `${(tri.labels?.heading || 'URGENCY').toUpperCase()}: ${tri.title}\n${tri.meaning}\n`;
-                    [...(tri.next_steps || []), ...(tri.reasons || []), ...(tri.missing || []), tri.watch_for, tri.labels?.not_diagnosis].filter(Boolean).forEach(x => t += `- ${x}\n`);
-                    t += '\n';
-                }
-
-                // 2. Primary Clinical Assessment / Educational Facts
-                if (r.role === 'doctor') {
-                    t += '[PROFESSIONAL REFERENCE MATERIAL: Verify clinically against local formulary & patient status.]\n\n';
-                    if (c.clinical_summary) t += `CLINICAL SUMMARY${c.icd10 ? ` (ICD-10: ${c.icd10})` : ''}\n${c.clinical_summary}\n\n`;
-                    if (c.differential?.length) {
-                        t += 'DIFFERENTIAL DIAGNOSIS\n';
-                        c.differential.forEach(d => { t += `[${this.likelihoodLabel(d.likelihood)}] ${d.name}\n  ${d.rationale || ''}\n`; });
-                        t += '\n';
-                    }
-                    if (c.drugs?.length) {
-                        t += 'PHARMACOLOGIC REGIMEN\n';
-                        c.drugs.forEach(d => {
-                            const spec = [d.dose, d.frequency, d.duration, d.route].filter(Boolean).join(', ');
-                            t += `${d.name}${d.generic ? ` (${d.generic})` : ''}${spec ? `: ${spec}` : ''} [${d.db_found ? 'Catalog Match' : 'AI Reference'}]\n`;
-                            if (d.drug_class) t += `  Class: ${d.drug_class}\n`;
-                            if (d.mechanism) t += `  MoA: ${d.mechanism}\n`;
-                            if (d.contraindications?.length) t += `  Contraindications: ${d.contraindications.join(', ')}\n`;
-                            if (d.notes) t += `  Notes: ${d.notes}\n`;
-                        });
-                        t += '\n';
-                    }
-                    if (c.interactions?.length) {
-                        t += 'DRUG INTERACTIONS\n';
-                        c.interactions.forEach(i => { t += `[${this.severityLabel(i.severity)}] ${i.drug_a} + ${i.drug_b}: ${i.effect}\n  Management: ${i.management || '-'}\n`; });
-                        t += '\n';
-                    }
-                    if (c.management?.length) { t += 'MANAGEMENT\n'; c.management.forEach(m => t += `- ${m}\n`); t += '\n'; }
-                    if (c.red_flags?.length) { t += 'RED FLAGS\n'; c.red_flags.forEach(m => t += `- ${m}\n`); t += '\n'; }
-                } else {
-                    if (c.reassurance) t += `${c.reassurance}\n\n`;
-                    if (c.assumed_condition?.name) t += `LIKELY CONDITION: ${c.assumed_condition.name}\n${c.assumed_condition.plain_explanation || ''}\n\n`;
-                    if (c.self_care?.length) { t += 'SELF-CARE\n'; c.self_care.forEach(s => t += `- ${s}\n`); t += '\n'; }
-                    if (c.lifestyle?.length) { t += 'LIFESTYLE ADJUSTMENTS\n'; c.lifestyle.forEach(s => t += `- ${s}\n`); t += '\n'; }
-                    if (c.which_doctor) t += `RECOMMENDED CARE: ${c.which_doctor}\n`;
-                    if (c.what_to_ask_doctor?.length) { t += 'QUESTIONS FOR YOUR DOCTOR:\n'; c.what_to_ask_doctor.forEach(s => t += `- ${s}\n`); t += '\n'; }
-                    if (c.when_to_seek_care) t += `WHEN TO SEEK MEDICAL CARE: ${c.when_to_seek_care}\n\n`;
-                }
-
-                // 3. MediFacts / MediCombo Educational Context + Dual-Mode Facts Conclusions
-                if (fd?.medical_facts_payload) {
-                    const fp = fd.medical_facts_payload;
-                    t += `MEDICAL FACTS BRIEF${fd.summary_title ? `: ${fd.summary_title}` : ''}\n`;
-                    if (fp.core_explanation) t += `${fp.core_explanation}\n`;
-                    (fp.key_points || []).forEach(kp => { t += `- ${kp.heading}: ${kp.content}\n`; });
-                    t += '\n';
-                }
-                if (cls === 'medi_facts' && fd?.conclusions) {
-                    if (r.role === 'doctor' && fd.conclusions.clinician_mode) {
-                        const cm = fd.conclusions.clinician_mode;
-                        if (cm.pathophysiology) t += `PATHOPHYSIOLOGY\n${cm.pathophysiology}\n\n`;
-                        if (cm.differential_diagnoses?.length) {
-                            t += 'RELATED DIFFERENTIALS\n';
-                            cm.differential_diagnoses.forEach(d => t += `- [${d.likelihood}] ${d.disease}${d.icd_10 ? ` (${d.icd_10})` : ''}\n`);
-                            t += '\n';
-                        }
-                        if (cm.recommended_workup?.length) { t += 'RECOMMENDED WORKUP\n'; cm.recommended_workup.forEach(w => t += `- ${w}\n`); t += '\n'; }
-                        const regs = Array.isArray(cm.drug_regimen_considerations) ? cm.drug_regimen_considerations : (cm.drug_regimen_considerations ? [cm.drug_regimen_considerations] : []);
-                        if (regs.length) { t += 'DRUG REGIMEN CONSIDERATIONS\n'; regs.forEach(x => t += `- ${x}\n`); t += '\n'; }
-                    } else if (fd.conclusions.patient_mode) {
-                        const pm = fd.conclusions.patient_mode;
-                        if (pm.explanation) t += `PATIENT EXPLANATION\n${pm.explanation}\n\n`;
-                        if (pm.self_care_tips?.length) { t += 'SELF-CARE TIPS\n'; pm.self_care_tips.forEach(s => t += `- ${s}\n`); t += '\n'; }
-                        if (pm.recommended_specialist) t += `RECOMMENDED SPECIALIST: ${pm.recommended_specialist}\n\n`;
-                    }
-                }
-
-                // 4. Evidence & Transparency
+                if (tri) section(L('report_urgency', 'Urgency and next steps'),
+                    [tri.title, !tri.reviewed ? tri.labels?.unreviewed : '', tri.meaning, ...list(tri.next_steps), ...list(tri.reasons), ...list(tri.missing), tri.watch_for, tri.labels?.not_diagnosis].filter(Boolean), true);
                 const qr = c.quality;
-                if (qr) {
-                    t += `${qr.labels.title.toUpperCase()}\n`;
-                    if (r.role !== 'doctor') t += `- ${qr.labels.possibility}\n- ${qr.labels.recommendation}\n`;
-                    [...(qr.notices || []), ...(qr.limits || [])].forEach(x => t += `- ${x}\n`);
-                    t += '\n';
-                }
+                // Evidence limitations precede assessments and remain prominent in exported reports.
                 const ev = c.evidence;
-                if (ev) {
-                    t += `${ev.labels.title.toUpperCase()}\n${ev.labels.status[ev.status]}\n`;
-                    (ev.claims || []).forEach(x => {
-                        const refs = [...(x.supports || []), ...(x.contradicts || [])].map(q => `[${q.source}]`).join('');
-                        t += `- (${ev.labels.claim[x.status]}) ${x.text} ${refs}\n`;
-                    });
-                    (ev.sources || []).forEach(s => { t += `[${s.id}] ${s.title}. ${s.publisher}. ${s.date || ev.labels.no_date}. ${s.url}\n`; });
-                    t += '\n';
-                }
-
-                // 5. Screening Transcript
-                if ((r.qa || []).length) {
-                    t += 'CONSULTATION TRANSCRIPT\n';
-                    r.qa.forEach(p => { t += `- ${p.question}\n  ${p.answer}\n`; });
-                    t += '\n';
-                }
-                if (c.disclaimer) t += `${c.disclaimer}\n`;
-                t += watermark;
-                return t;
-            },
-
-            async copyResult() {
-                const text = this.buildReport();
-                if (!text) return;
-                const copiedMsg = window.PharmasisI18n ? window.PharmasisI18n.t('result_btn_copied', 'Copied!') : 'Copied!';
-                try {
-                    await navigator.clipboard.writeText(text);
-                    this.copyFeedback = copiedMsg;
-                    setTimeout(() => this.copyFeedback = '', 2000);
-                } catch (e) {
-                    const ta = document.createElement('textarea');
-                    ta.value = text; document.body.appendChild(ta); ta.select();
-                    document.execCommand('copy'); document.body.removeChild(ta);
-                    this.copyFeedback = copiedMsg;
-                    setTimeout(() => this.copyFeedback = '', 2000);
-                }
-            },
-            async shareResult() {
-                const text = this.buildReport();
-                if (!text) return;
-                const shareData = { title: 'MediCheck Report', text };
-                if (navigator.canShare && navigator.canShare(shareData)) {
-                    try { await navigator.share(shareData); }
-                    catch (e) {
-                        if (e.name !== 'AbortError') {
-                            await navigator.clipboard.writeText(text);
-                            this.copyFeedback = 'Shared!';
-                            setTimeout(() => this.copyFeedback = '', 2000);
+                const evidenceNotice = cls === 'medi_facts' ? this.factsEvidenceNotice() : this.reportEvidenceNotice(ev);
+                const evidenceSources = cls === 'medi_facts' ? [] : this.reportEvidenceSources(ev);
+                const evidenceCounts = ev?.summary ? [
+                    ev.labels?.count ? (ev.summary.supported + ' / ' + ev.summary.total + ' ' + ev.labels.count) : '',
+                    ev.summary.critical_unsupported > 0 && ev.labels?.critical_warning ? (ev.summary.critical_unsupported + ' ' + ev.labels.critical_warning) : '',
+                    ev.checked_at && ev.labels?.checked_on ? line(ev.labels.checked_on, ev.checked_at) : '',
+                ] : [];
+                if (evidenceSources.length) section(L('report_evidence_title', 'Evidence and references'),
+                    [...evidenceCounts, ev?.labels?.method].filter(Boolean), false);
+                if (c.medication_safety?.notice && !isDoctor) section(L('report_medication','Medicines'), this.reportMedicationNotice(), true);
+                const sourcesById = new Map(evidenceSources.map(item => [text(item.id), item]));
+                const formattedSource = src => [
+                    text(src.id) ? '[' + text(src.id) + ']' : '', text(src.title), text(src.publisher),
+                    text(src.date) || ev?.labels?.no_date, text(src.url)
+                ].filter(Boolean).join(' | ');
+                const supportedClaims = [], otherClaims = [], matchedSourceIds = new Set(), otherSourceIds = new Set();
+                if (sourcesById.size) {
+                    for (const claim of (ev.claims || [])) {
+                        const raw = text(claim.text);
+                        const safe = this.reportSafeGeneratedText(raw);
+                        const supportIds = (claim.supports || []).map(ref => text(ref.source)).filter(id => sourcesById.has(id));
+                        const againstIds = (claim.contradicts || []).map(ref => text(ref.source)).filter(id => sourcesById.has(id));
+                        const links = [...new Set([...supportIds,...againstIds])].map(id => '[' + id + ']').join(' ');
+                        const traceable = supportIds.some(id => /^https:\/\//i.test(text(sourcesById.get(id)?.url)));
+                        const status = claim.status === 'supported' && !traceable ? 'unchecked' : claim.status;
+                        const label = ev.labels?.claim?.[status] || L('report_no_evidence','Evidence was not assessed or could not be retrieved. Treat this content as unverified.');
+                        const detail = [label, claim.critical ? ev.labels?.critical : '', traceable ? ev.labels?.level?.[claim.level] : '', safe, links].filter(Boolean).join(' | ');
+                        const match = status === 'supported' && traceable && againstIds.length === 0 && safe === raw;
+                        if (match) {
+                            supportedClaims.push(detail);
+                            supportIds.forEach(id => matchedSourceIds.add(id));
+                        } else {
+                            otherClaims.push(detail);
+                            [...supportIds,...againstIds].forEach(id => otherSourceIds.add(id));
                         }
                     }
-                } else {
-                    await navigator.clipboard.writeText(text);
-                    this.copyFeedback = 'Copied to share!';
-                    setTimeout(() => this.copyFeedback = '', 2000);
+                    section(L('report_matched_claims','Statements with matching source passages'), supportedClaims, false, false);
+                    if (matchedSourceIds.size) section(ev.labels?.references || L('report_evidence_title','Evidence and references'),
+                        [...matchedSourceIds].map(id => formattedSource(sourcesById.get(id))), false, false, true);
                 }
-            },
+                if (qr) {
+                    const limits = [...(!isDoctor ? [qr.labels?.possibility, qr.labels?.recommendation] : []), ...list(qr.notices), ...list(qr.limits)].filter(Boolean);
+                    section(qr.labels?.title || L('report_document_notice', 'Limitations'), limits);
+                }
+                if (isDoctor) {
+                    section(L('result_summary_title','Clinical summary'), [text(c.clinical_summary), line(L('report_clinical_code','ICD-10 code (unverified)'), c.icd10)].filter(Boolean));
+                    section(L('result_redflags_title','Red flags'), c.red_flags, true);
+                    section(L('result_differential_title','Differential diagnoses'), (c.differential || []).map(d =>
+                        [text(d.name), text(this.likelihoodLabel(d.likelihood)), text(d.rationale)].filter(Boolean).join(' | ')));
+                    section(L('report_workup','Recommended clinical workup'), c.workup);
+                    if (c.medication_safety?.notice || (c.drugs || []).length) {
+                        section(L('result_regimen_title','Pharmacologic considerations'), [
+                            this.reportMedicationNotice(),
+                            ...(c.drugs || []).map((d,i) => {
+                                const identity = [text(d.name), text(d.generic) !== text(d.name) ? text(d.generic) : ''].filter(Boolean).join(' · ');
+                                return [(i+1) + '. ' + identity,
+                                    d.db_found ? L('report_catalog_match','Catalog match — not clinically verified') : L('report_ai_reference','AI reference — unverified'),
+                                    line(L('report_drug_class','Drug class'), d.drug_class),
+                                    line(L('report_mechanism','Mechanism of action'), this.reportSafeGeneratedText(d.mechanism)),
+                                    line(L('report_sideeffects','Side effects'), list(d.side_effects).map(value => this.reportSafeGeneratedText(value)).join('; ')),
+                                    line(L('report_contraindications','Contraindications'), list(d.contraindications).map(value => this.reportSafeGeneratedText(value)).join('; '))
+                                ].filter(Boolean).join('\n');
+                            })
+                        ], true);
+                    }
+                    section(L('result_interactions_title','Drug interactions'), (c.interactions || []).map(i => [
+                        [text(i.drug_a), text(i.drug_b)].filter(Boolean).join(' + '), text(this.severityLabel(i.severity)),
+                        text(i.effect), line(L('report_interaction_management','Management'), i.management)].filter(Boolean).join('\n')));
+                    section(L('result_management_title','Management'), c.management);
+                } else {
+                    const possibleName = text(this.reportSafeGeneratedText(c.assumed_condition?.name));
+                    const meaning = text(this.reportSafeGeneratedText(c.assumed_condition?.plain_explanation));
+                    const summary = text(this.reportSafeGeneratedText(c.reassurance));
+                    if (possibleName || meaning || summary) {
+                        const meaningLabel = L('report_impression_meaning','What this may mean');
+                        const items = [...new Set([possibleName, line(meaningLabel, meaning), summary !== meaning ? summary : ''].filter(Boolean))];
+                        rows.push({title:L('result_likely_condition','Possible condition'),items,kind:'impression',
+                            name:possibleName, meaning, meaningLabel, summary:summary !== meaning ? summary : '', emphasis:false, linkReferences:false});
+                    }
+                    section(L('result_seek_care_title','When to seek medical care'), c.when_to_seek_care, true);
+                    section(L('result_should_see_title','Who to consult'), c.which_doctor);
+                    section(L('result_selfcare_title','Self-care'), c.self_care);
+                    section(L('result_lifestyle_title','Lifestyle adjustments'), c.lifestyle);
+                    section(L('result_what_to_ask_title','Questions for your doctor'), c.what_to_ask_doctor);
+                }
 
-            _esc(str) {
-                if (!str) return '';
-                return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            },
-
-            /* ══════════════ PDF (Unified MediCore Dossier — clinical-first order) ══════════════ */
-            savePdf() {
-                const r = this.result, c = this.conclusion;
-                if (!r || !c) return;
-                const dateStr = new Date().toLocaleString('en-US');
-                const logoUrl = window.location.origin + '/images/icon.png';
-                const isDoctor = r.role === 'doctor';
-                const accent = isDoctor ? '#0d4f52' : '#0d9488';
-                const cls = r.classification || this.dossierClassification;
                 const fd = this.factsData || r.facts_data || r.factsData || null;
-                let html = '';
-
-                html += `<div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid ${accent};padding-bottom:0.85rem;margin-bottom:1.25rem;">`;
-                html += '<img src="' + logoUrl + '" alt="Pharmasis" style="width:44px;height:44px;object-fit:contain;border-radius:10px;" />';
-                html += '<div style="flex:1;"><h1 style="font-size:1.2rem;font-weight:800;color:' + accent + ';margin:0;">Pharmasis MediCore Dossier</h1>';
-                html += '<p style="font-size:0.68rem;color:#64748b;margin:0.2rem 0 0;">' + (isDoctor ? 'Clinician Dossier' : 'Patient Brief') + ' &middot; ' + this._esc(cls.toUpperCase()) + ' &middot; ' + dateStr + '</p></div>';
-                html += '<span style="font-size:0.6rem;font-weight:700;color:' + accent + ';background:#f0fdf9;border:1px solid #99f6e4;padding:0.2rem 0.6rem;border-radius:99px;text-transform:uppercase;">' + (isDoctor ? 'Professional Reference' : 'Patient Brief') + '</span>';
-                html += '</div>';
-
-                if (isDoctor) {
-                    html += '<div style="background:#fefce8;border:1px solid #fde047;border-radius:0.5rem;padding:0.6rem 0.75rem;margin-bottom:1rem;font-size:0.75rem;color:#854d0e;"><strong>Clinician Reference Material:</strong> Educational clinical synthesis for qualified professionals: verify prescribing against local guidelines &amp; patient allergies before clinical action.</div>';
-                }
-
-                // 1. Urgency first
-                const tri = c.triage;
-                if (tri) {
-                    html += '<div style="border:2px solid #cbd5e1;border-radius:0.6rem;padding:0.75rem;margin-bottom:1rem;">';
-                    html += '<h2 style="font-size:0.95rem;color:#0f172a;margin:0 0 0.35rem;">' + this._esc((tri.labels?.heading || 'Urgency') + ': ' + tri.title) + '</h2>';
-                    [tri.meaning, ...(tri.next_steps || []), ...(tri.missing || []), tri.watch_for, tri.labels?.not_diagnosis].filter(Boolean)
-                        .forEach(x => html += '<p style="font-size:0.8rem;color:#334155;margin:0 0 0.25rem;">&bull; ' + this._esc(x) + '</p>');
-                    html += '</div>';
-                }
-
-                // 2. Primary Assessment / Facts
-                if (isDoctor) {
-                    if (c.clinical_summary || c.icd10) {
-                        html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:0.5rem;padding:0.85rem;margin-bottom:0.9rem;">';
-                        html += '<p style="font-size:0.7rem;font-weight:700;color:' + accent + ';text-transform:uppercase;margin:0 0 0.35rem;">Clinical Summary' + (c.icd10 ? ' (ICD-10: ' + this._esc(c.icd10) + ')' : '') + '</p>';
-                        if (c.clinical_summary) html += '<p style="font-size:0.85rem;color:#334155;margin:0;">' + this._esc(c.clinical_summary) + '</p>';
-                        html += '</div>';
-                    }
-                    if (c.differential?.length) {
-                        html += '<h2 style="font-size:0.95rem;color:#0f172a;border-left:3px solid ' + accent + ';padding-left:0.5rem;margin:1rem 0 0.5rem;">Differential Diagnosis</h2>';
-                        c.differential.forEach(d => html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;"><strong>[' + this._esc(this.likelihoodLabel(d.likelihood)) + ']</strong> ' + this._esc(d.name) + (d.rationale ? ': ' + this._esc(d.rationale) : '') + '</p>');
-                    }
-                    if (c.drugs?.length) {
-                        html += '<h2 style="font-size:0.95rem;color:#0f172a;border-left:3px solid ' + accent + ';padding-left:0.5rem;margin:1rem 0 0.5rem;">Pharmacologic Regimen</h2>';
-                        c.drugs.forEach(d => {
-                            const spec = [d.dose, d.frequency, d.duration, d.route].filter(Boolean).map(s => this._esc(s)).join(', ');
-                            html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;"><strong>' + this._esc(d.name) + '</strong>' + (d.generic ? ' (' + this._esc(d.generic) + ')' : '') + (spec ? ' &mdash; ' + spec : '') + (d.drug_class ? ' · ' + this._esc(d.drug_class) : '') + ' <em>[' + (d.db_found ? 'Catalog Match' : 'AI Reference') + ']</em>';
-                            if (d.contraindications?.length) html += '<br><em>Contraindications: ' + d.contraindications.map(s => this._esc(s)).join(', ') + '</em>';
-                            html += '</p>';
-                        });
-                    }
-                    if (c.interactions?.length) {
-                        html += '<h2 style="font-size:0.95rem;color:#0f172a;border-left:3px solid #dc2626;padding-left:0.5rem;margin:1rem 0 0.5rem;">Drug Interactions</h2>';
-                        c.interactions.forEach(i => html += '<p style="font-size:0.82rem;margin:0 0 0.35rem;color:#991b1b;"><strong>[' + this._esc(this.severityLabel(i.severity)) + ']</strong> ' + this._esc(i.drug_a) + ' + ' + this._esc(i.drug_b) + ': ' + this._esc(i.effect) + (i.management ? ': ' + this._esc(i.management) : '') + '</p>');
-                    }
-                    if (c.management?.length) { html += '<h2 style="font-size:0.95rem;color:#0f172a;border-left:3px solid ' + accent + ';padding-left:0.5rem;margin:1rem 0 0.5rem;">Management</h2>'; c.management.forEach(m => html += '<p style="font-size:0.82rem;margin:0 0 0.25rem;">&bull; ' + this._esc(m) + '</p>'); }
-                    if (c.red_flags?.length) { html += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:0.5rem;padding:0.75rem;margin:0.75rem 0;"><p style="font-size:0.7rem;font-weight:700;color:#dc2626;text-transform:uppercase;margin:0 0 0.4rem;">Red Flags</p>'; c.red_flags.forEach(m => html += '<p style="font-size:0.8rem;color:#991b1b;margin:0 0 0.25rem;">&bull; ' + this._esc(m) + '</p>'); html += '</div>'; }
-                } else {
-                    if (c.reassurance) html += '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:0.5rem;padding:0.85rem;margin-bottom:1rem;"><p style="font-size:0.9rem;color:#134e4a;margin:0;">' + this._esc(c.reassurance) + '</p></div>';
-                    if (c.assumed_condition?.name) {
-                        html += '<h2 style="font-size:1rem;color:#0f172a;border-left:3px solid ' + accent + ';padding-left:0.5rem;margin:1rem 0 0.5rem;">Likely Condition: ' + this._esc(c.assumed_condition.name) + '</h2>';
-                        html += '<p style="font-size:0.85rem;color:#475569;margin:0 0 0.75rem;">' + this._esc(c.assumed_condition.plain_explanation || '') + '</p>';
-                    }
-                    const list = (title, items) => {
-                        if (!items?.length) return;
-                        html += '<h3 style="font-size:0.85rem;color:#0f172a;margin:0.75rem 0 0.35rem;">' + title + '</h3>';
-                        items.forEach(s => html += '<p style="font-size:0.82rem;color:#475569;margin:0 0 0.25rem;">&bull; ' + this._esc(s) + '</p>');
-                    };
-                    list('Self-Care', c.self_care);
-                    list('Lifestyle Adjustments', c.lifestyle);
-                    if (c.which_doctor) html += '<p style="font-size:0.85rem;margin:0.5rem 0;"><strong>You should see:</strong> ' + this._esc(c.which_doctor) + '</p>';
-                    list('What to Ask Your Doctor', c.what_to_ask_doctor);
-                    if (c.when_to_seek_care) html += '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:0.5rem;padding:0.75rem;margin:0.75rem 0;"><p style="font-size:0.7rem;font-weight:700;color:#b45309;text-transform:uppercase;margin:0 0 0.3rem;">When to Seek Medical Care</p><p style="font-size:0.82rem;color:#78350f;margin:0;">' + this._esc(c.when_to_seek_care) + '</p></div>';
-                }
-
-                // 3. Medical Facts Brief (MediFacts & MediCombo)
-                if (fd?.medical_facts_payload) {
+                if (cls !== 'medi_facts' && fd?.medical_facts_payload) {
                     const fp = fd.medical_facts_payload;
-                    html += '<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:0.5rem;padding:0.75rem;margin:1rem 0;">';
-                    html += '<p style="font-size:0.7rem;font-weight:700;color:#6d28d9;text-transform:uppercase;margin:0 0 0.35rem;">Medical Facts Brief</p>';
-                    if (fp.core_explanation) html += '<p style="font-size:0.82rem;color:#334155;margin:0 0 0.4rem;">' + this._esc(fp.core_explanation) + '</p>';
-                    (fp.key_points || []).forEach(kp => {
-                        html += '<p style="font-size:0.76rem;color:#475569;margin:0 0 0.25rem;"><strong>' + this._esc(kp.heading) + ':</strong> ' + this._esc(kp.content) + '</p>';
-                    });
-                    html += '</div>';
+                    section(L('report_facts_brief','Medical information summary'),
+                        [fd.summary_title, fp.core_explanation, ...(fp.key_points || []).map(kp => line(text(kp.heading), kp.content)),
+                            line(L('report_medication','Medicines'), list(fd.detected_entities?.medications).join('; ')),
+                            line(L('result_symptoms_described','Symptoms described'), list(fd.detected_entities?.symptoms).join('; '))].filter(Boolean));
                 }
                 if (cls === 'medi_facts' && fd?.conclusions) {
                     if (isDoctor && fd.conclusions.clinician_mode) {
                         const cm = fd.conclusions.clinician_mode;
-                        if (cm.pathophysiology) html += '<p style="font-size:0.82rem;margin:0.5rem 0;"><strong>Pathophysiology:</strong> ' + this._esc(cm.pathophysiology) + '</p>';
-                        if (cm.recommended_workup?.length) html += '<p style="font-size:0.82rem;margin:0.35rem 0;"><strong>Recommended Workup:</strong> ' + cm.recommended_workup.map(x => this._esc(x)).join('; ') + '</p>';
+                        section(L('report_pathophysiology','Pathophysiology'), cm.pathophysiology);
+                        section(L('report_related_differential','Related differential diagnoses'), (cm.differential_diagnoses || []).map(d =>
+                            [d.disease, this.likelihoodLabel(d.likelihood), d.icd_10].map(text).filter(Boolean).join(' | ')));
+                        section(L('report_workup','Recommended clinical workup'), cm.recommended_workup);
+                        section(L('report_regimen_considerations','Pharmacologic considerations'), this.normalizedFactsDrugConsiderations, true);
                     } else if (!isDoctor && fd.conclusions.patient_mode) {
                         const pm = fd.conclusions.patient_mode;
-                        if (pm.explanation) html += '<p style="font-size:0.84rem;color:#334155;margin:0.5rem 0;">' + this._esc(pm.explanation) + '</p>';
-                        if (pm.self_care_tips?.length) pm.self_care_tips.forEach(s => html += '<p style="font-size:0.8rem;margin:0 0 0.2rem;">&bull; ' + this._esc(s) + '</p>');
-                        if (pm.recommended_specialist) html += '<p style="font-size:0.82rem;margin:0.4rem 0;"><strong>Recommended Specialist:</strong> ' + this._esc(pm.recommended_specialist) + '</p>';
+                        if (text(pm.explanation) !== text(fd.medical_facts_payload?.core_explanation)) section(L('facts_more_context','Further context'), pm.explanation);
+                        section(L('result_selfcare_title','Self-care'), pm.self_care_tips);
+                        section(L('result_should_see_title','Who to consult'), pm.recommended_specialist);
                     }
                 }
-
-                // 4. Evidence & Limits
-                const qr = c.quality;
-                if (qr) {
-                    html += '<h2 style="font-size:0.95rem;color:#0f172a;margin:1rem 0 0.4rem;">' + this._esc(qr.labels.title) + '</h2>';
-                    const extra = !isDoctor ? [qr.labels.possibility, qr.labels.recommendation] : [];
-                    [...extra, ...(qr.notices || []), ...(qr.limits || [])].forEach(x => html += '<p style="font-size:0.8rem;color:#475569;margin:0 0 0.25rem;">&bull; ' + this._esc(x) + '</p>');
+                if (sourcesById.size) {
+                    section(L('report_other_claims','Other statements requiring confirmation'), otherClaims, true, false);
+                    const remaining = [...sourcesById.keys()].filter(id => !matchedSourceIds.has(id) || otherSourceIds.has(id));
+                    if (remaining.length) section(ev.labels?.references || L('report_evidence_title','Evidence and references'),
+                        remaining.map(id => formattedSource(sourcesById.get(id))), false, false, true);
                 }
-                const ev = c.evidence;
-                if (ev) {
-                    const small = 'font-size:0.75rem;color:#334155;margin:0 0 0.3rem;word-break:break-word;';
-                    html += '<h2 style="font-size:0.95rem;color:#0f172a;margin:1rem 0 0.4rem;">' + this._esc(ev.labels.title) + '</h2>';
-                    html += '<p style="' + small + '"><strong>' + this._esc(ev.labels.status[ev.status]) + '</strong></p>';
-                    (ev.claims || []).forEach(x => {
-                        const refs = [...(x.supports || []), ...(x.contradicts || [])].map(q => '[' + q.source + ']').join('');
-                        html += '<p style="' + small + '">(' + this._esc(ev.labels.claim[x.status]) + ') ' + this._esc(x.text) + ' ' + this._esc(refs) + '</p>';
+                if (cls === 'medi_facts') {
+                    const refs = this.factsSources();
+                    if (refs.length) section(L('facts_share_sources','Matching source passages'),refs.map(src=>[text(src.title),text(src.publisher),text(src.date),text(src.url)].filter(Boolean).join(' | ')),false,false,true);
+                }
+                const context = r.patient_context;
+                if (context && cls !== 'medi_facts') {
+                    const identity = context.patient_identity?.subject;
+                    const age = ['under_3_months','3_months_to_4','5_to_17','18_to_64','65_plus'].indexOf(context.patient_age_group);
+                    const meds = (context.medications || []).map(m => [text(m.name), text(m.dose)].filter(Boolean).join(' ')).filter(Boolean);
+                    const allergies = (context.allergies || []).map(item => [text(item.allergen || item.name), text(item.reaction)].filter(Boolean).join(' — ')).filter(Boolean);
+                    section(L('report_patient_context','Patient information'), [
+                        identity ? this.reportPatientSubject(identity) : '',
+                        age >= 0 ? line(L('intake_patient_age','Patient age group'), L('age_' + age,'')) : '',
+                        line(L('report_medication','Medicines'), meds.join('; ')),
+                        line(L('report_allergy','Allergies'), context.allergies_status === 'none_known' ? L('report_allergy_none','No known allergies reported') : allergies.join('; ')),
+                        line(L('intake_history_label','Relevant health history'), Array.isArray(context.conditions) ? list(context.conditions).join('; ') : context.conditions)
+                    ].filter(Boolean), false, false);
+                }
+                if (cls !== 'medi_facts') section(L('report_transcript','Consultation transcript'), (r.qa || []).map(pair =>
+                    [text(pair.question), text(pair.answer)].filter(Boolean).join('\n')), false, false);
+                return { title, brand, heading, lang, metadata, rows, notice, clinicianNotice, evidenceNotice, isDoctor, urgency };
+            },
+            buildReport() {
+                const doc = this.reportDocument();
+                if (!doc) return '';
+                return [doc.title, ...doc.metadata, '', ...[doc.notice, doc.clinicianNotice, doc.evidenceNotice].filter(Boolean),
+                    ...doc.rows.flatMap((part, index) => ['', String(index + 1).padStart(2, '0') + '. ' + part.title,
+                        ...part.items.map(item => item.trim())]),
+                    '', this.reportLabel('report_reference','Generated by Pharmasis MediCore'), 'https://pharmasis.biz.id/'].filter(x => x !== null && x !== undefined).join('\n');
+            },
+
+            async writeReportClipboard(value) {
+                if (navigator.clipboard?.writeText) {
+                    try { await navigator.clipboard.writeText(value); return true; } catch (e) {}
+                }
+                const ta = document.createElement('textarea');
+                ta.value = value; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                try {
+                    ta.select();
+                    return document.execCommand('copy');
+                } catch (e) { return false; }
+                finally { ta.remove(); }
+            },
+            async copyResult() {
+                this.reportExportError = '';
+                const value = this.buildReport();
+                if (!value) return;
+                if (await this.writeReportClipboard(value)) {
+                    this.copyFeedback = this.reportLabel('report_copy_feedback','Report copied to clipboard.');
+                    setTimeout(() => this.copyFeedback = '', 2000);
+                } else this.reportExportError = this.reportLabel('report_export_failed','Report export failed. Please try again.');
+            },
+            async shareResult() {
+                this.reportExportError = '';
+                const report = this.reportDocument(), value = this.buildReport();
+                if (!value || !report) return;
+                // Only the user's button action invokes the native OS share sheet; no remote service.
+                const shareData = { title: report.title, text: value, url: 'https://pharmasis.biz.id/' };
+                if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+                    try { await navigator.share(shareData); return; }
+                    catch (e) { if (e.name === 'AbortError') return; }
+                }
+                // Clipboard fallback, never claim content was actually shared.
+                await this.copyResult();
+            },
+
+            _esc(value) {
+                return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            },
+            // Lay out actual A4 printable sheets before opening the print dialog.
+            // Never clip medical information or send a third page. If the essential
+            // report cannot fit legibly, keep the complete report available for copy.
+            fitPdfPages(pdfDocument) {
+                const source = pdfDocument.querySelector('.pdf-source');
+                if (!source) return false;
+                const header = source.querySelector('.document-header');
+                const notice = source.querySelector('.notice');
+                const footer = source.querySelector('.footer');
+                const sections = Array.from(source.querySelectorAll('.section'));
+                const status = pdfDocument.getElementById('pdf-status');
+                const create = (tag, cls) => {
+                    const el = pdfDocument.createElement(tag);
+                    if (cls) el.className = cls;
+                    return el;
+                };
+                const note = this.reportLabel('report_pdf_summary_note','Compact report. Full consultation responses remain available in the digital report and copy export.');
+                const container = create('div','pdf-preview-pages');
+                pdfDocument.body.appendChild(container);
+                source.style.display = 'none';
+                const tryLayout = (compact, omitTranscript) => {
+                    container.replaceChildren();
+                    const pages = [];
+                    let current;
+                    const newPage = () => {
+                        if (pages.length >= 2) return false;
+                        const sheet = create('main','paper pdf-sheet' + (compact ? ' pdf-compact' : '') + (pages.length ? ' pdf-continuation' : ''));
+                        const content = create('div','pdf-content');
+                        content.appendChild(header.cloneNode(true));
+                        if (!pages.length) content.appendChild(notice.cloneNode(true));
+                        const foot = footer.cloneNode(true);
+                        if (omitTranscript) {
+                            const n = create('p','pdf-summary-note');
+                            n.textContent = note;
+                            foot.firstElementChild.appendChild(n);
+                        }
+                        const pageNumber = create('span','pdf-page-number');
+                        foot.appendChild(pageNumber);
+                        sheet.append(content, foot);
+                        container.appendChild(sheet);
+                        current = { sheet, content, pageNumber };
+                        pages.push(current);
+                        return fits();
+                    };
+                    const fits = () => current.content.scrollHeight <= current.content.clientHeight &&
+                        current.sheet.scrollHeight <= current.sheet.clientHeight + 1;
+                    if (!newPage()) return false;
+                    for (const section of sections) {
+                        if (omitTranscript && section.dataset.transcript) continue;
+                        const heading = section.querySelector('h2');
+                        const items = Array.from(section.querySelectorAll('p'));
+                        let block = null;
+                        for (const item of items) {
+                            const paragraph = item.cloneNode(true);
+                            const startBlock = () => {
+                                block = section.cloneNode(false);
+                                block.append(heading.cloneNode(true), paragraph);
+                                current.content.appendChild(block);
+                            };
+                            const first = !block;
+                            if (first) startBlock(); else block.appendChild(paragraph);
+                            if (!fits()) {
+                                paragraph.remove();
+                                if (first) block.remove();
+                                if (!newPage()) return false;
+                                startBlock();
+                                if (!fits()) return false;
+                            }
+                        }
+                    }
+                    pages.forEach((page,index) => {
+                        page.pageNumber.textContent = new Intl.NumberFormat(pdfDocument.documentElement.lang).format(index+1) + ' / ' + new Intl.NumberFormat(pdfDocument.documentElement.lang).format(pages.length);
                     });
-                    (ev.sources || []).forEach(s => html += '<p style="' + small + '">[' + this._esc(s.id) + '] ' + this._esc(s.title) + '. ' + this._esc(s.publisher) + '. ' + this._esc(s.date || ev.labels.no_date) + '. ' + this._esc(s.url) + '</p>');
+                    if (pages.some(page => page.content.scrollHeight > page.content.clientHeight || page.sheet.scrollHeight > page.sheet.clientHeight + 1)) return false;
+                    return true;
+                };
+                // Keep the full record when possible, and omit only the redundant
+                // question/answer transcript when necessary. All safety sections,
+                // clinical limits, sources and actual patient context remain.
+                const ready = tryLayout(false,false) || tryLayout(true,false) ||
+                    (sections.some(section => section.dataset.transcript) && (tryLayout(false,true) || tryLayout(true,true)));
+                if (ready) {
+                    pdfDocument.body.classList.add('pdf-ready');
+                    return true;
                 }
-
-                // 5. Initial Symptoms & Screening Q&A
-                html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:0.5rem;padding:0.75rem;margin-top:1rem;">';
-                html += '<p style="font-size:0.7rem;font-weight:700;color:' + accent + ';text-transform:uppercase;margin:0 0 0.35rem;">Consultation Transcript</p>';
-                html += '<p style="font-size:0.82rem;margin:0 0 0.4rem;"><strong>Query / Symptoms:</strong> ' + this._esc(r.symptoms || 'N/A') + '</p>';
-                (r.qa || []).forEach(p => { html += '<p style="font-size:0.76rem;margin:0 0 0.3rem;"><strong>' + this._esc(p.question) + '</strong><br>' + this._esc(p.answer) + '</p>'; });
-                html += '</div>';
-
-                html += '<div style="margin-top:1.5rem;padding-top:0.6rem;border-top:1px solid #e2e8f0;display:flex;align-items:center;gap:8px;">';
-                html += '<img src="' + logoUrl + '" alt="Pharmasis" style="width:20px;height:20px;object-fit:contain;border-radius:4px;" />';
-                html += '<p style="font-size:0.7rem;color:#94a3b8;font-style:italic;margin:0;">Non-diagnostic educational document. It does not replace an in-person examination or the clinical judgment of a licensed medical professional.</p></div>';
-
-                const font = isDoctor ? "Georgia,'Times New Roman',serif" : "'Segoe UI',system-ui,sans-serif";
+                container.remove();
+                if (status) status.textContent = this.reportLabel('report_pdf_too_long','This report is too long for two readable pages without losing important information. Please use Copy report to retain the complete report.');
+                return false;
+            },
+            savePdf() {
+                this.reportExportError = '';
+                const doc = this.reportDocument();
+                if (!doc) return;
+                const esc = value => this._esc(value);
+                const logoUrl = esc(window.location.origin + '/images/icon.png');
+                const accent = doc.isDoctor ? '#15464b' : '#227d80';
+                const rtl = doc.lang === 'ar' ? 'rtl' : 'ltr';
+                const printLabel = this.reportLabel('report_print_button','Print / Save PDF');
+                const referenceLink = value => {
+                    const match = String(value).match(/https:\/\/[^\s]+$/iu);
+                    if (!match) return esc(value);
+                    return esc(value.slice(0, match.index)) + '<a href="' + esc(match[0]) + '" rel="noopener noreferrer">' + esc(match[0]) + '</a>';
+                };
+                const transcriptTitle = this.reportLabel('report_transcript','Consultation transcript');
+                const pharmacologyTitle = this.reportLabel('result_regimen_title','Pharmacologic considerations');
+                const renderDrug = item => {
+                    const lines = String(item).split('\n').filter(Boolean);
+                    if (!/^\d+\. /.test(lines[0] || '')) return '<p>' + esc(item) + '</p>';
+                    return '<p class="pdf-drug"><strong class="pdf-drug-name">' + esc(lines[0]) + '</strong>' +
+                        lines.slice(1).map(line => {
+                            const sep = line.indexOf(': ');
+                            return '<span class="pdf-drug-point">' + (sep >= 0 ? '<b>' + esc(line.slice(0,sep+1)) + '</b> ' + esc(line.slice(sep+2)) : esc(line)) + '</span>';
+                        }).join('') + '</p>';
+                };
+                const focalImpression = doc.rows.some(part => part.kind === 'impression' && part.name);
+                const renderImpression = part => {
+                    const status = doc.urgency && part.name ? '<span class="pdf-urgency-label ' + esc(doc.urgency.level) + '" aria-label="' +
+                        esc(this.reportLabel('report_case_urgency','Case urgency (screening)') + ': ' + doc.urgency.label) + '">' + esc(doc.urgency.label) + '</span>' : '';
+                    const guide = status ? '<span class="pdf-impression-guide"><strong>' + esc(this.reportLabel('report_urgency_guide','Urgency guide')) + '</strong><span class="pdf-impression-scale">' +
+                        this.reportUrgencyScale().map(item => '<span class="pdf-guide-item ' + esc(item.level) + (item.level === doc.urgency.level ? ' current' : '') + '"><span class="pdf-guide-dot" aria-hidden="true"></span>' + esc(item.label) + '</span>').join('') +
+                        '</span><span class="pdf-impression-scope">' + esc(this.reportLabel('report_urgency_scope','Urgency indicates how quickly to seek care, not a confirmed diagnosis.')) + '</span></span>' : '';
+                    return '<p class="pdf-impression">' + guide +
+                        (part.name ? '<span class="pdf-impression-heading"><strong class="pdf-impression-name">' + esc(part.name) + '</strong>' + status + '</span>' : '') +
+                        (part.meaning ? '<span class="pdf-impression-meaning"><strong>' + esc(part.meaningLabel) + '</strong><span>' + esc(part.meaning) + '</span></span>' : '') +
+                        (part.summary ? '<span class="pdf-impression-summary">' + esc(part.summary) + '</span>' : '') + '</p>';
+                };
+                const parts = doc.rows.map((part,index) => '<section class="section' + (part.emphasis ? ' caution' : '') + '"' + (part.title === transcriptTitle ? ' data-transcript="true"' : '') + '><h2><span class="section-index">' + String(index+1).padStart(2,'0') + '</span> ' + esc(part.title) + '</h2>' +
+                    (part.kind === 'facts_answer' ? '<p class="pdf-facts-answer"><strong class="pdf-impression-name">' + esc(part.name) + '</strong><span>' + esc(part.answer) + '</span></p>' : part.kind === 'impression' ? renderImpression(part) : part.items.map(item => part.title === pharmacologyTitle && doc.isDoctor ? renderDrug(item) : '<p>' + (part.linkReferences ? referenceLink(item) : esc(item)) + '</p>').join('')) + '</section>').join('');
                 const w = window.open('', '_blank');
-                w.document.write('<!DOCTYPE html><html><head><title>MediCheck Report</title><meta charset="utf-8"><style>@page{margin:1.5cm;size:A4;}body{font-family:' + font + ';color:#1e293b;line-height:1.55;padding:1.5cm;} .no-print{text-align:center;padding:1.5rem;} @media print{.no-print{display:none!important;}}</style></head><body>' + html + '<div class="no-print"><button onclick="window.print()" style="padding:0.6rem 2rem;border-radius:999px;border:none;background:' + accent + ';color:#fff;font-weight:700;cursor:pointer;">Print / Save PDF</button></div></body></html>');
-                w.document.close(); w.focus();
-                setTimeout(() => w.print(), 400);
+                if (!w) {
+                    this.reportExportError = this.reportLabel('report_export_blocked','Could not open the PDF window. Please allow the popup and try again.');
+                    return;
+                }
+                try {
+                    w.opener = null;
+                    w.document.open();
+                    w.document.write('<!doctype html><html lang="' + esc(doc.lang) + '" dir="' + rtl + '"><head><title>' + esc(doc.title) + '</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+                        '@page{size:A4;margin:17mm 18mm 18mm}*{box-sizing:border-box}html{color:#20343b;background:#eef5f5}body{font:10.5pt/1.57 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;margin:0;padding:20px;overflow-wrap:anywhere}.paper{max-width:210mm;margin:auto;padding:16mm 18mm;background:#fff;box-shadow:0 3px 22px #20373b14}.preview-toolbar{max-width:210mm;margin:0 auto 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#38565f;font-size:10pt}.preview-toolbar strong{font-weight:650}.preview-toolbar button{font:inherit;font-weight:650;background:' + accent + ';color:#fff;border:1px solid ' + accent + ';border-radius:6px;padding:10px 16px;cursor:pointer}.document-header{display:grid;grid-template-columns:1fr auto;align-items:end;gap:20px;border-bottom:1px solid #d2dce0;padding-bottom:18pt;margin-bottom:15pt}.brand{display:flex;align-items:center;gap:8px;margin-bottom:11pt;font-size:10pt;font-weight:700;color:' + accent + '}.brand-mark{position:relative;width:46px;height:46px;overflow:hidden;flex:none;direction:ltr}.brand-mark img{position:absolute;width:95.2px;height:67.4px;max-width:none;object-fit:fill;left:-24.7px;top:-8px}h1{font-size:26pt;line-height:1.13;font-weight:680;margin:0;letter-spacing:-.035em;color:#193039}.meta{font-size:9pt;line-height:1.55;color:#52666b;text-align:end;margin:0}.notice{font-size:10pt;font-weight:560;border:1px solid #d4dce0;background:#f7f9fa;padding:10pt 12pt;margin:12pt 0 17pt}.notice p{margin:0;white-space:pre-line}.notice p+p{margin-top:6pt}.section{margin:17pt 0;border-top:1px solid #e0e7e9;padding-top:10pt}.section h2{display:flex;align-items:baseline;gap:8px;font-size:12.5pt;line-height:1.35;margin:0 0 6pt;color:' + accent + ';font-weight:680;break-after:avoid-page;page-break-after:avoid}.section-index{font-size:9pt;font-variant-numeric:tabular-nums;letter-spacing:.05em;color:#62777d;flex:none}.section p{white-space:pre-line;margin:6pt 0;orphans:3;widows:3}.section.caution p{font-weight:560}.section a{color:' + accent + ';text-decoration:underline;overflow-wrap:anywhere}.footer{border-top:1px solid #d2dce0;margin-top:20pt;padding-top:9pt;font-size:9pt;color:#52666b;display:flex;justify-content:space-between;gap:12px}.footer a{color:' + accent + ';white-space:nowrap}@media(max-width:650px){.paper{padding:18px}.document-header{grid-template-columns:1fr}.meta{text-align:start}.footer{flex-wrap:wrap}body{padding:10px}}@media print{html,body{background:#fff}body{padding:0}.paper{padding:0;max-width:none;box-shadow:none;margin:0}.no-print{display:none!important}.notice{background:#fff}.document-header{grid-template-columns:1fr auto}}@page{size:A4;margin:12mm}.paper{font-size:10pt;line-height:1.38;box-sizing:border-box}.paper.pdf-sheet{width:186mm;max-width:none;height:272mm;padding:0;display:flex;flex-direction:column;margin:0 auto 16px;overflow:visible}.pdf-sheet .pdf-content{flex:1 1 0;min-height:0;overflow:visible;padding:0 0 2mm}.pdf-sheet .document-header{gap:10px;padding-bottom:7pt;margin-bottom:8pt}.pdf-sheet .brand{margin-bottom:4pt}.pdf-sheet h1{font-size:21pt}.pdf-sheet .notice{font-size:9.5pt;padding:6pt 8pt;margin:6pt 0 8pt;line-height:1.35}.pdf-sheet .notice p+p{margin-top:3pt}.pdf-sheet .section{margin:7pt 0 0;padding-top:5pt}.pdf-sheet .section h2{font-size:11pt;margin:0 0 3pt;line-height:1.3}.pdf-sheet .section p{margin:3pt 0;line-height:1.38}.pdf-sheet .footer{flex:none;margin-top:4pt;padding-top:5pt;font-size:8.5pt;line-height:1.25}.pdf-sheet .pdf-summary-note{font-size:9pt;color:#52666b;margin:4pt 0;line-height:1.3}.pdf-sheet.pdf-compact{font-size:9pt;line-height:1.27}.pdf-sheet.pdf-compact .section{margin-top:5pt;padding-top:3pt}.pdf-sheet.pdf-compact .section p{margin:2pt 0;line-height:1.27}.pdf-sheet.pdf-compact .section h2{font-size:10.5pt;margin-bottom:2pt}.pdf-sheet.pdf-compact .notice{font-size:9pt;line-height:1.25}.pdf-sheet .pdf-page-number{font-variant-numeric:tabular-nums;white-space:nowrap}.pdf-sheet .document-header{grid-template-columns:1fr auto}.pdf-sheet .meta{text-align:end}.pdf-sheet .footer{flex-wrap:nowrap}.pdf-sheet .pdf-content,.pdf-sheet .footer{overflow-wrap:anywhere}.pdf-sheet .pdf-footer-copy{min-width:0}.pdf-sheet .pdf-footer-copy a{white-space:nowrap}.pdf-sheet.pdf-continuation .document-header{padding-bottom:4pt;margin-bottom:6pt}.pdf-sheet.pdf-continuation h1{font-size:15pt}.pdf-sheet.pdf-continuation .brand-mark{display:none}.pdf-sheet.pdf-continuation .brand{font-size:9pt;margin-bottom:2pt}.pdf-sheet .section{break-inside:auto}.pdf-sheet .section p{orphans:1;widows:1}.pdf-sheet .section-index{font-size:8pt}.pdf-sheet .pdf-summary-note{font-weight:550}.pdf-sheet .footer>span:first-child{min-width:0;flex:1 1 auto}.pdf-sheet .pdf-footer-copy>a{white-space:nowrap}.pdf-urgency{display:inline-block;font-weight:700;border:1px solid currentColor;padding:2pt 4pt;border-radius:3pt;margin-top:3pt}.pdf-urgency.routine{color:#245f49}.pdf-urgency.unknown{color:#79580a}.pdf-urgency.urgent{color:#a14213}.pdf-urgency.emergency{color:#a12738}.pdf-sheet .section .pdf-impression{white-space:normal;margin-block:4pt 5pt}.pdf-impression-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:3pt 10pt;margin:2pt 0 6pt}.pdf-facts-answer>strong,.pdf-facts-answer>span{display:block;margin-bottom:4pt}.pdf-facts-answer>span{font-size:11pt;line-height:1.45}.pdf-impression-name{font-size:17pt;font-weight:680;line-height:1.2;color:#193e43;overflow-wrap:anywhere}.pdf-urgency-label{font-size:10pt;font-weight:680;line-height:1.3;text-decoration:underline;text-underline-offset:3pt;text-decoration-thickness:1pt}.pdf-urgency-label.routine{color:#245f49}.pdf-urgency-label.unknown{color:#79580a}.pdf-urgency-label.urgent{color:#a14213}.pdf-urgency-label.emergency{color:#a12738}.pdf-impression-meaning,.pdf-impression-summary,.pdf-impression-scope{display:block;margin-top:4pt;white-space:pre-line}.pdf-impression-meaning strong{display:block;color:#315f60;font-size:10pt;margin-bottom:2pt}.pdf-impression-meaning>span{display:block;font-size:inherit}.pdf-impression-scope{font-size:8.5pt;color:#4b6268;line-height:1.35}.pdf-impression-guide{display:block;border-bottom:1px solid #e1e9e7;padding-bottom:4pt;margin-bottom:7pt;font-size:8.5pt;line-height:1.3}.pdf-impression-guide>strong{display:block;margin-bottom:2pt;font-size:9pt;color:#294c4c}.pdf-impression-scale{display:flex;flex-wrap:wrap;gap:3pt 10pt}.pdf-guide-item{display:inline-flex;align-items:center;gap:3pt;white-space:normal;font-weight:550}.pdf-guide-item.routine{color:#245f49}.pdf-guide-item.unknown{color:#79580a}.pdf-guide-item.urgent{color:#a14213}.pdf-guide-item.emergency{color:#a12738}.pdf-guide-item.current{font-weight:700;text-decoration:underline;text-underline-offset:2pt}.pdf-guide-dot{width:5pt;height:5pt;border-radius:50%;background:currentColor;flex:0 0 5pt}.pdf-impression-scope{margin-top:3pt}.pdf-compact .pdf-impression-name{font-size:15pt}.pdf-compact .pdf-impression-meaning strong{font-size:9.5pt}.pdf-sheet .section .pdf-drug{font-weight:400;padding:4pt 0;border-top:1px solid #e3ebe8;white-space:normal;line-height:1.35}.pdf-drug-name{font-size:10.5pt;color:#1c5953;display:block;margin-bottom:2pt}.pdf-drug-point{display:block;padding-inline-start:8pt;font-weight:400}.pdf-drug-point b{font-weight:650;color:#274841}.pdf-sheet .footer>a,.pdf-sheet .pdf-page-number{white-space:nowrap;flex:0 0 auto}.pdf-status{font-size:10pt;max-width:186mm;margin:8px auto 12px;color:#52666b}.preview-toolbar button:disabled{opacity:.55;cursor:default}@media screen{.paper.pdf-sheet{padding:0;box-shadow:0 0 0 12mm #fff,0 3px 50px 12mm #20373b14}.pdf-sheet .pdf-content,.pdf-sheet .footer{margin-inline:0}.pdf-sheet{background:#fff}.pdf-preview-pages{width:max-content;margin:0 auto;padding:12mm}.pdf-preview-pages .pdf-sheet{margin-bottom:28mm}.pdf-preview-pages .pdf-sheet:last-child{margin-bottom:0}}@media print{body{margin:0;padding:0}.pdf-preview-pages{width:auto;margin:0}.paper.pdf-sheet{width:186mm;height:272mm;margin:0;padding:0;box-shadow:none;outline:0;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}.paper.pdf-sheet:last-child{break-after:auto;page-break-after:auto}.pdf-source,.pdf-status,.no-print{display:none!important}body:not(.pdf-ready) .pdf-preview-pages{display:none!important}body:not(.pdf-ready) .pdf-status{display:block!important}}' +
+                        '</style></head><body><div class="preview-toolbar no-print"><strong>' + esc(doc.brand) + '</strong><button type="button" id="report-print" disabled>' + esc(printLabel) + '</button></div><p class="pdf-status no-print" role="status" id="pdf-status"></p><main class="paper pdf-source"><header class="document-header"><div><div class="brand"><span class="brand-mark"><img src="' + logoUrl + '" alt="Pharmasis"></span><span>' + esc(doc.brand) + '</span></div><h1>' + esc(doc.heading) + '</h1></div><p class="meta">' + doc.metadata.map((item,i) => doc.urgency && i === doc.metadata.length-1 ? (focalImpression ? '' : '<span class="pdf-urgency ' + esc(doc.urgency.level) + '">' + esc(item) + '</span>') : esc(item)).filter(Boolean).join('<br>') + '</p></header><div class="notice">' + [doc.notice, doc.clinicianNotice, doc.evidenceNotice].filter(Boolean).map(value => '<p>' + esc(value) + '</p>').join('') + '</div>' + parts +
+                        '<footer class="footer"><span class="pdf-footer-copy">' + esc(this.reportLabel('report_reference','Generated by Pharmasis MediCore')) + ' &nbsp; <a href="https://pharmasis.biz.id/">pharmasis.biz.id</a></span></footer></main></body></html>');
+                    w.document.close();
+                    w.focus();
+                    const logo = w.document.querySelector('.brand-mark img');
+                    const prepare = async () => {
+                        if (w.closed) return;
+                        try {
+                            if (w.document.fonts?.ready) await w.document.fonts.ready;
+                            if (w.closed) return;
+                            const ready = this.fitPdfPages(w.document);
+                            const button = w.document.getElementById('report-print');
+                            if (!ready) return;
+                            const print = () => { if (!w.closed && w.document.body.classList.contains('pdf-ready')) w.print(); };
+                            if (button) { button.disabled = false; button.addEventListener('click', print); }
+                            setTimeout(print,100);
+                        } catch (e) {
+                            const status = w.document.getElementById('pdf-status');
+                            if (status) status.textContent = this.reportLabel('report_export_failed','Report export failed. Please try again.');
+                        }
+                    };
+                    if (!logo || logo.complete) setTimeout(prepare,100);
+                    else { logo.addEventListener('load',prepare,{once:true}); logo.addEventListener('error',prepare,{once:true}); }
+                } catch (e) {
+                    this.reportExportError = this.reportLabel('report_export_failed','Report export failed. Please try again.');
+                }
             },
 
             /* ── cleanup ── */
             destroy() {
+                this.closeFactsShare();
                 this.cancelKiosk();
                 this.stopWaveform();
                 if (this._placeholderTick) clearTimeout(this._placeholderTick);

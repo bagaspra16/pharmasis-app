@@ -110,7 +110,7 @@ class MediComboTest extends TestCase
             ->assertJsonMissingPath('data.screening_payload');
     }
 
-    public function test_medi_facts_normalizes_drug_regimen_string_to_array_cleanly(): void
+    public function test_medi_facts_withholds_generated_dosing_even_when_quality_disabled(): void
     {
         Http::fakeSequence()
             ->push([
@@ -165,7 +165,8 @@ class MediComboTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.classification', 'medi_facts')
-            ->assertJsonPath('data.conclusions.clinician_mode.drug_regimen_considerations.0', 'Reduce max daily dose to 2g in chronic alcohol use.')
+            ->assertJsonMissingPath('data.conclusions.clinician_mode.drug_regimen_considerations.0')
+            ->assertJsonMissingPath('data.conclusions.patient_mode.self_care_tips.0')
             ->assertJsonStructure(['data' => ['medical_facts_payload', 'conclusions' => ['patient_mode', 'clinician_mode']]]);
     }
 
@@ -246,9 +247,9 @@ class MediComboTest extends TestCase
         // triage-card (conclusion?.triage) -> clinician caution / primary assessment -> evidence (conclusion?.evidence) -> collapsed transcript (showResultTranscript)
         $outputPos = strpos($heroHtml, 'id="medicheck-output-page"');
         $triagePos = strpos($heroHtml, 'conclusion?.triage', $outputPos);
-        $doctorPos = strpos($heroHtml, 'data-i18n="result_summary_title"', $outputPos);
-        $evidencePos = strpos($heroHtml, 'conclusion?.evidence', $outputPos);
-        $transcriptPos = strpos($heroHtml, 'data-i18n="dossier_transcript_toggle"', $outputPos);
+        $doctorPos = strpos($heroHtml, "<h3 x-text=\"reportLabel('result_summary_title'", $outputPos);
+        $evidencePos = strpos($heroHtml, 'class="mc-report-evidence"', $outputPos);
+        $transcriptPos = strpos($heroHtml, "reportLabel('dossier_transcript_toggle'", $outputPos);
 
         $this->assertNotFalse($outputPos);
         $this->assertNotFalse($triagePos);
@@ -260,8 +261,15 @@ class MediComboTest extends TestCase
         $this->assertLessThan($transcriptPos, $evidencePos, 'Consultation transcript must sit collapsed after clinical dossier & evidence');
 
         // Enriched drawer, reference disclaimer & perspective unification present
-        $this->assertStringContainsString('openDrugDrawer(d)', $heroHtml);
-        $this->assertStringContainsString('dossier_clinician_caution', $heroHtml);
+        $this->assertStringContainsString('openDrugDrawer(d, i)', $heroHtml);
+        $this->assertStringContainsString('selectDrawerDrug($event.target.value)', $heroHtml);
+        $this->assertStringContainsString("reportLabel('report_clinician_notice'", $heroHtml);
+        $this->assertStringContainsString('id="medicheck-report-document"', $heroHtml);
+        $this->assertStringContainsString("reportLabel('report_document_notice'", $heroHtml);
+        $this->assertStringContainsString('reportPerspectiveError', $heroHtml);
+        $this->assertStringContainsString(':lang="reportLocale()"', $heroHtml);
+        $this->assertStringNotContainsString('https://pharmasis.id', $scriptsHtml);
+        $this->assertStringContainsString('https://pharmasis.biz.id/', $scriptsHtml);
         $this->assertStringContainsString("dossierClassification === 'medi_facts'", $heroHtml);
 
         // Non-destructive history restoration & explicit kiosk guard

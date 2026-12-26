@@ -13,9 +13,11 @@ use App\Services\LanguageDetector;
 use App\Services\MediCoreAiService;
 use App\Services\MedicalPipelineService;
 use App\Services\Quality\ResponseQuality;
+use App\Services\Quality\MedicationAdviceGuard;
 use App\Services\ScreeningService;
 use App\Services\Triage\TriageEngine;
 use App\Services\Triage\TriageService;
+use App\Support\RequestBudget;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -490,8 +492,12 @@ class MediCheckController extends Controller
             $analysis = $this->analyzer->analyze($symptoms, $patientContext);
             $intakeAnswers = $this->intakeAnswers($request, $symptoms, $patientContext);
 
+            // Always run deterministic emergency rules. The optional semantic
+            // interpreter has a bounded HTTP budget; on failure it cannot rate
+            // an unclear complaint as routine (TriageEngine requires a valid
+            // interpretation for routine).
             $triage = $this->triage->isActive()
-                ? $this->triage->assess($symptoms, $qa ?? [], $intakeAnswers, $resolvedLang, $patientContext)
+                ? RequestBudget::within(6.0, 14.0, fn () => $this->triage->assess($symptoms, $qa ?? [], $intakeAnswers, $resolvedLang, $patientContext))
                 : null;
             // An emergency returns at once, without waiting for the written conclusion.
             if (($triage['category'] ?? null) === 'emergency') {
@@ -505,8 +511,14 @@ class MediCheckController extends Controller
                 return response()->json($body);
             }
 
-            $grounding = $this->evidence->ground($symptoms . "\n" . implode("\n", array_filter(array_column($qa, 'answer'))));
-            $reference = trim($grounding['block'] . "\n\n" . $this->quality->rules($triage));
+            // Pre-generation evidence is best effort. Never let a provider
+            // outage exhaust the time needed to produce the consultation draft.
+            $grounding = RequestBudget::within(
+                (float) config('evidence.grounding_budget_seconds', 5.0),
+                13.0,
+                fn () => $this->evidence->ground($symptoms . "\n" . implode("\n", array_filter(array_column($qa, 'answer'))))
+            );
+            $reference = trim($grounding['block'] . "\n\n" . $this->quality->rules($triage, $role));
             $structuredContext = $this->formatStructuredContext($analysis, $patientContext, $triageInput);
             $conclusion = $this->screening->conclude($symptoms, $qa, $role, $resolvedLang, $reference, $structuredContext);
 
@@ -518,6 +530,10 @@ class MediCheckController extends Controller
                 }
             }
 
+            // Always protect report readers from AI-generated personalized dosing.
+            // This is a separate display guard, independent of quality flags.
+            [$conclusion, $withheldMedAdvice] = (new MedicationAdviceGuard())->apply($conclusion, $role);
+
             // Cross-reference clinical drug list with the DB (doctor branch only).
             if ($role === 'doctor' && isset($conclusion['drugs']) && is_array($conclusion['drugs'])) {
                 $this->crossReferenceDrugs($conclusion['drugs']);
@@ -526,14 +542,29 @@ class MediCheckController extends Controller
             // Wording is checked before evidence, so removed sentences are not counted as claims.
             $report = null;
             if ($this->quality->isActive()) {
-                [$conclusion, $report] = $this->quality->apply($conclusion, $symptoms, $qa ?? [], $resolvedLang, $triage);
+                [$conclusion, $report] = RequestBudget::within(3.0, 2.0, fn () =>
+                    $this->quality->apply($conclusion, $symptoms, $qa ?? [], $resolvedLang, $triage)
+                );
             }
 
             // Kept inside the conclusion so history and exports carry the references.
-            $conclusion['evidence'] = $this->evidence->assess($conclusion, $symptoms, $resolvedLang, grounding: $grounding);
+            $conclusion['evidence'] = RequestBudget::within(4.0, 1.0, fn () =>
+                $this->evidence->assess($conclusion, $symptoms, $resolvedLang, grounding: $grounding)
+            );
+            if ($withheldMedAdvice > 0) {
+                $notice = trans('report.medication_notice', [], $resolvedLang);
+                $conclusion['medication_safety'] = ['withheld' => $withheldMedAdvice, 'notice' => $notice];
+                $report ??= [
+                    'notices' => [], 'limits' => [], 'removed' => 0, 'warned' => 0,
+                    'reviewed_by_model' => false, 'labels' => trans('quality.labels', [], $resolvedLang),
+                ];
+                $report['notices'][] = $notice;
+                $report['medication_withheld'] = $withheldMedAdvice;
+            }
             if ($report) {
                 $conclusion['quality'] = $report;
             }
+            $conclusion['disclaimer'] = trans('report.' . ($role === 'doctor' ? 'clinician_notice' : 'patient_notice'), [], $resolvedLang);
 
             $classification = $request->input('classification', 'medi_check');
             $factsData      = is_array($request->input('facts_data')) ? $request->input('facts_data') : null;

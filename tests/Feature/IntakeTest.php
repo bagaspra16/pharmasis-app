@@ -103,9 +103,13 @@ class IntakeTest extends TestCase
 
     public function test_duration_from_first_message_reaches_the_assessment_and_dont_know_blocks_routine(): void
     {
-        Http::fake(['api.groq.com/*' => Http::response(['choices' => [['message' => [
-            'content' => json_encode(['present' => [], 'other_symptoms' => false, 'mode' => 'patient']),
-        ]]]])]);
+        Http::fake(['api.groq.com/*' => function ($request) {
+            $prompt = $request['messages'][0]['content'] ?? '';
+            $content = str_contains($prompt, 'senior clinical educator')
+                ? ['mode' => 'patient', 'reassurance' => 'The reported symptoms need review.']
+                : ['present' => [], 'other_symptoms' => false];
+            return Http::response(['choices' => [['message' => ['content' => json_encode($content)]]]]);
+        }]);
 
         $this->postJson('/medicheck/conclude', ['symptoms' => 'fever for four days', 'role' => 'patient'])
             ->assertOk()->assertJsonPath('data.conclusion.triage.category', 'urgent');

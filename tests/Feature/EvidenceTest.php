@@ -19,7 +19,7 @@ class EvidenceTest extends TestCase
     }
 
     /** Fake the sources and make the verifier model return the given results. */
-    private function fake(array $verifierResults, string $effective = '20250101', int $labelStatus = 200): void
+    private function fake(array $verifierResults, string $effective = '20250101', int $labelStatus = 200, bool $reportWriter = false): void
     {
         Http::fake([
             'api.fda.gov/*' => Http::response(['results' => [[
@@ -30,9 +30,13 @@ class EvidenceTest extends TestCase
             ]]], $labelStatus),
             'wsearch.nlm.nih.gov/*' => Http::response('<nlmSearchResult><list/></nlmSearchResult>'),
             'eutils.ncbi.nlm.nih.gov/*' => Http::response(['esearchresult' => ['idlist' => []]]),
-            'api.groq.com/*' => Http::response(['choices' => [['message' => [
-                'content' => json_encode(['results' => $verifierResults]),
-            ]]]]),
+            'api.groq.com/*' => function ($request) use ($verifierResults, $reportWriter) {
+                $prompt = $request['messages'][0]['content'] ?? '';
+                $content = $reportWriter && str_contains($prompt, 'senior clinical educator')
+                    ? ['mode' => 'patient', 'reassurance' => 'Headache was reported for two days.']
+                    : ['results' => $verifierResults];
+                return Http::response(['choices' => [['message' => ['content' => json_encode($content)]]]]);
+            },
         ]);
     }
 
@@ -189,7 +193,8 @@ class EvidenceTest extends TestCase
 
     public function test_screening_conclusion_endpoint_carries_evidence(): void
     {
-        $this->fake([]);
+        // Supply a valid minimal writer payload, not a verifier-only object.
+        $this->fake([], reportWriter: true);
 
         $this->postJson('/medicheck/conclude', ['symptoms' => 'mild headache for two days', 'role' => 'patient', 'lang' => 'en'])
             ->assertOk()
