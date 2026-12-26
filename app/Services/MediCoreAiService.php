@@ -66,14 +66,21 @@ class MediCoreAiService
             $classifyResult = $this->classify($input, $langInstr);
 
             // Emergency override: return immediately without further AI calls
-            if (!empty($classifyResult['is_emergency'])) {
+            if (($classifyResult['is_emergency'] ?? null) === true) {
                 return $this->buildEmergencyPayload($classifyResult, $resolvedLang);
             }
 
-            $classification  = $classifyResult['classification'] ?? 'medi_check';
-            if (!in_array($classification, ['medi_facts', 'medi_check', 'medi_combo'], true)) {
-                $classification = 'medi_check';
+            // Derive the route from independent semantic axes, not a guessed label.
+            // Invalid/ambiguous classifier responses must not silently start clinical intake.
+            $clinical = $classifyResult['requires_clinical_assessment'] ?? null;
+            $education = $classifyResult['requests_general_information'] ?? null;
+            if (($classifyResult['is_emergency'] ?? null) !== false
+                || !is_bool($clinical) || !is_bool($education) || (!$clinical && !$education)) {
+                throw new \RuntimeException('Intent classification unavailable or ambiguous.');
             }
+            $classification = $clinical
+                ? ($education ? 'medi_combo' : 'medi_check')
+                : 'medi_facts';
             $confidence      = (float) ($classifyResult['confidence_score'] ?? 0.80);
             $summaryTitle    = $classifyResult['summary_title'] ?? '';
             $intentReasoning = $classifyResult['intent_reasoning'] ?? '';
@@ -182,25 +189,15 @@ class MediCoreAiService
     {
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
-                "You are MediCore AI, an elite clinical intent router and triage intelligence system. "
-              . "Your primary objective is to analyze user input with deep semantic and medical accuracy, classify its operational intent into exactly ONE route (`medi_facts`, `medi_check`, or `medi_combo`), and detect any life-threatening medical emergencies.\n\n"
-              . "SEMANTIC INTENT FRAMEWORK:\n"
-              . "Evaluate the input along three core clinical axes:\n"
-              . "A. Experiential vs Objective (Ownership): Does the user report personal/active physical symptoms (first-person or family member: 'saya', 'keluarga saya', 'my head hurts', 'anak demam') vs asking an impersonal/academic question ('dosis parasetamol', 'apa itu diabetes')?\n"
-              . "B. Actionable Triage vs Knowledge Retrieval: Is the user seeking diagnostic evaluation/symptom screening vs seeking pharmacology, disease mechanism, dosage, or health advice?\n"
-              . "C. Dual Intent (Hybrid): Does the input combine active personal symptom complaints WITH specific informational/pharmacological queries?\n\n"
-              . "EXACT CLASSIFICATION RULES:\n"
-              . "1. `medi_facts` (Pure Educational / Knowledge Query):\n"
-              . "   - User asks about drug indications, dosages, side effects, physiological mechanisms, lab value interpretations, or general health facts.\n"
-              . "   - CRITICAL: NO active personal symptoms or ongoing patient discomfort are reported.\n"
-              . "   - Examples: 'Berapa dosis aman parasetamol?', 'Apakah amlodipine bisa bikin batuk?', 'Berapa gula darah normal puasa?'\n\n"
-              . "2. `medi_check` (Active Symptom Triage & Screening):\n"
-              . "   - User reports active personal symptoms, physical discomfort, onset of illness, or distress (experienced by user or a dependant).\n"
-              . "   - User requires clinical symptom screening, differential assessment, and triage guidance.\n"
-              . "   - Examples: 'Kepala saya pusing berputar dan mual sejak tadi pagi.', 'Anak saya demam 38.5C dan batuk berdahak.'\n\n"
-              . "3. `medi_combo` (Dual Intent — Active Symptom + Specific Factual Query):\n"
-              . "   - User simultaneously presents active personal symptoms AND explicitly asks a factual/medical/pharmacological question.\n"
-              . "   - Examples: 'Saya minum amlodipine 5 hari dan sekarang batuk kering terus, kenapa obat ini bikin batuk dan berbahaya gak?', 'Gula darah saya 260 mg/dL dan kaki kesemutan, kenapa bisa kesemutan dan obat apa yang cocok?'\n\n"
+                "You are MediCore AI, an intent router for medical education and clinical screening. "
+              . "Classify the user's purpose, not the topic, keywords, pronouns or medical terminology. Evaluate the original input in ANY supported language.\n\n"
+              . "Return two independent JSON booleans (not strings):\n"
+              . "1. requires_clinical_assessment: true when the text describes an actual current patient problem, including short symptom reports without a pronoun, or requests personalized diagnosis, treatment, dosing or assessment for a real person. Never infer an actual patient from a general question, hypothetical example, a symptom named as a topic, a denied symptom, a family-history mention, or a first-person expression of curiosity. If plausibly an active complaint with incomplete details, select clinical assessment rather than assume it is safe.\n"
+              . "2. requests_general_information: true when the user explicitly wants an educational explanation, definition, mechanism, causes, general prevention, medication information or medical fact that can be answered without assessing a particular person. A request solely to explain, diagnose or treat their own current complaint is clinical, not automatically an independent factual query.\n"
+              . "Routes: clinical=false + education=true -> medi_facts (no clinical intake); clinical=true + education=false -> medi_check; both=true -> medi_combo (independent factual explanation AND clinical assessment). If neither is evident, return both false instead of inventing symptoms. Emergency overrides all.\n"
+              . "Examples of medi_facts: 'Apa penyebab demam?', 'Mengapa tubuh kita berkeringat?', 'Saya ingin tahu apa itu diabetes', 'Apa gejala stroke?', 'Kenapa orang bisa sesak napas?', 'What causes chest pain?', 'Why do we blink?', 'What does insulin do?', 'Can children get asthma?', '¿Qué causa la fiebre?', '糖尿病とは何ですか？', 'ما وظيفة جهاز المناعة؟'. These are NOT reports of symptoms.\n"
+              . "Examples of medi_check: 'Pusing sejak tadi pagi', 'Anak saya demam', 'My stomach hurts', 'I have a fever, what should I do?', 'Kenapa kepala saya sakit sejak kemarin?', 'Can I take this medication given my pregnancy?'. These seek assessment of an actual person, not necessarily an independent factual topic.\n"
+              . "Examples of medi_combo: 'Saya demam sejak kemarin. Apa fungsi parasetamol?', 'I have a dry cough after starting amlodipine; how does amlodipine work?', 'Can I take paracetamol for my headache since this morning?' (explicit medication information plus active complaint).\n"
               . "EMERGENCY RED FLAGS — If ANY of these are detected as CURRENT symptoms of the actual patient (NOT negated, NOT uncertain/hypothetical, and NOT past history of another person), set is_emergency=true IMMEDIATELY:\n"
               . "• Acute chest pain radiating to arm, neck, jaw, or back\n"
               . "• Severe sudden dyspnoea, choking, or respiratory distress\n"
@@ -218,6 +215,7 @@ class MediCoreAiService
                 "User input: \"{$input}\"\n\n"
               . "Analyze intent and return JSON with EXACTLY this structure:\n"
               . '{"classification":"medi_facts|medi_check|medi_combo",'
+              . '"requires_clinical_assessment":false,"requests_general_information":true,'
               . '"confidence_score":0.95,'
               . '"intent_reasoning":"Precise 1-sentence explanation of why this input maps to the selected classification based on ownership and intent.",'
               . '"detected_entities":{"symptoms":[],"medications":[],"medical_concepts":[]},'

@@ -26,6 +26,9 @@ class MediComboTest extends TestCase
                     'message' => [
                         'content' => json_encode([
                             'classification' => 'medi_check',
+                            'requires_clinical_assessment' => true,
+                            'requests_general_information' => false,
+                            'is_emergency' => false,
                             'confidence' => 0.95,
                             'summary_title' => 'Fever and cough screening',
                             'detected_entities' => ['fever', 'cough'],
@@ -57,6 +60,9 @@ class MediComboTest extends TestCase
                     'message' => [
                         'content' => json_encode([
                             'classification' => 'medi_combo',
+                            'requires_clinical_assessment' => true,
+                            'requests_general_information' => true,
+                            'is_emergency' => false,
                             'confidence' => 0.92,
                             'summary_title' => 'Paracetamol & headache screening',
                             'detected_entities' => ['paracetamol', 'headache'],
@@ -118,6 +124,9 @@ class MediComboTest extends TestCase
                     'message' => [
                         'content' => json_encode([
                             'classification' => 'medi_facts',
+                            'requires_clinical_assessment' => false,
+                            'requests_general_information' => true,
+                            'is_emergency' => false,
                             'confidence_score' => 0.97,
                             'summary_title' => 'Paracetamol dosing facts',
                             'intent_reasoning' => 'Educational query without active symptoms.',
@@ -168,6 +177,53 @@ class MediComboTest extends TestCase
             ->assertJsonMissingPath('data.conclusions.clinician_mode.drug_regimen_considerations.0')
             ->assertJsonMissingPath('data.conclusions.patient_mode.self_care_tips.0')
             ->assertJsonStructure(['data' => ['medical_facts_payload', 'conclusions' => ['patient_mode', 'clinician_mode']]]);
+    }
+
+    public function test_general_question_uses_facts_even_when_advisory_label_says_check(): void
+    {
+        Http::fakeSequence()
+            ->push(['choices' => [['message' => ['content' => json_encode([
+                'classification' => 'medi_check',
+                'requires_clinical_assessment' => false,
+                'requests_general_information' => true,
+                'is_emergency' => false,
+                'summary_title' => 'Fungsi sistem imun',
+            ])]]]], 200)
+            ->push(['choices' => [['message' => ['content' => json_encode([
+                'core_explanation' => 'Sistem imun melindungi tubuh.',
+                'key_points' => [],
+            ])]]]], 200)
+            ->push(['choices' => [['message' => ['content' => json_encode([
+                'patient_mode' => [], 'clinician_mode' => [],
+            ])]]]], 200);
+
+        $this->postJson('/medicheck/route', ['input' => 'Saya ingin tahu, apa fungsi sistem imun manusia?', 'lang' => 'id'])
+            ->assertOk()
+            ->assertJsonPath('data.classification', 'medi_facts')
+            ->assertJsonPath('data.ui_route.show_screening_card', false)
+            ->assertJsonPath('data.ui_route.show_fact_card', true);
+    }
+
+    public function test_personal_clinical_request_is_not_demoted_to_facts_by_label(): void
+    {
+        Http::fakeSequence()->push(['choices' => [['message' => ['content' => json_encode([
+            'classification' => 'medi_facts',
+            'requires_clinical_assessment' => true,
+            'requests_general_information' => false,
+            'is_emergency' => false,
+        ])]]]], 200);
+        $this->postJson('/medicheck/route', ['input' => 'Kepala saya sakit sejak kemarin. Apa yang harus saya lakukan?', 'lang' => 'id'])
+            ->assertOk()
+            ->assertJsonPath('data.classification', 'medi_check')
+            ->assertJsonPath('data.ui_route.show_screening_card', true);
+        Http::assertSentCount(1);
+    }
+
+    public function test_invalid_or_ambiguous_route_does_not_start_screening(): void
+    {
+        Http::fakeSequence()->push(['choices' => [['message' => ['content' => '{}']]]], 200);
+        $this->postJson('/medicheck/route', ['input' => 'Apa itu alergi?', 'lang' => 'id'])->assertStatus(503);
+        Http::assertSentCount(1);
     }
 
     public function test_emergency_route_skips_ai_calls_and_returns_emergency_payload(): void
@@ -293,7 +349,10 @@ class MediComboTest extends TestCase
         $this->assertStringContainsString('prefetchNearbyFacilities(', $scriptsHtml);
 
         // Cancel & reset capability across intake loading, medicore combo loading, questions, and concluding phases
-        $this->assertGreaterThanOrEqual(4, substr_count($heroHtml, 'cancelAndReset()'), 'Cancel/Reset must appear in intake loading, medicore panel, questions nav, and concluding card');
+        $this->assertSame(3, substr_count($heroHtml, 'data-cancel-assessment'), 'One cancel control per intake, combo, and shared screening/concluding panel');
+        $screeningPanel = substr($heroHtml, strpos($heroHtml, 'id="screening-panel"'), 2000);
+        $this->assertStringContainsString("phase === 'questions' || phase === 'concluding'", $screeningPanel);
+        $this->assertStringContainsString('data-cancel-assessment', $screeningPanel);
         $this->assertStringContainsString("phase === 'intake' && !screening", $heroHtml);
         $this->assertStringContainsString('mc-progress-indeterminate', $heroHtml);
         $this->assertStringContainsString('facilityPrefetchStatus', $heroHtml);

@@ -1562,8 +1562,6 @@
                 if (this._screeningAbort) {
                     try { this._screeningAbort.abort(); } catch (e) {}
                 }
-                // Pre-load IP/GPS coordinates + nearest facilities while AI classifies
-                this.prefetchNearbyFacilities('all');
                 this.$nextTick(() => {
                     const el = document.getElementById('mc-intake-loading');
                     if (el) {
@@ -1582,7 +1580,7 @@
                 const signal = this._screeningAbort.signal;
 
                 // ── Step 1: Classify intent via MediCore AI ──────────────────────
-                let classification = 'medi_check';
+                let classification = null;
                 try {
                     const routeRes = await fetch('/medicheck/route', {
                         method: 'POST',
@@ -1602,6 +1600,7 @@
                         }),
                         signal,
                     });
+                    if (signal.aborted || this._screeningAbort?.signal !== signal) return;
                     if (routeRes.status === 409) {
                         this.stopProcessingTimer();
                         this.screening = false;
@@ -1625,25 +1624,34 @@
                         }
                         return;
                     }
-                    if (routeRes.ok) {
-                        const routeJson = await routeRes.json();
-                        const routeData = routeJson.data || routeJson;
-                        classification = routeData.classification || 'medi_check';
-                        this.mcData = routeData;
-                        if (routeData.input_analysis) this.inputAnalysis = routeData.input_analysis;
-                        if (routeData.resolved_lang) {
-                            this.conversationLang = routeData.resolved_lang;
-                        }
+                    const routeJson = await routeRes.json().catch(() => ({}));
+                    if (signal.aborted || this._screeningAbort?.signal !== signal) return;
+                    const routeData = routeJson.data || routeJson;
+                    if (routeData.resolved_lang) this.conversationLang = routeData.resolved_lang;
+                    if (!routeRes.ok || routeJson.success === false || !['medi_facts', 'medi_check', 'medi_combo', 'emergency_alert'].includes(routeData.classification)) {
+                        this.error = this.requestError(routeJson, routeRes.ok ? 503 : routeRes.status, 'route');
+                        this.stopProcessingTimer();
+                        this.screening = false;
+                        this.screeningStageText = '';
+                        return;
                     }
+                    classification = routeData.classification;
+                    this.mcData = routeData;
+                    if (routeData.input_analysis) this.inputAnalysis = routeData.input_analysis;
                 } catch (e) {
-                    if (e.name === 'AbortError' || signal.aborted) return; // user cancelled: silent exit
-                    classification = 'medi_check';
+                    if (e.name === 'AbortError' || signal.aborted) return;
+                    this.error = this.requestError({}, 0, 'route');
                     this.mcData = null;
+                    this.stopProcessingTimer();
+                    this.screening = false;
+                    this.screeningStageText = '';
+                    return;
                 }
                 if (signal.aborted) return;
 
                 // ── Step 2: Route based on classification ────────────────────────
                 if (classification === 'emergency_alert') {
+                    this.prefetchNearbyFacilities('all');
                     this.preEmergencyState = { phase: 'intake', currentQ: 0 };
                     this.stopProcessingTimer();
                     this.journeyKind = 'emergency';
@@ -1710,6 +1718,7 @@
                 }
 
                 // ── Step 3: medi_check OR medi_combo → run adaptive screening questions ─
+                this.prefetchNearbyFacilities('all');
                 this.screeningStep = 1;
                 this.screeningStageText = window.PharmasisI18n
                     ? window.PharmasisI18n.t('voice_preparing_questions', 'Preparing clinical questions...')
@@ -1733,8 +1742,10 @@
                         }),
                         signal,
                     });
+                    if (signal.aborted || this._screeningAbort?.signal !== signal) return;
                     if (res.status === 409) return;
                     const data = await res.json().catch(() => ({}));
+                    if (signal.aborted || this._screeningAbort?.signal !== signal) return;
                     if (data.resolved_lang) {
                         this.conversationLang = data.resolved_lang;
                     }
@@ -1768,11 +1779,13 @@
                     this.error = this.requestError({}, 0, 'screen');
                     if (classification !== 'medi_combo') this.phase = 'intake';
                 } finally {
-                    this._screeningAbort = null;
-                    this.stopProcessingTimer();
-                    this.screening = false;
-                    this.screeningStageText = '';
-                    this.screeningStep = 0;
+                    if (this._screeningAbort?.signal === signal) {
+                        this._screeningAbort = null;
+                        this.stopProcessingTimer();
+                        this.screening = false;
+                        this.screeningStageText = '';
+                        this.screeningStep = 0;
+                    }
                 }
             },
 
@@ -1879,51 +1892,17 @@
 
             /* Cancel any active screening cycle (loading, questions, concluding) and reset to clean intake */
             cancelAndReset() {
-                this.clearReportErrors();
-                this.abortInflightRequests();
-                this.cancelKiosk();
-                this.stopProcessingTimer();
-                this.screening = false;
-                this.transcribing = false;
-                this.analyzing = false;
-                this.replanning = false;
-                this.perspectiveSwitching = false;
-                this.screeningStageText = '';
-                this.screeningStep = 0;
-                this.phase = 'intake';
-                this.questions = [];
-                this.answers = {};
-                this.currentQ = 0;
-                this.mcData = null;
-                this.factsData = null;
-                this.factsBriefOpen = false;
-                this.journeyKind = 'check';
-                this.conversationLang = null;
-                this.mcShowClinician = false;
-                this.preEmergencyState = null;
-                this.perspectiveCache = { patient: null, doctor: null };
-                this.result = null;
-                this.conclusion = null;
-                this.error = '';
-                this.lastRetryFn = null;
-                this.prefetchedFacilities = null;
-                this._facilityPrefetchPromise = null;
-                this._facilityPrefetchGeneration++;
-                this._facilityGpsAttempted = false;
+                const editablePrompt = this.symptoms || this.firstPrompt || '';
+                this.startFreshAssessment();
+                this.adaptive = false;
                 this.completedSteps = [];
                 this.currentStep = 0;
-                this.stageSummary = null;
-                this.inputAnalysis = null;
-                this.knownFacts = {};
-                this.role = this.perspective || 'patient';
-                this.voiceReviewPending = false;
-                this.voicePreview = null;
-                sessionStorage.removeItem('medicheckActiveDraft');
+                this.voiceRawTranscript = '';
+                this.symptoms = editablePrompt;
                 this.persistDraft();
-                this.pushNavState('intake', 0);
                 this.$nextTick(() => {
                     this.autoResizeTextarea?.();
-                    this.scrollToEl('ceksehat-section', 'smooth');
+                    this.$refs?.symptomTextarea?.focus({preventScroll:true});
                 });
             },
 
@@ -2115,7 +2094,7 @@
                     if (e.name === 'AbortError' || replanSignal.aborted) return false;
                     this.error = this.requestError({}, 0, 'replan');
                 } finally {
-                    this._replanAbort = null;
+                    if (this._replanAbort?.signal === replanSignal) this._replanAbort = null;
                 }
                 return true;
             },
@@ -2318,11 +2297,13 @@
                         body: JSON.stringify(bodyObj),
                         signal: concludeSignal,
                     });
+                    if (concludeSignal.aborted || this._concludeAbort?.signal !== concludeSignal) return;
                     if (res.status === 409) {
                         this.stopProcessingTimer();
                         return;
                     }
                     const data = await res.json().catch(() => ({}));
+                    if (concludeSignal.aborted || this._concludeAbort?.signal !== concludeSignal) return;
                     this.stopProcessingTimer();
 
                     if (data.data?.conclusion?.triage?.category === 'emergency') {
@@ -2356,15 +2337,17 @@
                         this.$nextTick(() => setTimeout(() => this.scrollToResult('smooth'), 120));
                     }
                 } catch (e) {
-                    if (e.name === 'AbortError') return; // user cancelled: silent exit
+                    if (e.name === 'AbortError' || concludeSignal.aborted) return; // user cancelled: silent exit
                     this.stopProcessingTimer();
                     this.error = this.requestError({}, 0, 'conclude');
                     this.phase = 'questions';
                     this.persistDraft();
                 } finally {
-                    this._concludeAbort = null;
-                    this.stopProcessingTimer();
-                    this.analyzing = false;
+                    if (this._concludeAbort?.signal === concludeSignal) {
+                        this._concludeAbort = null;
+                        this.stopProcessingTimer();
+                        this.analyzing = false;
+                    }
                 }
             },
 

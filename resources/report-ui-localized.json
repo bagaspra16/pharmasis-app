@@ -1,5 +1,6 @@
 {
   "en": {
+    "assessment_cancel_session": "Cancel session",
     "report_document_notice": "AI-assisted screening summary for educational purposes, not a diagnosis, prescription, treatment plan, or validated medical record. Information may be incomplete or incorrect. Confirm it with a licensed healthcare professional before acting.",
     "report_clinician_notice": "Professional review is required. This AI-generated preliminary information is not a validated medical record. Verify findings, drug selection, dosage, allergies and contraindications independently before acting.",
     "report_generated_label": "AI-assisted pre-consultation summary",
@@ -142,6 +143,7 @@
     "facts_share_platform_status": "Download started. Attach the PNG in {platform}."
   },
   "id": {
+    "assessment_cancel_session": "Batalkan sesi",
     "report_document_notice": "Ringkasan skrining berbantuan AI untuk tujuan edukasi, bukan diagnosis, resep, rencana pengobatan, atau rekam medis tervalidasi. Informasi mungkin tidak lengkap atau keliru. Konfirmasikan dengan tenaga kesehatan berlisensi sebelum bertindak.",
     "report_clinician_notice": "Perlu tinjauan tenaga kesehatan. Informasi awal hasil AI bukan rekam medis tervalidasi. Verifikasi temuan, pemilihan obat, dosis, alergi, dan kontraindikasi secara independen sebelum bertindak.",
     "report_generated_label": "Ringkasan pra-konsultasi berbantuan AI",
@@ -284,6 +286,7 @@
     "facts_share_platform_status": "Unduhan dimulai. Lampirkan gambar PNG di {platform}."
   },
   "ja": {
+    "assessment_cancel_session": "セッションをキャンセル",
     "report_document_notice": "AIを活用した教育目的のスクリーニング要約であり、診断、処方、治療計画、検証済みの診療記録ではありません。情報には不足や誤りがあり得ます。行動する前に、有資格の医療専門家に確認してください。",
     "report_clinician_notice": "医療専門家による確認が必要です。AI生成の予備情報は検証済みの診療記録ではありません。行動する前に、所見、薬剤選択、用量、アレルギー、禁忌を独立して確認してください。",
     "report_generated_label": "AIを活用した診察前の要約",
@@ -426,6 +429,7 @@
     "facts_share_platform_status": "ダウンロードを開始しました。{platform} でPNG画像を添付してください。"
   },
   "es": {
+    "assessment_cancel_session": "Cancelar sesión",
     "report_document_notice": "Resumen educativo de cribado asistido por IA, no un diagnóstico, una receta, un plan de tratamiento ni una historia clínica validada. La información puede ser incompleta o incorrecta. Confírmala con un profesional sanitario habilitado antes de actuar.",
     "report_clinician_notice": "Se requiere revisión profesional. Esta información preliminar generada por IA no es una historia clínica validada. Verifica de forma independiente los hallazgos, la elección de medicamentos, las dosis, las alergias y las contraindicaciones antes de actuar.",
     "report_generated_label": "Resumen previo a la consulta asistido por IA",
@@ -568,6 +572,7 @@
     "facts_share_platform_status": "Descarga iniciada. Adjunta el PNG en {platform}."
   },
   "zh": {
+    "assessment_cancel_session": "取消会话",
     "report_document_notice": "此人工智能辅助筛查摘要仅供健康教育，不是诊断、处方、治疗方案或经验证的病历。信息可能不完整或有误。采取行动前，请向具有执业资质的医疗专业人员核实。",
     "report_clinician_notice": "须经医疗专业人员审核。人工智能生成的初步信息并非经过验证的病历。采取行动前，请独立核实相关发现、用药选择、剂量、过敏史及禁忌证。",
     "report_generated_label": "人工智能辅助的就诊前摘要",
@@ -710,6 +715,7 @@
     "facts_share_platform_status": "已开始下载。请在 {platform} 中添加 PNG 图片。"
   },
   "ar": {
+    "assessment_cancel_session": "إلغاء الجلسة",
     "report_document_notice": "ملخص فحص أولي بمساعدة الذكاء الاصطناعي لأغراض التثقيف، وليس تشخيصاً أو وصفة طبية أو خطة علاج أو سجلاً طبياً معتمداً. قد تكون المعلومات ناقصة أو غير صحيحة. تحقق منها مع مختص رعاية صحية مرخص قبل اتخاذ أي إجراء.",
     "report_clinician_notice": "يلزم تقييم مهني. المعلومات الأولية التي أنشأها الذكاء الاصطناعي ليست سجلاً طبياً معتمداً. تحقق بصورة مستقلة من النتائج واختيار الدواء والجرعات والحساسية وموانع الاستعمال قبل اتخاذ أي إجراء.",
     "report_generated_label": "ملخص ما قبل الاستشارة بمساعدة الذكاء الاصطناعي",
@@ -852,6 +858,7 @@
     "facts_share_platform_status": "بدأ التنزيل. أرفق صورة PNG في {platform}."
   },
   "fr": {
+    "assessment_cancel_session": "Annuler la session",
     "report_document_notice": "Synthèse de dépistage assistée par IA à visée éducative, et non un diagnostic, une ordonnance, un plan de traitement ou un dossier médical validé. Les informations peuvent être incomplètes ou erronées. Confirmez-les auprès d’un professionnel de santé habilité avant d’agir.",
     "report_clinician_notice": "Une revue professionnelle est nécessaire. Ces informations préliminaires générées par l’IA ne constituent pas un dossier médical validé. Vérifiez indépendamment les éléments cliniques, le choix des médicaments, les doses, les allergies et les contre-indications avant d’agir.",
     "report_generated_label": "Synthèse avant consultation assistée par IA",
@@ -994,6 +1001,7 @@
     "facts_share_platform_status": "Téléchargement lancé. Joignez le PNG dans {platform}."
   },
   "de": {
+    "assessment_cancel_session": "Sitzung abbrechen",
     "report_document_notice": "KI-gestützte Zusammenfassung einer orientierenden Abklärung zu Informationszwecken, keine Diagnose, Verordnung, Behandlungsplanung oder validierte Patientenakte. Die Angaben können unvollständig oder fehlerhaft sein. Lassen Sie sie vor weiteren Schritten durch eine zugelassene medizinische Fachperson bestätigen.",
     "report_clinician_notice": "Eine fachliche Prüfung ist erforderlich. Die KI-generierten vorläufigen Informationen sind keine validierte Patientenakte. Befunde, Arzneimittelauswahl, Dosierung, Allergien und Kontraindikationen müssen vor weiteren Schritten unabhängig überprüft werden.",
     "report_generated_label": "KI-gestützte Zusammenfassung zur Konsultationsvorbereitung",
@@ -1136,6 +1144,7 @@
     "facts_share_platform_status": "Download gestartet. Fügen Sie die PNG-Datei in {platform} an."
   },
   "ko": {
+    "assessment_cancel_session": "세션 취소",
     "report_document_notice": "교육용 AI 지원 사전 선별 평가 요약이며 진단, 처방, 치료 계획 또는 검증된 의무기록이 아닙니다. 정보가 불완전하거나 부정확할 수 있습니다. 조치를 취하기 전에 면허를 가진 의료 전문가에게 확인하세요.",
     "report_clinician_notice": "의료 전문가의 검토가 필요합니다. AI가 생성한 예비 정보는 검증된 의무기록이 아닙니다. 조치를 취하기 전에 소견, 약물 선택, 용량, 알레르기 및 금기 사항을 독립적으로 확인하세요.",
     "report_generated_label": "AI 지원 진료 전 요약",
@@ -1278,6 +1287,7 @@
     "facts_share_platform_status": "다운로드를 시작했습니다. {platform}에 PNG 이미지를 첨부하세요."
   },
   "pt": {
+    "assessment_cancel_session": "Cancelar sessão",
     "report_document_notice": "Resumo de triagem com auxílio de IA para fins educativos, não um diagnóstico, uma receita, um plano de tratamento ou um prontuário validado. As informações podem estar incompletas ou incorretas. Confirme-as com um profissional de saúde habilitado antes de agir.",
     "report_clinician_notice": "É necessária avaliação profissional. Estas informações preliminares geradas por IA não constituem prontuário médico validado. Verifique de forma independente os achados, a seleção dos medicamentos, as doses, as alergias e as contraindicações antes de agir.",
     "report_generated_label": "Resumo pré-consulta com auxílio de IA",
@@ -1420,6 +1430,7 @@
     "facts_share_platform_status": "Transferência iniciada. Anexe o PNG em {platform}."
   },
   "ru": {
+    "assessment_cancel_session": "Отменить сеанс",
     "report_document_notice": "Сводка предварительного скрининга с помощью ИИ в образовательных целях, а не диагноз, рецепт, план лечения или валидированная медицинская карта. Информация может быть неполной или ошибочной. Перед любыми действиями уточните её у лицензированного медицинского специалиста.",
     "report_clinician_notice": "Требуется профессиональная проверка. Предварительная информация, созданная ИИ, не является валидированной медицинской картой. Перед действиями необходимо независимо проверить выводы, выбор лекарств, дозировки, аллергии и противопоказания.",
     "report_generated_label": "Сводка для подготовки к консультации с помощью ИИ",

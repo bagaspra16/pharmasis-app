@@ -35,7 +35,9 @@ function setup() {
         geolocation: { getCurrentPosition(ok,fail,options) { calls.push(['GPS', options]); ok({coords:{latitude:0.12345,longitude:10.12345,accuracy:20}}); } },
     };
     let response = {ok:false,json:async()=>({error:'mock failure'})};
+    const storage = {getItem:()=>null,setItem(){},removeItem(){}};
     const context = vm.createContext({
+        localStorage:storage,sessionStorage:storage,
         window:mockWindow,navigator,document:{addEventListener(){},querySelector(){return {content:'synthetic'};}},
         setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},URL,URLSearchParams,AbortController,FormData,
         fetch: async (url,opts) => {
@@ -48,7 +50,10 @@ function setup() {
     vm.runInContext(js,context);
     const model = vm.runInContext('mediCheckHeroId()',context);
     model.phase = 'result';
+    model.$refs = {};
     model.persistDraft = () => {};
+    model.pushNavState = () => {};
+    model.scheduleKiosk = () => {};
     model.$nextTick = async () => {};
     model.cancelKiosk = () => {};
     model.autoResizeTextarea = () => {};
@@ -535,3 +540,75 @@ if (process.env.MEDICHECK_PDF_FIXTURES) {
         fs.writeFileSync(path.join(dir,name+'.html'),html);
     }
 }
+
+test('intent route failures and invalid classifications never silently start screening', async () => {
+    for (const response of [
+        {ok:false,status:503,json:async()=>({error:'AI service is temporarily unavailable'})},
+        {ok:true,status:200,json:async()=>({success:true,data:{classification:'error'}})},
+        {ok:true,status:200,json:async()=>({success:true,data:{}})},
+    ]) {
+        const {model,calls,setResponse}=setup();
+        model.phase='intake'; model.symptoms='Apa fungsi sistem imun manusia?';
+        model.prefetchNearbyFacilities=()=>{throw new Error('Location should not be requested for unresolved intent');};
+        setResponse(response);
+        await model.startScreening();
+        assert.equal(model.phase,'intake');
+        assert.equal(model.screening,false);
+        assert.ok(model.error);
+        assert.ok(calls.some(([url])=>url==='/medicheck/route'));
+        assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
+    }
+});
+
+test('MediFacts result goes directly to report without clinical intake or location prefetch', async () => {
+    const {model,calls,setResponse}=setup();
+    model.phase='intake'; model.symptoms='Apa fungsi sistem imun manusia?';
+    model.pushNavState=()=>{}; model.scheduleKiosk=()=>{}; model.scrollToResult=()=>{};
+    model.prefetchNearbyFacilities=()=>{throw new Error('Facts should not acquire location');};
+    setResponse({ok:true,status:200,json:async()=>({success:true,data:{
+        classification:'medi_facts',resolved_lang:'id',medical_facts_payload:{core_explanation:'Sistem imun melindungi tubuh.'}
+    }})});
+    await model.startScreening();
+    assert.equal(model.phase,'result');
+    assert.equal(model.dossierClassification,'medi_facts');
+    assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
+});
+
+test('cancel session leaves editable input, resets clinical context and aborts old requests', () => {
+    const {model}=setup();
+    for (const phase of ['intake','medicore','questions','concluding']) {
+        model.phase=phase; model.symptoms='Original fictional prompt'; model.firstPrompt=model.symptoms;
+        model.questions=[{id:'q1'}]; model.answers={q1:{chips:['test'],text:''}};
+        model.patientContext.age='adult'; model.screening=true; model.analyzing=true;
+        const ctrl = new AbortController(); model._screeningAbort=ctrl;
+        model.cancelAndReset();
+        assert.equal(model.phase,'intake');
+        assert.equal(model.symptoms,'Original fictional prompt');
+        assert.equal(model.questions.length,0);
+        assert.equal(Object.keys(model.answers).length,0);
+        assert.equal(model.patientContext.age,'');
+        assert.equal(model.screening,false);
+        assert.equal(model.analyzing,false);
+        assert.equal(ctrl.signal.aborted,true);
+        assert.equal(model.result,null);
+    }
+    const html=read('resources/views/partials/hero-medicheck-id.blade.php');
+    assert.equal((html.match(/data-cancel-assessment/g)||[]).length,3);
+    assert.ok(html.includes('text-red-700 transition-colors hover:bg-red-100'));
+    for (const locale of Object.keys(translations)) assert.ok(translations[locale].assessment_cancel_session,locale);
+});
+
+test('cancel while route response is pending ignores the late response even if fetch resolves', async () => {
+    const {model,calls,setResponse}=setup();
+    model.phase='intake'; model.symptoms='Pertanyaan edukasi';
+    let finish;
+    setResponse({ok:true,status:200,json:()=>new Promise(resolve=>{finish=resolve;})});
+    const pending=model.startScreening();
+    while (!finish) await Promise.resolve();
+    model.cancelAndReset();
+    finish({success:true,data:{classification:'medi_check',resolved_lang:'id'}});
+    await pending;
+    assert.equal(model.phase,'intake');
+    assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
+    assert.equal(model.mcData,null);
+});
