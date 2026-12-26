@@ -93,14 +93,14 @@ class MediCoreAiService
             }
 
             // Phase 2: Branch-specific factual knowledge processing (medi_facts & medi_combo)
-            $cacheKey = 'medicore_facts_v3_' . md5($input . '_' . $resolvedLang) . ($this->quality->isActive() ? '_q1' : '');
+            $cacheKey = 'medicore_facts_v5_' . md5($input . '_' . $resolvedLang) . ($this->quality->isActive() ? '_q1' : '');
 
             if ($classification === 'medi_facts' && Cache::has($cacheKey)) {
                 return Cache::get($cacheKey);
             }
 
             // Sources are retrieved first so the factual answer can be written from them.
-            $grounding = $this->evidence->ground($input);
+            $grounding = $this->evidence->ground($input, generalEducation: $classification === 'medi_facts');
             $grounded  = trim($langInstr . "\n\n" . $grounding['block'] . "\n\n" . $this->quality->rules());
 
             // Both medi_facts and medi_combo need grounded educational facts + dual-mode reference brief.
@@ -108,6 +108,20 @@ class MediCoreAiService
             // by /medicheck/screen and /medicheck/conclude (never generated twice here).
             $factsPayload = $this->generateFactsPayload($input, $grounded);
             $conclusions  = $this->generateFactsConclusions($input, $grounded);
+            $guard = new \App\Services\Quality\MedicationAdviceGuard();
+            [$factsPayload, $withheldFacts] = $guard->apply($factsPayload, 'patient');
+            [$patient, $withheldPatient] = $guard->apply(is_array($conclusions['patient_mode'] ?? null) ? $conclusions['patient_mode'] : [], 'patient');
+            [$clinical, $withheldClinical] = $guard->apply(is_array($conclusions['clinician_mode'] ?? null) ? $conclusions['clinician_mode'] : [], 'doctor');
+            $conclusions['patient_mode'] = $patient;
+            $conclusions['clinician_mode'] = $clinical;
+            $withheld = $withheldFacts + $withheldPatient + $withheldClinical;
+            // Server owns the educational notice; never display a generic
+            // model-generated prescription disclaimer on an unrelated topic.
+            unset($factsPayload['disclaimer']);
+            if ($withheld > 0) {
+                $factsPayload['medication_safety'] = ['withheld'=>$withheld,'notice'=>trans('report.medication_notice', [], $resolvedLang)];
+            }
+
 
             $report = null;
             if ($this->quality->isActive()) {
@@ -222,17 +236,16 @@ class MediCoreAiService
     {
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
-                "You are a clinical pharmacologist & medical reference editor. Answer directly with crisp, evidence-grounded "
-              . "facts. NEVER write chatbot filler ('Great question!', 'It is always important to...', vague repetition). "
-              . "Choose 3 concise `key_points` headings that fit the exact clinical question (e.g. for medications: "
-              . "Pharmacology & Mechanism, Dosing & Administration Context, Contraindications & Safety Monitoring; for "
-              . "conditions/labs: Pathophysiology, Etiologies & Differential Context, Clinical Interpretation). "
+                "You are a clinical pharmacologist & medical reference editor. Answer the exact question first in clear, concise, everyday language, "
+              . "then provide one to four genuinely relevant facts with short descriptive headings. Do not add unrelated points to fill a quota. "
+              . "Explain essential medical terminology simply, distinguish established knowledge from uncertainty, and avoid repetition, sensationalism, or clinical claims unsupported by provided sources. "
+              . "Never give a personalized diagnosis, medication choice, administration, dosage, or treatment regimen. Mention safety context only as relevant. "
               . "Do not invent citations or URLs. CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
             ],
             ['role' => 'user', 'content' =>
                 "Medical question: \"{$input}\"\n\n"
               . "Return JSON:\n"
-              . '{"core_explanation":"Direct, authoritative 2-3 sentence clinical answer",'
+              . '{"core_explanation":"Direct 1-2 short sentences answering the exact question in plain language, concise enough for a social preview (around 220 characters when possible; never omit important safety context)",'
               . '"key_points":['
               .   '{"heading":"Context-appropriate clinical heading 1","content":"concise clinical point"},'
               .   '{"heading":"Context-appropriate clinical heading 2","content":"concise clinical point"},'
@@ -251,8 +264,9 @@ class MediCoreAiService
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
                 "You are MediCore AI generating clinical dual-mode reference briefs. Avoid chatty openings or filler; "
-              . "present actionable clinical substance cleanly for both patients (plain, objective terms) and clinicians "
-              . "(pathophysiology, workup, pharmacotherapy nuances). CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
+              . "present only genuinely relevant supplemental information for patients (plain, objective terms) and clinicians "
+              . "(technical context when relevant). Do not repeat the core answer or invent a clinical scenario, differential, workup or regimen for a general factual question. "
+              . "Leave irrelevant fields empty. Never prescribe or give individualized medication instructions. CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
             ],
             ['role' => 'user', 'content' =>
                 "Medical question: \"{$input}\"\n\n"

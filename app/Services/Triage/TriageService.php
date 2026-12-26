@@ -268,6 +268,11 @@ class TriageService
     {
         $l = $this->labels($lang);
         $locale = $this->locale($lang);
+        // Presentation is localized independently from EN/ID clinical rules.
+        $translated = trans('triage-report', [], $lang);
+        if (is_array($translated)) {
+            $l = array_replace($l, $translated);
+        }
         $category = $result['category'];
         $findings = $this->engine->ruleset()['findings'];
         [$number, $country] = $this->emergencyNumber();
@@ -295,7 +300,7 @@ class TriageService
             'meaning' => $l['meaning'][$category],
             'next_steps' => array_merge($category === 'emergency' ? [$call] : [], $l['next'][$category]),
             'reasons' => $withReasons ? array_values(array_map(
-                fn($id) => $findings[$id]['label'][$locale],
+                fn($id) => $l['findings'][$id] ?? $findings[$id]['label'][$locale],
                 array_unique($reasonIds)
             )) : [],
             'missing' => array_values(array_map(fn($m) => $l['missing'][$m] ?? $m, $result['missing'])),
@@ -303,6 +308,7 @@ class TriageService
             'sources' => array_map(fn($url, $title) => compact('url', 'title'), array_keys($sources), array_values($sources)),
             'rule_ids' => $withReasons ? array_column($result['rules'], 'id') : [],
             'number' => $number,
+            'number_country' => $country,
             'ruleset' => $result['ruleset_version'] . ' ' . $result['ruleset_hash'],
             'reviewed' => $this->engine->isApproved(),
             'labels' => array_intersect_key($l, array_flip(['heading', 'not_diagnosis', 'why', 'steps', 'unknown', 'basis', 'unreviewed', 'call_button'])),

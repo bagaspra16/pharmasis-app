@@ -16,7 +16,7 @@
         };
 
         return {
-            lang: language(),
+            lang: language(), fixedReportLocale: false,
             mode: initialMode || 'full',
             category: preset || 'all',
             radius: {{ (int) config('facilities.default_radius_km') }},
@@ -28,7 +28,7 @@
             knownNumber: null, fallbackNumber: @js(config('triage.default_emergency_number')), numberCountry: null,
 
             init() {
-                window.addEventListener('pharmasis:languageChanged', () => this.lang = language());
+                window.addEventListener('pharmasis:languageChanged', () => { if (!this.fixedReportLocale) this.lang = language(); });
             },
             get l() { return dictionaries[this.lang]; },
             get number() { return this.knownNumber || this.fallbackNumber; },
@@ -62,8 +62,8 @@
             /**
              * Automatically resolves location right on open:
              * 1. Hydrate immediately from background prefetch started during AI processing (0ms wait when ready).
-             * 2. Else if device GPS permission is already granted -> high-accuracy GPS immediately.
-             * 3. Otherwise -> immediate multi-provider IP locate + search + photos.
+             * 2. In a MediCheck report, attempt high-accuracy GPS with browser consent.
+             * 3. If unavailable/declined, use the same-origin approximate IP lookup.
              */
             async autoStart() {
                 if (this.autoStarted) return;
@@ -98,14 +98,16 @@
                     return;
                 }
 
-                if (navigator.permissions && navigator.permissions.query && window.isSecureContext && navigator.geolocation) {
+                if (window.isSecureContext && navigator.geolocation) {
+                    let permission = null;
                     try {
-                        const perm = await navigator.permissions.query({ name: 'geolocation' });
-                        if (perm.state === 'granted') {
-                            this.useMyLocation(true);
-                            return;
-                        }
+                        permission = navigator.permissions?.query
+                            ? (await navigator.permissions.query({ name: 'geolocation' })).state : null;
                     } catch (e) {}
+                    if (permission === 'granted' || (this.mode === 'medicore' && permission !== 'denied')) {
+                        this.useMyLocation(true);
+                        return;
+                    }
                 }
 
                 await this.locateByIp(false);
@@ -135,7 +137,7 @@
                             country: '',
                             source: 'gps',
                             accuracy_m: metres > 0 && metres <= 1000 ? metres : null,
-                            rough: metres > 1000 ? 'device' : null,
+                            rough: metres > 1000 || !metres ? 'device' : null,
                             km: Math.max(1, Math.round(metres / 1000)),
                         };
                         if (typeof this.resolveEmergencyNetwork === 'function') this.resolveEmergencyNetwork();
@@ -149,7 +151,7 @@
                             this.error = 'denied';
                         }
                     },
-                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
                 );
             },
 
@@ -169,14 +171,14 @@
                     const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 
                     // If server only saw a private/internal proxy IP on a remote host, verify visitor's own public IP in browser.
-                    if ((!loc || loc.ip_is_private) && !isLocalHost) {
+                    if (this.mode !== 'medicore' && (!loc || loc.ip_is_private) && !isLocalHost) {
                         const browserLoc = await this.browserPublicIpLookup();
                         if (browserLoc) {
                             loc = browserLoc;
                         }
                     }
 
-                    if (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon))) {
+                    if (loc && !loc.ip_is_private && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon))) {
                         this.point = {
                             lat: Number(loc.lat).toFixed(4),
                             lon: Number(loc.lon).toFixed(4),
@@ -198,7 +200,7 @@
                     // Fail cleanly into manual fallback if auto-locate couldn't reach endpoint.
                 }
                 this.locating = false;
-                if (explicitClick && !this.point) {
+                if ((explicitClick || this.mode === 'medicore') && !this.point) {
                     this.error = 'unavailable';
                 }
             },

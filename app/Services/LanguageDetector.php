@@ -76,32 +76,33 @@ class LanguageDetector
                 'yesterday', 'today', 'morning', 'doctor', 'symptoms', 'rash', 'swelling',
             ]);
 
-            if ($idHits > 0 && $idHits >= $enHits) {
-                return 'id';
-            }
-            if ($enHits > 0 && $enHits > $idHits) {
-                return 'en';
-            }
+            // Evaluate all Latin-script languages together. Common words ('a', 'di',
+            // 'doctor') cannot override stronger evidence from the actual complaint.
+            $esHits = self::countHits($padded, ['tengo', 'dolor', 'duele', 'fiebre', 'desde', 'que', 'qué', 'como', 'para', 'con', 'cabeza', 'garganta', 'estómago', 'dosis', 'medicamento', 'ayer', 'me', 'siento', 'tos', 'náuseas']);
+            $frHits = self::countHits($padded, ['douleur', 'douleurs', 'fièvre', 'toux', 'depuis', 'avec', 'pour', 'tête', 'gorge', 'médicament', 'quels', 'comment', 'mal', 'hier', 'nausées', 'suis', 'ressens', 'ventre']);
+            $deHits = self::countHits($padded, ['ich', 'habe', 'schmerzen', 'fieber', 'husten', 'seit', 'kopfschmerzen', 'halsschmerzen', 'medikament', 'warum', 'wie', 'gestern', 'übelkeit', 'bauch', 'fühle']);
+            $ptHits = self::countHits($padded, ['estou', 'tenho', 'febre', 'tosse', 'cabeça', 'garganta', 'desde', 'remédio', 'posso', 'qual', 'dor', 'ontem', 'náuseas', 'sentindo', 'sinto', 'barriga']);
 
-            // 3. Distinctive Latin-script languages
-            $esHits = self::countHits($padded, ['tengo', 'dolor', 'fiebre', 'desde', 'qué', 'como', 'para', 'con', 'cabeza', 'garganta', 'estómago', 'dosis', 'medicamento']);
-            if ($esHits >= 2 || preg_match('/[ñ¿¡]/u', $trimmed)) {
-                return 'es';
-            }
+            // Distinctive orthography is strong evidence, not an unconditional override.
+            $esHits += preg_match('/[ñ¿¡]/u', mb_strtolower($trimmed)) ? 2 : 0;
+            $frHits += preg_match("/\\bj['’]ai\\b/iu", $trimmed) ? 3 : 0;
+            $deHits += preg_match('/[ßäöü]/u', mb_strtolower($trimmed)) ? 2 : 0;
+            $ptHits += preg_match('/[ãõç]/u', mb_strtolower($trimmed)) ? 2 : 0;
 
-            $frHits = self::countHits($padded, ['jai', 'douleur', 'fièvre', 'toux', 'depuis', 'avec', 'pour', 'tête', 'gorge', 'médicament', 'quels', 'comment']);
-            if ($frHits >= 2 || str_contains(mb_strtolower($trimmed), "j'ai")) {
-                return 'fr';
-            }
-
-            $deHits = self::countHits($padded, ['ich', 'habe', 'schmerzen', 'fieber', 'husten', 'seit', 'kopfschmerzen', 'halsschmerzen', 'medikament', 'warum', 'wie']);
-            if ($deHits >= 2 || preg_match('/[ßäöü]/u', mb_strtolower($trimmed))) {
-                return 'de';
-            }
-
-            $ptHits = self::countHits($padded, ['estou', 'tenho', 'febre', 'tosse', 'cabeça', 'garganta', 'desde', 'remédio', 'posso', 'qual']);
-            if ($ptHits >= 2 || preg_match('/[ãõç]/u', mb_strtolower($trimmed))) {
-                return 'pt';
+            $scores = ['id' => $idHits, 'en' => $enHits, 'es' => $esHits, 'fr' => $frHits, 'de' => $deHits, 'pt' => $ptHits];
+            arsort($scores, SORT_NUMERIC);
+            $best = array_key_first($scores);
+            $topScore = $scores[$best];
+            if ($topScore > 0) {
+                $leaders = array_keys(array_filter($scores, fn($score) => $score === $topScore));
+                $fallback = strtolower(trim($uiLang ?? ''));
+                if (count($leaders) > 1 && in_array($fallback, $leaders, true)) {
+                    return $fallback;
+                }
+                // Do not infer a non-English/Indonesian language from one shared word.
+                if ($topScore >= 2 || in_array($best, ['en', 'id'], true)) {
+                    return $best;
+                }
             }
         }
 

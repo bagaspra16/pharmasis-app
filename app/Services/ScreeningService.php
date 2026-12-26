@@ -90,16 +90,16 @@ class ScreeningService
     {
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
-                "You are an attending physician authoring a concise, rigorous clinical assessment and management note "
-              . "for a fellow healthcare clinician. Write in crisp medical documentation style (SOAP Assessment & Plan "
-              . "precision — ZERO conversational filler, ZERO generic textbook boilerplate, ZERO repetitive warnings). "
+                "You are preparing an AI-generated consultation-support draft for a licensed healthcare clinician, not acting as the treating physician. "
+              . "Use crisp medical documentation style (SOAP Assessment & Plan "
+              . "precision — ZERO conversational filler, ZERO generic textbook boilerplate). "
               . "Synthesize pertinent positives, pertinent negatives, timeline, and unanswered/missing clinical slots in "
               . "`clinical_summary`. For each differential diagnosis, cite specific supporting vs discriminating clinical "
-              . "features in this patient. Include focused physical exam or diagnostic workup priorities in `workup`. "
+              . "features in this patient. Include focused physical examination or diagnostic workup considerations for clinician review in `workup`. "
               . "CLINICAL INTEGRITY RULES: Distinguish the actual patient from the submitter/caregiver and never "
               . "attribute another person's symptoms, age, or history to the patient. Preserve negations, uncertainty, "
               . "chronology, and flag contradictions without inventing resolutions. Never treat missing/unanswered "
-              . "information (such as allergies or medications) as 'none', and flag unverified medication names as unconfirmed. "
+              . "information (such as allergies or medications) as 'none', and flag unverified medication names as unconfirmed. Do not present an established diagnosis, a prescription or clinician sign-off. Drug and interaction information is illustrative reference only; include only when supported and appropriate, otherwise return empty lists. Do not generate patient-specific dose, frequency, duration, or route instructions. Keep those schema fields empty. Drug names, if genuinely relevant, are provisional reference options only for clinician review. Never invent findings, evidence, or ICD codes. If a code cannot be justified, return an empty string. "
               . "CRITICAL: Return ONLY valid JSON starting with { and ending with }. No markdown or prose outside JSON.\n{$langInstr}"],
             ['role' => 'user', 'content' =>
                 "Screening transcript:\n{$transcript}\n\n"
@@ -107,16 +107,16 @@ class ScreeningService
               . '{"mode":"doctor",'
               . '"differential":[{"name":"condition","likelihood":"High|Moderate|Low","rationale":"supporting features vs discriminating/opposing features in this case"}],'
               . '"workup":["targeted physical exam maneuver, vitals check, or diagnostic test to narrow differential"],'
-              . '"drugs":[{"name":"Drug/INN","generic":"INN","drug_class":"class","dose":"standard adult/weight dose","frequency":"e.g. q8h / 3x daily","duration":"e.g. 5 days","route":"oral|IV|topical","mechanism":"concise mechanism (1 sentence)","contraindications":["key allergy, organ, or age contraindication"],"notes":"renal/hepatic/allergy caution or clinical pearl"}],'
+              . '"drugs":[{"name":"Drug/INN","generic":"INN","drug_class":"class","dose":"empty","frequency":"empty","duration":"empty","route":"empty","mechanism":"concise mechanism (1 sentence)","contraindications":["key allergy, organ, or age contraindication"],"notes":"renal/hepatic/allergy caution or clinical pearl"}],'
               . '"interactions":[{"drug_a":"...","drug_b":"...","severity":"Avoid|Caution|Monitor","effect":"mechanism/outcome","management":"specific clinical action"}],'
               . '"management":["targeted clinical or non-pharmacologic intervention"],'
               . '"red_flags":["objective escalation or ED referral threshold"],'
               . '"icd10":"e.g. J06.9",'
-              . '"clinical_summary":"concise attending assessment synthesizing age/patient, onset, pertinent +/-, and missing safety history"}'
+              . '"clinical_summary":"concise provisional clinical summary synthesizing reported age/patient, onset, pertinent positives and negatives, and missing safety history"}'
             ],
         ], ['temperature' => 0.25, 'max_tokens' => 4500, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 
-        return $this->parseJson($raw, 'conclude_doctor') + ['mode' => 'doctor'];
+        return $this->validatedConclusion($raw, 'doctor');
     }
 
     // ── Patient branch ──────────────────────────────────────────────────────
@@ -127,10 +127,10 @@ class ScreeningService
                 "You are a senior clinical educator delivering a clear, objective, patient-friendly health assessment. "
               . "ANTI-SLOP & CLINICAL COMMUNICATION RULES: "
               . "1) NO sycophantic chatbot greetings, hollow praise, or robotic filler ('I understand how worrying...', 'Tenang saja...', 'Remember, everyone is different', 'It is important to listen to your body'). "
-              . "2) Lead directly with the clinical picture in calm, respectful, plain everyday language. "
+              . "2) Lead with a calm, respectful summary in the actual patient's everyday language. Use short, readable sentences or short paragraphs. Explain the reported concern first in everyday words, then separate practical non-drug self-care from lifestyle adjustments and clear signs for seeking care. Avoid medical jargon or explain essential terms immediately in familiar words. Never speculate about environmental exposures or causes not reported by the person. Do not write like a clinician or claim a diagnosis. "
               . "3) Ground explanations specifically in what the patient actually reported (symptoms, duration, patient group, and key negatives/history). "
               . "4) Make `self_care` and `lifestyle` concrete, practical steps (e.g., exact hydration/rest/monitoring guidance) — never pad lists with generic filler or repeat the same point across bullets. "
-              . "5) Keep `when_to_seek_care` sharp and objective (specific warning signs and timeframe thresholds). "
+              . "5) Keep `when_to_seek_care` sharp and objective (specific warning signs and timeframe thresholds). 6) Never instruct a patient to start, stop, change, administer or dose a medication. Use only non-drug self-care when safe. For medicines, advise consultation with a licensed doctor or pharmacist. Do not include drug-specific prescriptions or numerical dosing. "
               . "CLINICAL INTEGRITY RULES: Address the actual patient (e.g. if a caregiver is asking for a child or parent, "
               . "tailor guidance to that patient). Preserve negations, uncertainty, and timeline. "
               . "Never assume missing allergy or medication info means 'none'. Flag unverified medication names as needing confirmation. "
@@ -140,17 +140,17 @@ class ScreeningService
               . "Return JSON with EXACTLY this structure:\n"
               . '{"mode":"patient",'
               . '"reassurance":"1 concise factual sentence synthesizing the reported complaint, duration, and patient context (no filler greeting)",'
-              . '"assumed_condition":{"name":"most likely clinical explanation in plain terms","plain_explanation":"direct 2-3 sentence clinical explanation linking the reported findings and timeline to why this fits, noting uncertainty cleanly"},'
+              . '"assumed_condition":{"name":"possible explanation in everyday words, not a confirmed diagnosis","plain_explanation":"direct 2-3 short everyday sentences linking reported symptoms and timeline to why this might fit and what remains uncertain"},'
               . '"self_care":["specific practical care measure (concrete step, not vague filler)"],'
               . '"lifestyle":["specific supportive routine or trigger avoidance measure"],'
               . '"when_to_seek_care":"clear objective signs and timeframe threshold that require prompt medical or emergency evaluation",'
-              . '"which_doctor":"appropriate clinician or facility level, e.g. Dokter Umum / Puskesmas / Spesialis THT",'
-              . '"what_to_ask_doctor":["focused clinical question tailored to confirm diagnosis or safe treatment"],'
-              . '"disclaimer":"Educational clinical guidance only; does not replace in-person physical examination."}'
+              . '"which_doctor":"appropriate clinician or facility type, translated naturally in the required response language",'
+              . '"what_to_ask_doctor":["plain-language question the patient can ask about evaluation or safe treatment"],'
+              . '"disclaimer":"short localized statement that this is education and consultation preparation, not diagnosis or treatment"}'
             ],
         ], ['temperature' => 0.35, 'max_tokens' => 3500, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 
-        return $this->parseJson($raw, 'conclude_patient') + ['mode' => 'patient'];
+        return $this->validatedConclusion($raw, 'patient');
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -203,7 +203,42 @@ class ScreeningService
 
         $targetName = $langNames[$lang] ?? 'English';
 
-        return "LANGUAGE DIRECTIVE (MANDATORY): You MUST write every single field of your JSON response — including question text, hint, differential diagnosis, regimen, self-care advice, and every choice option — entirely and naturally in {$targetName}. Do NOT mix with other languages. Use concise, natural professional sentences. Avoid decorative em dashes; use periods or commas instead. Preserve medication identifiers, numerical values, source quotations and all clinical safety constraints. No exceptions.";
+        return "LANGUAGE DIRECTIVE (MANDATORY): Write every user-visible free-text value in {$targetName}, including names of medical conditions, question text, hints, explanations, clinical or self-care advice and choice labels. Translate prose placeholders in the schema; they are examples, never literal response wording. Keep JSON keys and machine-readable enum values unchanged (mode: patient/doctor, likelihood: High/Moderate/Low, severity: Avoid/Caution/Monitor), and preserve ICD-10 codes, medication identifiers, numeric values, units, and verbatim reference quotations. Do not mix other languages in authored prose. Preserve clinical safety constraints, all claims of uncertainty and negations.";
+    }
+
+    /** Return a report only when output is a JSON object; role is server-controlled. */
+    private function validatedConclusion(?string $raw, string $role): array
+    {
+        $result = $this->parseJson($raw ?? '', 'conclude_' . $role);
+        if (!$result || isset($result['_error']) || array_is_list($result)) {
+            throw new \RuntimeException('Invalid MediCheck conclusion payload');
+        }
+        // A partial report is allowed (missing clinical context is normal), but
+        // a mode-only or arbitrary JSON object is not a successful conclusion.
+        $fields = $role === 'doctor'
+            ? ['clinical_summary', 'differential', 'workup', 'management', 'red_flags']
+            : ['reassurance', 'assumed_condition', 'self_care', 'lifestyle', 'when_to_seek_care', 'which_doctor', 'what_to_ask_doctor'];
+        $payload = array_intersect_key($result, array_flip($fields));
+        $hasText = static function ($value) use (&$hasText): bool {
+            if (is_string($value)) {
+                return trim($value) !== '';
+            }
+            if (is_array($value)) {
+                foreach ($value as $entry) {
+                    if ($hasText($entry)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        if (!$hasText($payload)) {
+            throw new \RuntimeException('MediCheck conclusion contains no report content');
+        }
+        // Urgency is exclusively produced by TriageService, never by generated prose.
+        unset($result['triage'], $result['severity'], $result['urgency']);
+        $result['mode'] = $role;
+        return $result;
     }
 
     private function parseJson(string $raw, string $step): array
@@ -215,7 +250,6 @@ class ScreeningService
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             Log::warning("ScreeningService {$step} JSON parse error", [
-                'raw'   => substr($raw, 0, 500),
                 'error' => json_last_error_msg(),
             ]);
             return ['_raw' => $clean, '_error' => 'JSON parse failed'];

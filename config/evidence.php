@@ -7,6 +7,9 @@ return [
     'model_terms'  => env('EVIDENCE_TERMS_MODEL', 'openai/gpt-oss-20b'),
     'model_verify' => env('EVIDENCE_VERIFY_MODEL', 'openai/gpt-oss-120b'),
 
+    // Pre-generation lookup cap; main report keeps its own reserved budget.
+    'grounding_budget_seconds' => 5.0,
+
     'max_claims'    => 20,
     'max_sources'   => 5,
     'passage_chars' => 1600,

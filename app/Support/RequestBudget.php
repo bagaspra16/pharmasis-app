@@ -17,14 +17,37 @@ final class RequestBudget
     /** Hard ceiling for web requests even if PHP allows longer. */
     private const DEFAULT_WEB_BUDGET_SECONDS = 24.0;
 
+    /** Optional per-stage deadline; scoped with try/finally, including CLI tests. */
+    private static ?float $stageDeadline = null;
+
+    /**
+     * Run a bounded optional stage without consuming the budget reserved for
+     * later safety-critical/report work. Nested stages respect the outer limit.
+     */
+    public static function within(float $maxSeconds, float $reserveSeconds, callable $callback): mixed
+    {
+        $previous = self::$stageDeadline;
+        $allowance = max(0.0, min($maxSeconds, self::remaining() - max(0.0, $reserveSeconds)));
+        self::$stageDeadline = microtime(true) + $allowance;
+        try {
+            return $callback();
+        } finally {
+            self::$stageDeadline = $previous;
+        }
+    }
+
     /**
      * Seconds remaining in the current PHP request budget.
      * CLI/queue contexts (max_execution_time === 0) get a generous 60s budget.
      */
     public static function remaining(): float
     {
+        $stageRemaining = self::$stageDeadline === null
+            ? INF
+            : max(0.0, self::$stageDeadline - microtime(true));
+
         if (PHP_SAPI === 'cli') {
-            return 60.0;
+            return min(60.0, $stageRemaining);
         }
 
         $limit = (int) ini_get('max_execution_time');
@@ -35,7 +58,7 @@ final class RequestBudget
         $start = defined('LARAVEL_START') ? (float) LARAVEL_START : (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
         $elapsed = max(0.0, microtime(true) - $start);
 
-        return max(0.0, $effectiveLimit - self::SAFETY_MARGIN_SECONDS - $elapsed);
+        return min($stageRemaining, max(0.0, $effectiveLimit - self::SAFETY_MARGIN_SECONDS - $elapsed));
     }
 
     /**
