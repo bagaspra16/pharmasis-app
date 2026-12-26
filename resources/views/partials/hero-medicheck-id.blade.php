@@ -1667,7 +1667,7 @@
             .mc-platform-button:hover { background:#eef8f5; border-color:#a5cfc4; transform:translateY(-1px); }
             .mc-platform-button:focus-visible { outline:2px solid #247d80; outline-offset:2px; }
             .mc-platform-button:disabled { opacity:.45; cursor:default; }
-            .mc-platform-icon { width:24px; height:24px; background:var(--platform-color); mask:var(--platform-icon) center/contain no-repeat; -webkit-mask:var(--platform-icon) center/contain no-repeat; }
+            .mc-platform-icon { display:block; width:24px; height:24px; flex-shrink:0; color:var(--platform-color); fill:currentColor; }
 
             @media(max-width:560px) { #medicheck-output-page .mc-facts-paper { border-radius:16px;padding:18px 14px; } #medicheck-output-page .mc-facts-answer { border-radius:16px;padding:20px 15px; } #medicheck-output-page .mc-facts-points li { grid-template-columns:30px minmax(0,1fr);gap:10px; } .mc-facts-share-modal { padding:16px; } .mc-facts-share-modal .mc-share-actions button { flex:1 1 130px;min-width:0; } }
             @media (max-width:560px) {
@@ -2055,8 +2055,8 @@
                                 'reddit'=>['Reddit','#ff4500'],'tiktok'=>['TikTok','#161616']
                             ] as $platform => [$name,$color])
                                 <button type="button" @click="openFactsSharePlatform('{{ $platform }}')" class="mc-platform-button" :disabled="!factsShareUrl"
-                                    title="{{ $name }}" aria-label="{{ $name }}" style="--platform-icon:url('{{ asset('images/share-platforms/'.$platform.'.svg') }}');--platform-color:{{ $color }}">
-                                    <span class="mc-platform-icon" aria-hidden="true"></span>
+                                    title="{{ $name }}" aria-label="{{ $name }}" style="--platform-color:{{ $color }}">
+                                    @include('partials.facts-share-platform-icon', ['platform' => $platform])
                                 </button>
                             @endforeach
                         </div>

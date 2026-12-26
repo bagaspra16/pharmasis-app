@@ -36,4 +36,18 @@ class MediCheckReportLocalizationTest extends TestCase
         $this->assertStringContainsString('"report_clinician_notice"', $html);
         $this->assertStringContainsString('"report_no_evidence"', $html);
     }
+
+    public function test_share_platform_icons_are_inline_and_render_without_public_assets(): void
+    {
+        $view = file_get_contents(resource_path('views/partials/hero-medicheck-id.blade.php'));
+        $this->assertStringNotContainsString('--platform-icon:url', $view);
+        $this->assertStringContainsString("partials.facts-share-platform-icon", $view);
+        foreach (['whatsapp','instagram','x','threads','facebook','linkedin','telegram','pinterest','reddit','tiktok'] as $platform) {
+            $html = view('partials.facts-share-platform-icon', ['platform'=>$platform])->render();
+            $this->assertStringContainsString('<svg class="mc-platform-icon"', $html);
+            $this->assertMatchesRegularExpression('/<path d="[^"]{20,}"/', $html, $platform);
+            $this->assertStringNotContainsString('http', $html);
+        }
+    }
+
 }
