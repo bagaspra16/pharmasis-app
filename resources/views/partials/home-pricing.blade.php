@@ -86,7 +86,7 @@
             $sandboxReady = app(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class)->isSandboxConfigured();
             $canTestCheckout = $sandboxReady && auth()->check() && !auth()->user()->isSuperAdmin();
             $currentPricingPlan = auth()->check() ? app(\App\Services\Billing\EntitlementService::class)->resolveEffectivePlan(auth()->user())?->code : null;
-            $packages = config($liveReady?'pharmasis_billing.live_packages':'pharmasis_billing.sandbox_packages', []);
+            $packages = config(app()->environment('production')?'pharmasis_billing.live_packages':'pharmasis_billing.sandbox_packages', []);
             $freeAllowance = (int) (collect(config('pharmasis_billing.plans', []))->firstWhere('code', 'free')['monthly_credit_allowance'] ?? 5);
             $guestAllowance = (int) config('pharmasis_billing.guest_trial_allowance', 3);
             $plusPrice = (int) data_get($packages, 'plus.amount_minor', 19000);
@@ -112,8 +112,8 @@
                 <p class="ph-price-card__price" dir="ltr">{{ $formatPrice(0) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
                 <ul class="ph-price-card__features">
-                    @if($meteringAvailable)
-                    <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>{{ $freeAllowance }}</strong> <span data-i18n="pricing_use_suffix">optional AI uses every 30 days</span></span></li>
+                    @if($meteringAvailable || $productionPreview)
+                    <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>@if(!$meteringAvailable){{ __('billing.planned_free_allowance',['count'=>$freeAllowance]) }}@else<strong>{{ $freeAllowance }}</strong> <span data-i18n="pricing_use_suffix">optional AI uses every 30 days</span>@endif</span></li>
                     @endif
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_essentials">Essential medicine and safety information</span></li>
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_account_features">Personal dashboard and usage tracking</span></li>
@@ -129,14 +129,12 @@
             <article class="ph-price-card ph-price-card--featured" data-pricing-plan="plus">
                 <div class="ph-price-card__heading">
                     <h3 class="ph-price-card__name">Pharmasis Plus</h3>
-                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
+                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@elseif($productionPreview)<span class="ph-price-card__badge">{{ __('billing.planned_rate') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
                 </div>
-                <p class="ph-price-card__price" dir="ltr">{{ $productionPreview ? '—' : $formatPrice($plusPrice) }}</p>
+                <p class="ph-price-card__price" dir="ltr">{{ $formatPrice($plusPrice) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
                 <ul class="ph-price-card__features">
-                    @if(!$productionPreview)
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>{{ $plusCredits }}</strong> <span data-i18n="pricing_credit_suffix">optional AI credits every 30 days</span></span></li>
-                    @endif
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_essentials">Essential medicine and safety information</span></li>
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_account_features">Personal dashboard and usage tracking</span></li>
                 </ul>
@@ -159,14 +157,12 @@
             <article class="ph-price-card ph-price-card--preview" data-pricing-plan="plus_max">
                 <div class="ph-price-card__heading">
                     <h3 class="ph-price-card__name">Pharmasis Plus Max</h3>
-                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
+                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@elseif($productionPreview)<span class="ph-price-card__badge">{{ __('billing.planned_rate') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
                 </div>
-                <p class="ph-price-card__price" dir="ltr">{{ $productionPreview ? '—' : $formatPrice($maxPrice) }}</p>
+                <p class="ph-price-card__price" dir="ltr">{{ $formatPrice($maxPrice) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
                 <ul class="ph-price-card__features">
-                    @if(!$productionPreview)
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>{{ $maxCredits }}</strong> <span data-i18n="pricing_credit_suffix">optional AI credits every 30 days</span></span></li>
-                    @endif
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_essentials">Essential medicine and safety information</span></li>
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_account_features">Personal dashboard and usage tracking</span></li>
                 </ul>
@@ -197,7 +193,7 @@
         @endif
         <p class="ph-pricing-note">
             <strong data-i18n="pricing_safety">Essential healthcare and emergency guidance remain free.</strong>
-            @if($liveReady)<span>{{ __('billing.live_no_auto') }}</span>@else<span data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_preview_notice' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Paid plan pricing is for Sandbox testing only. No real payment or plan activation.' }}</span>@endif
+            @if($liveReady)<span>{{ __('billing.live_no_auto') }}</span>@elseif($productionPreview)<span>{{ __('billing.planned_payment_notice') }}</span>@else<span data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_preview_notice' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Paid plan pricing is for Sandbox testing only. No real payment or plan activation.' }}</span>@endif
         </p>
     </div>
 </section>

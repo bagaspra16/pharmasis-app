@@ -178,18 +178,19 @@
                             @if($item['current'])
                                 <span class="pb-badge">{{ __('billing.plan_current') }}</span>
                             @elseif(!$item['is_purchasable'])
-                                <span class="pb-badge preview">{{ __('billing.plan_preview_badge') }}</span>
+                                <span class="pb-badge preview">{{ __(app()->environment('production')?'billing.planned_rate':'billing.plan_preview_badge') }}</span>
                             @endif
                         </div>
                         @if($item['code']==='free' && !$showCreditMeter)
-                            <p>{{ __('billing.service_pending_body') }}</p>
+                            <p>{{ __('billing.planned_free_allowance',['count'=>$item['monthly_credit_allowance']]) }}</p><p>{{ __('billing.service_pending_body') }}</p>
                         @elseif($item['code']==='free')
                             <p style="font-size:1.55rem;font-weight:650;color:#235d47">{{ number_format($item['monthly_credit_allowance']) }} <span style="font-size:.85rem;font-weight:500">{{ __('billing.unit_label') }}</span></p>
                             <p>{{ __('billing.plan_allowance_units', ['count' => number_format($item['monthly_credit_allowance'])]) }}</p>
-                        @elseif($liveReady && in_array($item['code'],['plus','plus_max'],true))
+                        @elseif(app()->environment('production') && in_array($item['code'],['plus','plus_max'],true))
                             <p>Rp{{ number_format($item['price_minor'],0,',','.') }} · {{ __('billing.plan_allowance_units',['count'=>$item['monthly_credit_allowance']]) }}</p>
                             @if(app(\App\Services\Billing\LivePaymentService::class)->canSelect($user,$item['code']))
                             <a href="{{ route('account.billing.live',['plan'=>$item['code']]) }}" style="display:inline-flex;min-height:36px;align-items:center;border-radius:10px;background:#256c52;color:white;font-size:.75rem;font-weight:650;padding:7px 10px;text-decoration:none">{{ __('billing.live_buy') }}</a>
+                            @else<p>{{ __('billing.payment_unavailable') }}</p>
                             @endif
                         @elseif(app()->environment('production'))
                             <p>{{ __('billing.plan_preview_badge') }}</p>

@@ -203,4 +203,7 @@ return [
     'live_status_refund_pending' => 'Refund menunggu',
     'live_status_refunded' => 'Dikembalikan',
     'live_status_chargeback' => 'Chargeback',
+    'planned_rate' => 'Tarif rencana',
+    'planned_free_allowance' => 'Rencana: :count penggunaan AI per 30 hari. Batas penggunaan belum aktif.',
+    'planned_payment_notice' => 'Tarif dan kredit merupakan rencana paket. Pembayaran belum tersedia; tidak ada tagihan atau aktivasi paket berbayar.',
 ];

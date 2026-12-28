@@ -203,4 +203,7 @@ return [
     'live_orders' => 'Your payments',
     'live_resume' => 'Continue existing checkout',
     'live_empty' => 'No payments yet.',
+    'planned_rate' => 'Planned rate',
+    'planned_free_allowance' => 'Planned: :count AI uses per 30 days. Usage limits are not active.',
+    'planned_payment_notice' => 'Prices and credits are planned package terms. Payment is not yet available; no charge or paid plan activation.',
 ];

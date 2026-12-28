@@ -203,4 +203,7 @@ return [
     'live_status_refund_pending' => 'Refund pending',
     'live_status_refunded' => 'Refunded',
     'live_status_chargeback' => 'Chargeback',
+    'planned_rate' => 'Planned rate',
+    'planned_free_allowance' => 'Planned: :count AI uses per 30 days. Usage limits are not active.',
+    'planned_payment_notice' => 'Prices and credits are planned package terms. Payment is not yet available; no charge or paid plan activation.',
 ];

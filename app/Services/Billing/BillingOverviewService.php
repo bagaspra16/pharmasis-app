@@ -57,6 +57,16 @@ class BillingOverviewService
             'current' => $p->code === $plan->code,
         ])->values()->all();
 
+        // Production preview is a presentation of the authoritative live catalog, never a Sandbox entitlement.
+        if (app()->environment('production') && !app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout()) {
+            $previewPlans = array_values(array_filter($previewPlans,fn($item)=>$item['code']==='free'));
+            foreach (config('pharmasis_billing.live_packages',[]) as $code=>$package) {
+                $previewPlans[]=['code'=>$code,'version'=>1,'name_key'=>'billing.plan_'.$code,
+                    'monthly_credit_allowance'=>$package['credits'],'is_preview'=>true,'is_purchasable'=>false,
+                    'currency'=>$package['currency'],'price_minor'=>$package['amount_minor'],'current'=>$plan->code===$code];
+            }
+        }
+
         $recentLedger = CreditLedgerEntry::query()
             ->where('user_id', $user->id)
             ->select(['public_id', 'entry_type', 'status', 'feature_key', 'units', 'available_delta', 'reserved_delta', 'balance_after_available', 'created_at'])

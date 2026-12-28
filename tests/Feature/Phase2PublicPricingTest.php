@@ -40,13 +40,18 @@ class Phase2PublicPricingTest extends TestCase
     public function test_production_does_not_expose_sandbox_prices_or_checkout_links(): void
     {
         $this->app->instance('env','production');
-        config(['app.env'=>'production','pharmasis_billing.payment.mode'=>'sandbox','pharmasis_billing.payment.midtrans.enabled'=>true,'pharmasis_billing.payment.midtrans.server_key'=>'SB-synthetic','pharmasis_billing.payment.midtrans.client_key'=>'SB-Mid-client-synthetic','pharmasis_billing.payment.midtrans.signature_secret_key'=>'synthetic']);
+        config(['app.env'=>'production','pharmasis_billing.payment.mode'=>'sandbox','pharmasis_billing.payment.midtrans.enabled'=>true,'pharmasis_billing.payment.midtrans.server_key'=>'SB-synthetic','pharmasis_billing.payment.midtrans.client_key'=>'SB-Mid-client-synthetic','pharmasis_billing.payment.midtrans.signature_secret_key'=>'synthetic','pharmasis_billing.sandbox_packages.plus.amount_minor'=>12345,'pharmasis_billing.sandbox_packages.plus_max.amount_minor'=>67890,'pharmasis_billing.enforcement_enabled'=>false]);
         try {
             $html=$this->get('/?lang=id')->assertOk()->getContent();
             $pricing=substr($html,strpos($html,'id="section-pricing"'),strpos($html,'id="section-cta"')-strpos($html,'id="section-pricing"'));
-            $this->assertStringNotContainsString('Rp 19.000',$pricing);
-            $this->assertStringNotContainsString('Rp 29.000',$pricing);
+            $this->assertStringContainsString('Rp 19.000',$pricing);
+            $this->assertStringContainsString('Rp 29.000',$pricing);
+            $this->assertStringContainsString('Tarif rencana',$pricing);
+            $this->assertStringContainsString('Rencana: 5 penggunaan AI',$pricing);
+            $this->assertStringNotContainsString('/account/billing/live?plan=',$pricing);
             $this->assertStringNotContainsString('Harga uji Sandbox',$pricing);
+            $this->assertStringNotContainsString('Rp 12.345',$pricing);
+            $this->assertStringNotContainsString('Rp 67.890',$pricing);
             $this->assertStringNotContainsString('/account/billing/sandbox?plan=',$pricing);
         } finally {
             $this->app->instance('env','testing');
