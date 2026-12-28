@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+@php
+    $__appLocale = app()->getLocale();
+    $__isRtl = in_array($__appLocale, config('pharmasis_identity.rtl_locales', ['ar']), true);
+@endphp
+<html lang="{{ $__appLocale }}" dir="{{ $__isRtl ? 'rtl' : 'ltr' }}" class="scroll-smooth">
 
 <head>
     <meta charset="UTF-8">
@@ -19,76 +23,38 @@
         <meta property="twitter:title" content="Pharmasis | Cek Kesehatan & Direktori Obat Terpercaya">
     @endif
 
-    <meta name="description" content="@yield('meta_description', 'Cek gejala penyakit, cari informasi obat terlengkap, dan dapatkan panduan kesehatan terpercaya dengan Pharmasis. Solusi pintar untuk kesehatan Anda dan keluarga.')">
-    <meta name="keywords" content="Pharmasis, cek kesehatan online, cek gejala penyakit, direktori obat, informasi obat, panduan medis, asisten kesehatan">
+    <meta name="description"
+        content="@yield('meta_description', 'Cek gejala penyakit, cari informasi obat terlengkap, dan dapatkan panduan kesehatan terpercaya dengan Pharmasis. Solusi pintar untuk kesehatan Anda dan keluarga.')">
+    <meta name="keywords"
+        content="Pharmasis, cek kesehatan online, cek gejala penyakit, direktori obat, informasi obat, panduan medis, asisten kesehatan">
     <meta name="author" content="Pharmasis">
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
     <meta name="language" content="id">
-    
+
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:description" content="@yield('meta_description', 'Cek gejala penyakit, cari informasi obat terlengkap, dan dapatkan panduan kesehatan terpercaya dengan Pharmasis.')">
+    <meta property="og:description"
+        content="@yield('meta_description', 'Cek gejala penyakit, cari informasi obat terlengkap, dan dapatkan panduan kesehatan terpercaya dengan Pharmasis.')">
     <meta property="og:image" content="{{ asset('images/icon.png') }}">
     <meta property="og:site_name" content="Pharmasis">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="{{ url()->current() }}">
-    <meta property="twitter:description" content="@yield('meta_description', 'Cek gejala penyakit, cari informasi obat terlengkap, dan dapatkan panduan kesehatan terpercaya dengan Pharmasis.')">
+    <meta property="twitter:description"
+        content="@yield('meta_description', 'Cek gejala penyakit, cari informasi obat terlengkap, dan dapatkan panduan kesehatan terpercaya dengan Pharmasis.')">
     <meta property="twitter:image" content="{{ asset('images/icon.png') }}">
 
     <!-- Canonical URL untuk menghindari Duplicate Content -->
     <link rel="canonical" href="{{ url()->current() }}">
 
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    {{-- Compiled, versioned styles: available before first paint without CDN JS. --}}
+    <link rel="stylesheet" href="{{ asset('css/pharmasis-ui.css') }}?v={{ filemtime(public_path('css/pharmasis-ui.css')) }}">
     <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#3EAEB1',
-                        secondary: '#61BACA',
-                        soft: '#9FD8E1',
-                        card: '#9CD1CE',
-                        'primary-dark': '#2d8a8d',
-                        'primary-light': '#e8f7f8',
-                        ink: {
-                            900: '#0b1f24',
-                            800: '#16323a',
-                            700: '#27474f',
-                            500: '#5c7178',
-                            400: '#8b9ba0',
-                            300: '#b6c1c5',
-                        },
-                    },
-                    fontFamily: {
-                        sans: ['Geist', 'Inter', 'system-ui', 'sans-serif'],
-                        body: ['Geist', 'Inter', 'system-ui', 'sans-serif'],
-                        display: ['"Instrument Serif"', 'ui-serif', 'Georgia', 'serif'],
-                        heading: ['Geist', 'Inter', 'system-ui', 'sans-serif'],
-                        brand: ['"Instrument Serif"', 'ui-serif', 'Georgia', 'serif'],
-                        mono: ['"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-                        mothwing: ['Mothwing', 'serif'],
-                    },
-                    letterSpacing: {
-                        'tightish': '-0.012em',
-                        'tighter-2': '-0.025em',
-                    },
-                    animation: {
-                        'fade-in': 'fadeIn 0.3s ease-in-out',
-                        'slide-down': 'slideDown 0.2s ease-out',
-                        'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
-                    },
-                    keyframes: {
-                        fadeIn: { '0%': { opacity: 0, transform: 'translateY(4px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
-                        slideDown: { '0%': { opacity: 0, transform: 'translateY(-8px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
-                        pulseSoft: { '0%,100%': { opacity: 1 }, '50%': { opacity: 0.6 } },
-                    }
-                }
-            }
-        }
+        document.addEventListener('alpine:initialized', () => {
+            document.documentElement.setAttribute('data-ui-ready', '');
+        }, { once: true });
     </script>
     {{-- Custom App Icon --}}
     <link rel="icon" href="{{ asset('images/icon.png') }}">
@@ -96,11 +62,17 @@
     <!-- Alpine.js -->
     @include('partials.csrf-guard')
     @include('partials.bot-check')
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <!-- Markdown renderer for AI output -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script defer src="{{ asset('js/vendor/alpine.min.js') }}?v=3.14.9"></script>
     <!-- Pharmasis Multilingual Localization Engine (i18n) Inline Blade Partial -->
     @include('partials.i18n-script')
+    <script>
+        window.PharmasisReportAccess = Object.freeze({
+            clinical: @json(auth()->user()?->canViewClinicianReports() ?? false),
+            owner: @json(auth()->user()?->public_id ?? 'guest')
+        });
+        window.pharmasisReportStorageKey = name => window.PharmasisReportAccess.owner === 'guest'
+            ? name : name + ':' + window.PharmasisReportAccess.owner;
+    </script>
 
     {{-- Google Fonts: Geist (body/UI) + Instrument Serif (display) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,20 +90,40 @@
             font-display: swap;
         }
 
-        [x-cloak] { display: none !important; }
+        [x-cloak] {
+            display: none !important;
+        }
 
         /* ── Base typographic refinements ── */
-        html { font-feature-settings: "ss01", "cv11", "cv02"; }
+        html {
+            font-feature-settings: "ss01", "cv11", "cv02";
+        }
+
         body {
             font-family: 'Geist', 'Inter', system-ui, sans-serif;
             font-feature-settings: "ss01", "cv11";
             letter-spacing: -0.005em;
             color: #16323a;
         }
-        .font-display { font-family: 'Instrument Serif', ui-serif, Georgia, serif; letter-spacing: -0.01em; }
-        .font-body    { font-family: 'Geist', 'Inter', system-ui, sans-serif; }
-        .font-mono    { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, monospace; }
-        .display-italic { font-family: 'Instrument Serif', ui-serif, Georgia, serif; font-style: italic; letter-spacing: -0.005em; }
+
+        .font-display {
+            font-family: 'Instrument Serif', ui-serif, Georgia, serif;
+            letter-spacing: -0.01em;
+        }
+
+        .font-body {
+            font-family: 'Geist', 'Inter', system-ui, sans-serif;
+        }
+
+        .font-mono {
+            font-family: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+        }
+
+        .display-italic {
+            font-family: 'Instrument Serif', ui-serif, Georgia, serif;
+            font-style: italic;
+            letter-spacing: -0.005em;
+        }
 
         /* ── Design Tokens ── */
         :root {
@@ -140,16 +132,16 @@
             --primary-light: #e8f7f8;
 
             /* Glass system — softer, smoother, modern not loud */
-            --glass-bg-strong: rgba(255,255,255,0.74);
-            --glass-bg: rgba(255,255,255,0.62);
-            --glass-bg-soft: rgba(255,255,255,0.48);
-            --glass-border: rgba(255,255,255,0.7);
-            --glass-border-soft: rgba(255,255,255,0.55);
-            --glass-ring: 0 1px 0 rgba(255,255,255,0.85) inset;
-            --glass-shadow-sm: 0 4px 18px rgba(11,31,36,0.06);
-            --glass-shadow-md: 0 10px 36px rgba(11,31,36,0.08);
-            --glass-shadow-lg: 0 24px 64px rgba(11,31,36,0.12);
-            --glass-tint: rgba(62,174,177,0.05);
+            --glass-bg-strong: rgba(255, 255, 255, 0.74);
+            --glass-bg: rgba(255, 255, 255, 0.62);
+            --glass-bg-soft: rgba(255, 255, 255, 0.48);
+            --glass-border: rgba(255, 255, 255, 0.7);
+            --glass-border-soft: rgba(255, 255, 255, 0.55);
+            --glass-ring: 0 1px 0 rgba(255, 255, 255, 0.85) inset;
+            --glass-shadow-sm: 0 4px 18px rgba(11, 31, 36, 0.06);
+            --glass-shadow-md: 0 10px 36px rgba(11, 31, 36, 0.08);
+            --glass-shadow-lg: 0 24px 64px rgba(11, 31, 36, 0.12);
+            --glass-tint: rgba(62, 174, 177, 0.05);
         }
 
         /* ── Subtle Glassmorphic Scrollbar (visible on light & dark surfaces) ── */
@@ -157,14 +149,17 @@
             scrollbar-width: thin;
             scrollbar-color: rgba(15, 118, 110, 0.28) transparent;
         }
+
         ::-webkit-scrollbar {
             width: 10px;
             height: 10px;
         }
+
         ::-webkit-scrollbar-track {
             background: transparent;
             border-radius: 9999px;
         }
+
         ::-webkit-scrollbar-thumb {
             background: rgba(11, 40, 42, 0.22);
             border: 2px solid transparent;
@@ -172,16 +167,19 @@
             border-radius: 9999px;
             transition: background 0.2s ease;
         }
+
         ::-webkit-scrollbar-thumb:hover {
             background: rgba(13, 148, 136, 0.48);
             border: 2px solid transparent;
             background-clip: content-box;
         }
+
         ::-webkit-scrollbar-thumb:active {
             background: rgba(13, 148, 136, 0.68);
             border: 2px solid transparent;
             background-clip: content-box;
         }
+
         ::-webkit-scrollbar-corner {
             background: transparent;
         }
@@ -194,6 +192,7 @@
             border: 1px solid var(--glass-border);
             box-shadow: var(--glass-ring);
         }
+
         .glass-strong {
             background: var(--glass-bg-strong);
             backdrop-filter: blur(24px) saturate(150%);
@@ -201,6 +200,7 @@
             border: 1px solid var(--glass-border);
             box-shadow: var(--glass-shadow-sm), var(--glass-ring);
         }
+
         .glass-card {
             background: var(--glass-bg-strong);
             backdrop-filter: blur(22px) saturate(145%);
@@ -209,53 +209,102 @@
             box-shadow: var(--glass-shadow-sm), var(--glass-ring);
             border-radius: 1.25rem;
         }
+
         .glass-soft {
             background: var(--glass-bg-soft);
             backdrop-filter: blur(16px) saturate(135%);
             -webkit-backdrop-filter: blur(16px) saturate(135%);
             border: 1px solid var(--glass-border-soft);
         }
+
         .glass-dark {
-            background: rgba(11,40,42,0.62);
+            background: rgba(11, 40, 42, 0.62);
             backdrop-filter: blur(24px) saturate(140%);
             -webkit-backdrop-filter: blur(24px) saturate(140%);
-            border: 1px solid rgba(62,174,177,0.22);
+            border: 1px solid rgba(62, 174, 177, 0.22);
         }
+
         .glass-hover {
-            transition: transform 0.3s cubic-bezier(.22,1,.36,1), box-shadow 0.3s ease, border-color 0.3s ease;
+            transition: transform 0.3s cubic-bezier(.22, 1, .36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
         }
+
         .glass-hover:hover {
             transform: translateY(-3px);
             box-shadow: var(--glass-shadow-md), var(--glass-ring);
-            border-color: rgba(62,174,177,0.32);
+            border-color: rgba(62, 174, 177, 0.32);
         }
 
         /* ── Skeleton ── */
         .skeleton {
-            background: linear-gradient(90deg,#e2f7f8 25%,#f0fafa 50%,#e2f7f8 75%);
+            background: linear-gradient(90deg, #e2f7f8 25%, #f0fafa 50%, #e2f7f8 75%);
             background-size: 200% 100%;
             animation: shimmer 1.5s infinite;
         }
+
         @keyframes shimmer {
-            0%   { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
+            0% {
+                background-position: 200% 0;
+            }
+
+            100% {
+                background-position: -200% 0;
+            }
         }
 
         /* ── Risk colors ── */
-        .risk-minor    { --risk-color: #10B981; }
-        .risk-moderate { --risk-color: #F59E0B; }
-        .risk-major    { --risk-color: #EF4444; }
+        .risk-minor {
+            --risk-color: #10B981;
+        }
+
+        .risk-moderate {
+            --risk-color: #F59E0B;
+        }
+
+        .risk-major {
+            --risk-color: #EF4444;
+        }
 
         /* ── Marquee ── */
-        @keyframes marquee          { from { transform: translateX(0); } to { transform: translateX(calc(-100% - 1rem)); } }
-        @keyframes marquee-vertical { from { transform: translateY(0); } to { transform: translateY(calc(-100% - 1rem)); } }
-        .animate-marquee          { animation: marquee 40s linear infinite; }
-        .animate-marquee-fast     { animation: marquee 18s linear infinite; }
-        .animate-marquee-vertical { animation: marquee-vertical 40s linear infinite; }
-        .group:hover .pause-on-hover { animation-play-state: paused; }
+        @keyframes marquee {
+            from {
+                transform: translateX(0);
+            }
+
+            to {
+                transform: translateX(calc(-100% - 1rem));
+            }
+        }
+
+        @keyframes marquee-vertical {
+            from {
+                transform: translateY(0);
+            }
+
+            to {
+                transform: translateY(calc(-100% - 1rem));
+            }
+        }
+
+        .animate-marquee {
+            animation: marquee 40s linear infinite;
+        }
+
+        .animate-marquee-fast {
+            animation: marquee 18s linear infinite;
+        }
+
+        .animate-marquee-vertical {
+            animation: marquee-vertical 40s linear infinite;
+        }
+
+        .group:hover .pause-on-hover {
+            animation-play-state: paused;
+        }
 
         /* ── Gradient hero utility ── */
-        .gradient-hero { background: linear-gradient(135deg,#0d4f52 0%,#1a7a7d 40%,#3EAEB1 100%); }
+        .gradient-hero {
+            background: linear-gradient(135deg, #0d4f52 0%, #1a7a7d 40%, #3EAEB1 100%);
+        }
 
         /* ── High-Visibility iOS Dark Spinner Animation ── */
         .ios-spinner {
@@ -264,6 +313,7 @@
             height: 36px;
             display: inline-block;
         }
+
         .ios-spinner div {
             position: absolute;
             left: 43.5%;
@@ -275,50 +325,112 @@
             opacity: 0.12;
             animation: iosSpinnerFade 0.9s linear infinite;
             transform-origin: 50% 195%;
-            box-shadow: 0 0.5px 1px rgba(0,0,0,0.4);
+            box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.4);
         }
-        .ios-spinner div:nth-child(1)  { transform: rotate(0deg); animation-delay: -0.825s; }
-        .ios-spinner div:nth-child(2)  { transform: rotate(30deg); animation-delay: -0.75s; }
-        .ios-spinner div:nth-child(3)  { transform: rotate(60deg); animation-delay: -0.675s; }
-        .ios-spinner div:nth-child(4)  { transform: rotate(90deg); animation-delay: -0.6s; }
-        .ios-spinner div:nth-child(5)  { transform: rotate(120deg); animation-delay: -0.525s; }
-        .ios-spinner div:nth-child(6)  { transform: rotate(150deg); animation-delay: -0.45s; }
-        .ios-spinner div:nth-child(7)  { transform: rotate(180deg); animation-delay: -0.375s; }
-        .ios-spinner div:nth-child(8)  { transform: rotate(210deg); animation-delay: -0.3s; }
-        .ios-spinner div:nth-child(9)  { transform: rotate(240deg); animation-delay: -0.225s; }
-        .ios-spinner div:nth-child(10) { transform: rotate(270deg); animation-delay: -0.15s; }
-        .ios-spinner div:nth-child(11) { transform: rotate(300deg); animation-delay: -0.075s; }
-        .ios-spinner div:nth-child(12) { transform: rotate(330deg); animation-delay: 0s; }
+
+        .ios-spinner div:nth-child(1) {
+            transform: rotate(0deg);
+            animation-delay: -0.825s;
+        }
+
+        .ios-spinner div:nth-child(2) {
+            transform: rotate(30deg);
+            animation-delay: -0.75s;
+        }
+
+        .ios-spinner div:nth-child(3) {
+            transform: rotate(60deg);
+            animation-delay: -0.675s;
+        }
+
+        .ios-spinner div:nth-child(4) {
+            transform: rotate(90deg);
+            animation-delay: -0.6s;
+        }
+
+        .ios-spinner div:nth-child(5) {
+            transform: rotate(120deg);
+            animation-delay: -0.525s;
+        }
+
+        .ios-spinner div:nth-child(6) {
+            transform: rotate(150deg);
+            animation-delay: -0.45s;
+        }
+
+        .ios-spinner div:nth-child(7) {
+            transform: rotate(180deg);
+            animation-delay: -0.375s;
+        }
+
+        .ios-spinner div:nth-child(8) {
+            transform: rotate(210deg);
+            animation-delay: -0.3s;
+        }
+
+        .ios-spinner div:nth-child(9) {
+            transform: rotate(240deg);
+            animation-delay: -0.225s;
+        }
+
+        .ios-spinner div:nth-child(10) {
+            transform: rotate(270deg);
+            animation-delay: -0.15s;
+        }
+
+        .ios-spinner div:nth-child(11) {
+            transform: rotate(300deg);
+            animation-delay: -0.075s;
+        }
+
+        .ios-spinner div:nth-child(12) {
+            transform: rotate(330deg);
+            animation-delay: 0s;
+        }
 
         @keyframes iosSpinnerFade {
-            0% { opacity: 1; filter: drop-shadow(0 0 1px rgba(9,13,22,0.8)); }
-            100% { opacity: 0.12; }
+            0% {
+                opacity: 1;
+                filter: drop-shadow(0 0 1px rgba(9, 13, 22, 0.8));
+            }
+
+            100% {
+                opacity: 0.12;
+            }
         }
 
         /* ── Antigravity Signature Colorful AI Styles ── */
         @keyframes antigravityShimmer {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
         }
 
         .badge-antigravity-ai {
             position: relative;
-            background: linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(99,102,241,0.14) 35%, rgba(236,72,153,0.14) 70%, rgba(245,158,11,0.12) 100%);
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(99, 102, 241, 0.14) 35%, rgba(236, 72, 153, 0.14) 70%, rgba(245, 158, 11, 0.12) 100%);
             background-size: 200% 200%;
             animation: antigravityShimmer 5s ease infinite;
-            border: 1px solid rgba(99,102,241,0.28);
-            box-shadow: 0 2px 10px -2px rgba(99,102,241,0.16), inset 0 1px 0 rgba(255,255,255,0.7);
+            border: 1px solid rgba(99, 102, 241, 0.28);
+            box-shadow: 0 2px 10px -2px rgba(99, 102, 241, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.7);
             color: #312e81;
         }
 
         .badge-antigravity-ai-processing {
             position: relative;
-            background: linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(139,92,246,0.2) 50%, rgba(244,63,94,0.16) 100%);
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.16) 0%, rgba(139, 92, 246, 0.2) 50%, rgba(244, 63, 94, 0.16) 100%);
             background-size: 200% 200%;
             animation: antigravityShimmer 2.2s ease infinite;
-            border: 1px solid rgba(139,92,246,0.38);
-            box-shadow: 0 0 14px rgba(139,92,246,0.22);
+            border: 1px solid rgba(139, 92, 246, 0.38);
+            box-shadow: 0 0 14px rgba(139, 92, 246, 0.22);
             color: #4338ca;
         }
 
@@ -333,15 +445,18 @@
            ────────────────────────────────────────────────────────── */
         .nav-shell {
             position: fixed;
-            top: 0; left: 0; right: 0;
+            top: 0;
+            left: 0;
+            right: 0;
             z-index: 50;
             padding: 0;
             pointer-events: none;
             transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
-                        padding 500ms cubic-bezier(0.16, 1, 0.3, 1);
+                padding 500ms cubic-bezier(0.16, 1, 0.3, 1);
             background: transparent;
             will-change: transform, padding;
         }
+
         .nav-shell.is-floating {
             padding: 10px 16px 0;
             transform: translateY(2px);
@@ -368,6 +483,7 @@
                 box-shadow 450ms cubic-bezier(0.16, 1, 0.3, 1),
                 padding 500ms cubic-bezier(0.16, 1, 0.3, 1);
         }
+
         .nav-shell.is-floating .nav-bar {
             max-width: 72rem;
             border-radius: 9999px;
@@ -386,6 +502,7 @@
             .nav-shell.is-floating {
                 padding: 8px 10px 0;
             }
+
             .nav-shell.is-floating .nav-bar {
                 border-radius: 1.25rem;
                 max-width: 100%;
@@ -397,49 +514,72 @@
             position: relative;
             transition: color 0.2s;
         }
+
         .nav-link-modern::after {
             content: '';
             position: absolute;
-            bottom: -3px; left: 50%;
+            bottom: -3px;
+            left: 50%;
             transform: translateX(-50%) scaleX(0);
-            width: 60%; height: 2px;
+            width: 60%;
+            height: 2px;
             background: linear-gradient(90deg, #3EAEB1, #61BACA);
             border-radius: 2px;
-            transition: transform 0.25s cubic-bezier(.22,1,.36,1);
+            transition: transform 0.25s cubic-bezier(.22, 1, .36, 1);
         }
-        .nav-link-modern:hover::after { transform: translateX(-50%) scaleX(1); }
+
+        .nav-link-modern:hover::after {
+            transform: translateX(-50%) scaleX(1);
+        }
 
         /* CTA gradient button */
         .btn-gradient {
-            background: linear-gradient(135deg,#3EAEB1,#2d8a8d);
-            box-shadow: 0 6px 18px rgba(62,174,177,0.32), 0 1px 0 rgba(255,255,255,0.4) inset;
+            background: linear-gradient(135deg, #3EAEB1, #2d8a8d);
+            box-shadow: 0 6px 18px rgba(62, 174, 177, 0.32), 0 1px 0 rgba(255, 255, 255, 0.4) inset;
             color: #fff;
-            transition: transform 0.25s cubic-bezier(.22,1,.36,1), box-shadow 0.25s ease;
+            transition: transform 0.25s cubic-bezier(.22, 1, .36, 1), box-shadow 0.25s ease;
         }
+
         .btn-gradient:hover {
             transform: translateY(-1px);
-            box-shadow: 0 10px 26px rgba(62,174,177,0.4), 0 1px 0 rgba(255,255,255,0.4) inset;
+            box-shadow: 0 10px 26px rgba(62, 174, 177, 0.4), 0 1px 0 rgba(255, 255, 255, 0.4) inset;
         }
 
         /* Reduced motion respect */
         @media (prefers-reduced-motion: reduce) {
-            .nav-bar, .nav-shell { transition: none !important; }
-            .glass-hover { transition: none !important; }
+
+            .nav-bar,
+            .nav-shell {
+                transition: none !important;
+            }
+
+            .glass-hover {
+                transition: none !important;
+            }
         }
 
         /* Stop overscroll at the document edges while retaining natural scrolling. */
-        html, body {
+        html,
+        body {
             overflow-x: clip;
             overscroll-behavior: none;
         }
+
         #scroll-wrapper {
             display: flex;
             flex-direction: column;
             min-width: 0;
             -webkit-overflow-scrolling: touch;
         }
-        #scroll-wrapper > main { flex: 1 0 auto; min-width: 0; }
-        #scroll-wrapper > footer { flex-shrink: 0; }
+
+        #scroll-wrapper>main {
+            flex: 1 0 auto;
+            min-width: 0;
+        }
+
+        #scroll-wrapper>footer {
+            flex-shrink: 0;
+        }
 
         /* ── Pharmasis Dossier Card System ──
            Used by triage-card.blade.php and emergency panels.
@@ -452,32 +592,33 @@
             align-items: center;
             gap: 0.5rem;
             padding: 0.35rem 1rem 0.55rem;
-            background: var(--glass-bg-strong, rgba(255,255,255,0.88));
-            border: 1px solid var(--glass-border, rgba(255,255,255,0.72));
+            background: var(--glass-bg-strong, rgba(255, 255, 255, 0.88));
+            border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.72));
             border-bottom: none;
             border-radius: 0.6rem 0.6rem 0 0;
             box-shadow:
-                0 -2px 8px rgba(11,40,42,0.04),
-                0 1px 0 rgba(255,255,255,0.95) inset;
+                0 -2px 8px rgba(11, 40, 42, 0.04),
+                0 1px 0 rgba(255, 255, 255, 0.95) inset;
             backdrop-filter: blur(16px) saturate(140%);
             -webkit-backdrop-filter: blur(16px) saturate(140%);
         }
+
         .dossier-tab-ear.active {
-            background: rgba(255,255,255,0.96);
-            border-color: rgba(226,232,240,0.9);
-        }
-        .dossier-binder-sheet {
-            background: rgba(255,255,255,0.94);
-            backdrop-filter: blur(24px) saturate(150%);
-            -webkit-backdrop-filter: blur(24px) saturate(150%);
-            border: 1px solid rgba(226,232,240,0.85);
-            border-radius: 0 0.85rem 0.85rem 0.85rem;
-            box-shadow:
-                0 20px 48px rgba(15,23,42,0.07),
-                0 4px 16px rgba(15,23,42,0.04),
-                0 1px 0 rgba(255,255,255,0.95) inset;
+            background: rgba(255, 255, 255, 0.96);
+            border-color: rgba(226, 232, 240, 0.9);
         }
 
+        .dossier-binder-sheet {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(24px) saturate(150%);
+            -webkit-backdrop-filter: blur(24px) saturate(150%);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            border-radius: 0 0.85rem 0.85rem 0.85rem;
+            box-shadow:
+                0 20px 48px rgba(15, 23, 42, 0.07),
+                0 4px 16px rgba(15, 23, 42, 0.04),
+                0 1px 0 rgba(255, 255, 255, 0.95) inset;
+        }
     </style>
 
     @stack('head')
@@ -508,14 +649,15 @@
     </script>
 </head>
 
-<body class="font-body bg-[#f7fcfc] text-ink-800 antialiased selection:bg-primary/20 selection:text-ink-900 flex flex-col min-h-screen overflow-x-clip">
+<body
+    class="font-body bg-[#f7fcfc] text-ink-800 antialiased selection:bg-primary/20 selection:text-ink-900 flex flex-col min-h-screen overflow-x-clip">
 
     {{-- Ambient page-wide glass tint backdrop --}}
     <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div class="absolute -top-40 -left-40 w-[40rem] h-[40rem] rounded-full opacity-30"
-             style="background: radial-gradient(closest-side, rgba(62,174,177,0.22), transparent 70%);"></div>
+            style="background: radial-gradient(closest-side, rgba(62,174,177,0.22), transparent 70%);"></div>
         <div class="absolute -bottom-40 -right-32 w-[36rem] h-[36rem] rounded-full opacity-25"
-             style="background: radial-gradient(closest-side, rgba(159,216,225,0.28), transparent 70%);"></div>
+            style="background: radial-gradient(closest-side, rgba(159,216,225,0.28), transparent 70%);"></div>
     </div>
 
     {{-- ════════════════════════════════════════ NAVBAR ════════════════════════════════════════ --}}
@@ -525,11 +667,8 @@
 
                 {{-- Logo --}}
                 <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2.5 group">
-                    <div class="relative">
-                        <div class="absolute inset-0 bg-primary/30 rounded-xl blur-md group-hover:blur-lg transition-all duration-300"></div>
-                        <img src="{{ asset('images/icon.png') }}" alt="Pharmasis Logo"
-                            class="relative w-9 h-9 object-contain group-hover:scale-105 transition-transform duration-300">
-                    </div>
+                    <img src="{{ asset('images/pharmasis-emblem-share.png') }}" alt=""
+                        class="w-9 h-9 object-contain group-hover:scale-105 transition-transform duration-300" style="background:transparent">
                     <span class="text-[1.55rem] leading-none font-display tracking-tight text-ink-900">
                         Pharmasis
                     </span>
@@ -539,14 +678,16 @@
                 <div class="flex-1 max-w-xl relative hidden md:block group"
                     @keydown.escape="open = false; query = ''; results = []">
                     <div class="relative">
-                        <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-slate-400 group-focus-within:text-primary transition-colors duration-200 pointer-events-none z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-slate-400 group-focus-within:text-primary transition-colors duration-200 pointer-events-none z-10"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
                         <input type="text" x-model="query" @input.debounce.300ms="fetchInstant()"
                             @focus="if(query.length >= 2) open = true" @keydown.arrow-down.prevent="focusNext()"
                             @keydown.arrow-up.prevent="focusPrev()" @keydown.enter.prevent="selectFocused()"
-                            data-i18n-placeholder="nav_search_placeholder" placeholder="Search medicines, generics, drug classes…"
-                            class="w-full pl-10 pr-9 py-2.5 text-sm rounded-full transition-all duration-300
+                            data-i18n-placeholder="nav_search_placeholder"
+                            placeholder="Search medicines, generics, drug classes…" class="w-full pl-10 pr-9 py-2.5 text-sm rounded-full transition-all duration-300
                                    bg-white/85 hover:bg-white focus:bg-white
                                    border border-slate-300/90 hover:border-slate-400 focus:border-primary
                                    focus:outline-none focus:ring-4 focus:ring-primary/15
@@ -554,16 +695,21 @@
                                    placeholder:text-ink-400 text-ink-800"
                             style="backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);"
                             autocomplete="off" />
-                        <button x-show="query.length > 0 && !loading" x-cloak @click="query = ''; results = []; open = false" type="button"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full transition-colors z-10" data-i18n-aria="intake_clear_search" aria-label="Clear search">
+                        <button x-show="query.length > 0 && !loading" x-cloak
+                            @click="query = ''; results = []; open = false" type="button"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full transition-colors z-10"
+                            data-i18n-aria="intake_clear_search" aria-label="Clear search">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
                         <div x-show="loading" class="absolute right-3 top-1/2 -translate-y-1/2 z-10">
                             <svg class="animate-spin w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
+                                    stroke-width="4" />
+                                <path class="opacity-75" fill="currentColor"
+                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                             </svg>
                         </div>
                     </div>
@@ -575,7 +721,8 @@
                             <a :href="drug.is_fda ? `/drugs/fda/${drug.slug}` : `/drugs/${drug.id}`"
                                 :class="focusedIdx === idx ? 'bg-primary/10' : 'hover:bg-white/40'"
                                 class="flex items-center gap-3 px-4 py-3 transition-colors border-b border-white/30 last:border-0">
-                                <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                <div
+                                    class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
                                     <span class="text-xs font-bold text-primary"
                                         x-text="drug.alpha_index || drug.name?.charAt(0) || '?'"></span>
                                 </div>
@@ -589,14 +736,16 @@
                         <a :href="`/search?q=${encodeURIComponent(query)}`"
                             class="flex items-center gap-2 px-4 py-2.5 text-sm text-primary font-medium hover:bg-primary/10 transition-colors">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                             See all results for “<span x-text="query"></span>”
                         </a>
                     </div>
                     <div x-show="open && results.length === 0 && !loading && query.length >= 2" x-cloak
                         class="absolute top-full left-0 right-0 mt-2 rounded-2xl px-4 py-6 text-center z-50 glass-strong">
-                        <p class="text-sm text-ink-500">No medicine found for “<span class="font-medium text-ink-800" x-text="query"></span>”</p>
+                        <p class="text-sm text-ink-500">No medicine found for “<span class="font-medium text-ink-800"
+                                x-text="query"></span>”</p>
                     </div>
                 </div>
 
@@ -625,19 +774,25 @@
                             class="flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold text-ink-800 bg-white/85 hover:bg-white border border-slate-200/90 shadow-[0_2px_8px_rgba(11,31,36,0.06)] hover:shadow-[0_4px_14px_rgba(11,31,36,0.12)] transition-all focus:outline-none"
                             style="backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);"
                             title="Multi-Language Switcher">
-                            <svg class="w-4 h-4 text-teal-700 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                            <svg class="w-4 h-4 text-teal-700 flex-shrink-0" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                             </svg>
-                            <span class="tracking-wider uppercase font-mono text-xs font-bold text-teal-900" x-text="currentMeta.code"></span>
-                            <span class="text-xs font-semibold text-slate-600 hidden lg:inline" x-text="'· ' + currentMeta.native"></span>
-                            <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="{ 'rotate-180': langOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
+                            <span class="tracking-wider uppercase font-mono text-xs font-bold text-teal-900"
+                                x-text="currentMeta.code"></span>
+                            <span class="text-xs font-semibold text-slate-600 hidden lg:inline"
+                                x-text="'· ' + currentMeta.native"></span>
+                            <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200"
+                                :class="{ 'rotate-180': langOpen }" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                    d="M19 9l-7 7-7-7" />
                             </svg>
                         </button>
 
                         {{-- Dropdown Panel --}}
-                        <div x-show="langOpen" x-cloak
-                            x-transition:enter="transition ease-out duration-200"
+                        <div x-show="langOpen" x-cloak x-transition:enter="transition ease-out duration-200"
                             x-transition:enter-start="opacity-0 translate-y-2 scale-95"
                             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
                             x-transition:leave="transition ease-in duration-150"
@@ -645,23 +800,32 @@
                             x-transition:leave-end="opacity-0 translate-y-2 scale-95"
                             class="absolute left-0 mt-2 w-60 rounded-2xl p-1.5 z-50 glass-strong shadow-2xl border border-white/90 max-h-80 overflow-y-auto">
                             <div class="px-3 py-2 border-b border-slate-100/70 mb-1 flex items-center justify-between">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Multi-Language</p>
-                                <span class="text-[9px] font-mono bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded font-bold">11 Languages</span>
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Multi-Language
+                                </p>
+                                <span
+                                    class="text-[9px] font-mono bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded font-bold">11
+                                    Languages</span>
                             </div>
                             <div class="space-y-0.5">
-                                <template x-for="lang in (window.PharmasisI18n ? window.PharmasisI18n.languages : [])" :key="lang.code">
+                                <template x-for="lang in (window.PharmasisI18n ? window.PharmasisI18n.languages : [])"
+                                    :key="lang.code">
                                     <button type="button" @click="selectLang(lang.code)"
                                         class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors"
                                         :class="currentLang === lang.code ? 'bg-primary/15 text-primary-dark font-bold' : 'hover:bg-white/60 text-ink-700 font-medium'">
                                         <div class="flex items-center gap-2.5 min-w-0">
-                                            <span class="w-6 h-5 rounded flex items-center justify-center text-[10px] font-bold font-mono uppercase bg-slate-100 text-slate-700 border border-slate-200/80" x-text="lang.code"></span>
+                                            <span
+                                                class="w-6 h-5 rounded flex items-center justify-center text-[10px] font-bold font-mono uppercase bg-slate-100 text-slate-700 border border-slate-200/80"
+                                                x-text="lang.code"></span>
                                             <div class="text-left truncate">
                                                 <p class="truncate" x-text="lang.native"></p>
                                                 <p class="text-[10px] opacity-60 truncate" x-text="lang.name"></p>
                                             </div>
                                         </div>
-                                        <svg x-show="currentLang === lang.code" class="w-4 h-4 text-primary flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                        <svg x-show="currentLang === lang.code"
+                                            class="w-4 h-4 text-primary flex-shrink-0" fill="none" stroke="currentColor"
+                                            viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                                d="M5 13l4 4L19 7" />
                                         </svg>
                                     </button>
                                 </template>
@@ -670,11 +834,20 @@
                     </div>
 
                     <a href="{{ route('facilities.index') }}" data-i18n="nav_facilities"
-                        class="nav-link-modern px-3.5 py-2 text-ink-700 hover:text-primary rounded-full transition-all">Facilities</a>
+                        class="nav-link-modern px-3.5 py-2 text-ink-700 hover:text-primary rounded-full transition-all whitespace-nowrap">Facilities</a>
                     <a href="{{ route('interactions.index') }}" data-i18n="nav_interactions"
-                        class="nav-link-modern px-3.5 py-2 text-ink-700 hover:text-primary rounded-full transition-all">Interactions</a>
-                    <a href="{{ route('drugs.search') }}" data-i18n="nav_browse"
-                        class="btn-gradient px-4 py-2 rounded-full font-semibold text-xs sm:text-sm">Browse</a>
+                        class="nav-link-modern px-3.5 py-2 text-ink-700 hover:text-primary rounded-full transition-all whitespace-nowrap">Interactions</a>
+                    <div class="flex items-center gap-2 ms-1 shrink-0">
+                        <a href="{{ route('drugs.search') }}" data-i18n="nav_browse"
+                            class="px-3.5 py-2 rounded-full font-semibold text-xs sm:text-sm text-ink-800 bg-white/80 hover:bg-white border border-slate-200/90 hover:border-primary/40 hover:text-primary-dark shadow-[0_1px_4px_rgba(11,31,36,0.05)] transition-all whitespace-nowrap shrink-0">Browse</a>
+                        @auth
+                            <a href="{{ route('account.show') }}" data-i18n="nav_account"
+                                class="btn-gradient px-4 py-2 rounded-full font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0">{{ __('auth_ui.nav_account') }}</a>
+                        @else
+                            <a href="{{ route('login') }}" data-i18n="nav_sign_in"
+                                class="btn-gradient px-4 py-2 rounded-full font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0">{{ __('auth_ui.sign_in_title') }}</a>
+                        @endauth
+                    </div>
                 </div>
 
                 {{-- Mobile: Hamburger & Lang Capsule --}}
@@ -697,23 +870,32 @@
                         <button @click="mOpen = !mOpen" @click.outside="mOpen = false" type="button"
                             class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-ink-700 bg-white/80 border border-slate-200 shadow-sm focus:outline-none"
                             style="backdrop-filter: blur(10px);">
-                            <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                            <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                             </svg>
-                            <span class="uppercase text-[11px] font-mono font-bold text-teal-900" x-text="currentMeta.code"></span>
+                            <span class="uppercase text-[11px] font-mono font-bold text-teal-900"
+                                x-text="currentMeta.code"></span>
                         </button>
                         <div x-show="mOpen" x-cloak
                             class="absolute right-0 mt-2 w-52 rounded-2xl p-1.5 z-50 glass-strong shadow-2xl border border-white/90 max-h-72 overflow-y-auto">
-                            <template x-for="lang in (window.PharmasisI18n ? window.PharmasisI18n.languages : [])" :key="lang.code">
+                            <template x-for="lang in (window.PharmasisI18n ? window.PharmasisI18n.languages : [])"
+                                :key="lang.code">
                                 <button type="button" @click="selectLang(lang.code)"
                                     class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors"
                                     :class="currentLang === lang.code ? 'bg-primary/15 text-primary-dark font-bold' : 'hover:bg-white/60 text-ink-700 font-medium'">
                                     <div class="flex items-center gap-2 truncate">
-                                        <span class="w-5 h-4 rounded flex items-center justify-center text-[9px] font-bold font-mono uppercase bg-slate-100 text-slate-700 border border-slate-200/80" x-text="lang.code"></span>
+                                        <span
+                                            class="w-5 h-4 rounded flex items-center justify-center text-[9px] font-bold font-mono uppercase bg-slate-100 text-slate-700 border border-slate-200/80"
+                                            x-text="lang.code"></span>
                                         <span class="truncate" x-text="lang.native"></span>
                                     </div>
-                                    <svg x-show="currentLang === lang.code" class="w-3.5 h-3.5 text-primary flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                    <svg x-show="currentLang === lang.code"
+                                        class="w-3.5 h-3.5 text-primary flex-shrink-0" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                            d="M5 13l4 4L19 7" />
                                     </svg>
                                 </button>
                             </template>
@@ -725,10 +907,13 @@
                         style="backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);"
                         :aria-expanded="mobileOpen" aria-label="Toggle menu">
                         <svg x-show="!mobileOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6h16M4 12h16M4 18h16"></path>
                         </svg>
-                        <svg x-show="mobileOpen" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        <svg x-show="mobileOpen" x-cloak class="w-5 h-5" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
                     </button>
                 </div>
@@ -739,14 +924,15 @@
                 {{-- Mobile Search --}}
                 <div class="px-1 pt-3 pb-2 relative" @keydown.escape="open = false; query = ''; results = []">
                     <div class="relative">
-                        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none z-10"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                         </svg>
                         <input type="text" x-model="query" @input.debounce.300ms="fetchInstant()"
                             @focus="if(query.length >= 2) open = true"
                             @keydown.enter.prevent="if(query) window.location.href=`/search?q=${encodeURIComponent(query)}`"
-                            placeholder="Search medicines…"
-                            data-i18n-placeholder="nav_search_mobile"
+                            placeholder="Search medicines…" data-i18n-placeholder="nav_search_mobile"
                             class="w-full pl-9 pr-4 py-2.5 text-sm rounded-2xl bg-white/85 hover:bg-white focus:bg-white border border-slate-300/90 hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 placeholder:text-ink-400 transition-all shadow-[0_4px_14px_rgba(11,31,36,0.07)]"
                             style="backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);"
                             autocomplete="off" />
@@ -758,8 +944,10 @@
                             <a :href="drug.is_fda ? `/drugs/fda/${drug.slug}` : `/drugs/${drug.id}`"
                                 @click="mobileOpen = false"
                                 class="flex items-center gap-3 px-4 py-3 hover:bg-white/40 transition-colors border-b border-white/30 last:border-0">
-                                <div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                                    <span class="text-xs font-bold text-primary" x-text="drug.name?.charAt(0) || '?'"></span>
+                                <div
+                                    class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                    <span class="text-xs font-bold text-primary"
+                                        x-text="drug.name?.charAt(0) || '?'"></span>
                                 </div>
                                 <p class="text-sm font-semibold text-ink-800 truncate" x-text="drug.name"></p>
                             </a>
@@ -771,25 +959,55 @@
                 <div class="px-1 pb-4 pt-2 space-y-1">
                     <a href="{{ route('facilities.index') }}" @click="mobileOpen = false"
                         class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-ink-700 hover:text-primary hover:bg-white/60 rounded-xl transition-all">
-                        <svg class="w-4 h-4 text-ink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zm0-8a3 3 0 100-6 3 3 0 000 6z"></path>
+                        <svg class="w-4 h-4 text-ink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zm0-8a3 3 0 100-6 3 3 0 000 6z">
+                            </path>
                         </svg>
                         <span data-i18n="nav_facilities">Facilities</span>
                     </a>
                     <a href="{{ route('interactions.index') }}" @click="mobileOpen = false"
                         class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-ink-700 hover:text-primary hover:bg-white/60 rounded-xl transition-all">
                         <svg class="w-4 h-4 text-ink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z">
+                            </path>
                         </svg>
                         <span data-i18n="nav_interactions">Interactions</span>
                     </a>
                     <a href="{{ route('drugs.search') }}" @click="mobileOpen = false"
-                        class="btn-gradient flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl">
-                        <svg class="w-4 h-4 text-white/85" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                        class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-ink-800 bg-white/80 hover:bg-white border border-slate-200/90 hover:border-primary/40 hover:text-primary-dark rounded-xl transition-all">
+                        <svg class="w-4 h-4 text-ink-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
                         </svg>
                         <span data-i18n="nav_browse">Browse Medicines</span>
                     </a>
+                    @auth
+                        <a href="{{ route('account.show') }}" @click="mobileOpen = false"
+                            class="btn-gradient flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl">
+                            <svg class="w-4 h-4 text-white/85 shrink-0" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0z">
+                                </path>
+                            </svg>
+                            <span data-i18n="nav_account">{{ __('auth_ui.nav_account') }}</span>
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" @click="mobileOpen = false"
+                            class="btn-gradient flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl">
+                            <svg class="w-4 h-4 text-white/85 shrink-0" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1">
+                                </path>
+                            </svg>
+                            <span data-i18n="nav_sign_in">{{ __('auth_ui.sign_in_title') }}</span>
+                        </a>
+                    @endauth
                 </div>
             </div>
         </nav>
@@ -799,86 +1017,132 @@
     {{-- Page Content Area (natural document scroll) --}}
     <div class="flex-1 relative" id="scroll-wrapper">
 
-    {{-- Page Content --}}
-    <main>
-        @yield('content')
-    </main>
+        {{-- Page Content --}}
+        <main>
+            @yield('content')
+        </main>
 
-    {{-- ════════════════════════════════════════ FOOTER ════════════════════════════════════════ --}}
-    <footer class="mt-24 relative overflow-hidden" style="background: linear-gradient(135deg,#061e20 0%,#0d4f52 60%,#1a7a7d 100%);">
-        {{-- Glass grid overlay --}}
-        <div class="absolute inset-0 opacity-[0.06] pointer-events-none" style="background-image: repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(159,216,225,0.7) 39px,rgba(159,216,225,0.7) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(159,216,225,0.7) 39px,rgba(159,216,225,0.7) 40px);"></div>
-        {{-- Glow orbs --}}
-        <div class="absolute top-0 right-0 w-80 h-80 rounded-full opacity-15 pointer-events-none" style="background: radial-gradient(circle, #3EAEB1, transparent 70%); transform: translate(30%,-40%);"></div>
-        <div class="absolute bottom-0 left-0 w-72 h-72 rounded-full opacity-10 pointer-events-none" style="background: radial-gradient(circle, #9FD8E1, transparent 70%); transform: translate(-30%,40%);"></div>
+        {{-- ════════════════════════════════════════ FOOTER ════════════════════════════════════════ --}}
+        <footer class="mt-24 relative overflow-hidden"
+            style="background: linear-gradient(135deg,#061e20 0%,#0d4f52 60%,#1a7a7d 100%);">
+            {{-- Glass grid overlay --}}
+            <div class="absolute inset-0 opacity-[0.06] pointer-events-none"
+                style="background-image: repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(159,216,225,0.7) 39px,rgba(159,216,225,0.7) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(159,216,225,0.7) 39px,rgba(159,216,225,0.7) 40px);">
+            </div>
+            {{-- Glow orbs --}}
+            <div class="absolute top-0 right-0 w-80 h-80 rounded-full opacity-15 pointer-events-none"
+                style="background: radial-gradient(circle, #3EAEB1, transparent 70%); transform: translate(30%,-40%);">
+            </div>
+            <div class="absolute bottom-0 left-0 w-72 h-72 rounded-full opacity-10 pointer-events-none"
+                style="background: radial-gradient(circle, #9FD8E1, transparent 70%); transform: translate(-30%,40%);">
+            </div>
 
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-8">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-12 mb-12">
-                <div>
-                    <div class="flex items-center gap-2.5 mb-5">
-                        <div class="relative">
-                            <div class="absolute inset-0 bg-teal-400/30 rounded-xl blur-md"></div>
-                            <img src="{{ asset('images/icon.png') }}" alt="Pharmasis Logo" class="relative w-9 h-9 object-contain opacity-95">
+            <div class="relative max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-8">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-12 mb-12">
+                    <div>
+                        <div class="flex items-center gap-2.5 mb-5">
+                            <img src="{{ asset('images/pharmasis-emblem-share.png') }}" alt=""
+                                class="w-9 h-9 object-contain opacity-95" style="background:transparent">
+                            <span class="text-[1.7rem] leading-none font-display tracking-tight"
+                                style="background: linear-gradient(90deg,#9FD8E1,#61BACA); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
+                                Pharmasis
+                            </span>
                         </div>
-                        <span class="text-[1.7rem] leading-none font-display tracking-tight"
-                              style="background: linear-gradient(90deg,#9FD8E1,#61BACA); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
-                            Pharmasis
-                        </span>
-                    </div>
-                    <p class="text-sm text-teal-100/75 leading-relaxed max-w-xs">
-                        <span class="display-italic text-teal-50/90" data-i18n="footer_tagline">Know your medicine.</span>
-                        <span data-i18n="footer_desc">Clear reference information to prepare for consultation.</span>
-                    </p>
-                    {{-- Stat pills --}}
-                    <div class="flex gap-2 mt-6 flex-wrap">
-                        <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100" data-i18n="footer_reference">Reference database</span>
-                        <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100" data-i18n="footer_preconsult">Pre-consultation support</span>
-                    </div>
-                </div>
-                <div>
-                    <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_links">Quick links</h3>
-                    <ul class="space-y-3 text-sm">
-                        <li><a href="{{ route('home') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="footer_home">Home</span></a></li>
-                        <li><a href="{{ route('interactions.index') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="nav_interactions">Check interactions</span></a></li>
-                        <li><a href="{{ route('drugs.search') }}" class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-primary inline-block"></span><span data-i18n="nav_browse">Browse medicines</span></a></li>
-                    </ul>
-                    <h3 class="text-white/90 mt-8 mb-4 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_contact">Contact &amp; social</h3>
-                    <ul class="space-y-3 text-sm">
-                        <li>
-                            <a href="mailto:teampharmasis@gmail.com" class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
-                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 6 8-6"/></svg>
-                                <span dir="ltr" class="break-all">teampharmasis@gmail.com</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="https://www.instagram.com/pharmasis.ai/" target="_blank" rel="noopener noreferrer" class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
-                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none"/></svg>
-                                <span dir="ltr">Instagram · @pharmasis.ai</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="https://www.linkedin.com/company/pharmasis-ai/" target="_blank" rel="noopener noreferrer" class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
-                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 10v7M11.5 17v-7m0 3.5a3.5 3.5 0 0 1 7 0V17"/><circle cx="7.5" cy="7" r="0.75" fill="currentColor" stroke="none"/></svg>
-                                <span dir="ltr">LinkedIn · Pharmasis</span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-                <div>
-                    <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]" data-i18n="footer_disclaimer">Disclaimer</h3>
-                    <div class="rounded-2xl p-4 glass-dark">
-                        <p class="text-xs text-teal-100/75 leading-relaxed" data-i18n="footer_disclaimer_text">
-                            This platform provides educational information only and does not replace professional medical advice. Consult a licensed healthcare professional before making medical decisions.
+                        <p class="text-sm text-teal-100/75 leading-relaxed max-w-xs">
+                            <span class="display-italic text-teal-50/90" data-i18n="footer_tagline">Know your
+                                medicine.</span>
+                            <span data-i18n="footer_desc">Clear reference information to prepare for
+                                consultation.</span>
                         </p>
+                        {{-- Stat pills --}}
+                        <div class="flex gap-2 mt-6 flex-wrap">
+                            <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100"
+                                data-i18n="footer_reference">Reference database</span>
+                            <span class="text-[11px] font-semibold px-3 py-1 rounded-full glass-dark text-teal-100"
+                                data-i18n="footer_preconsult">Pre-consultation support</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]"
+                            data-i18n="footer_links">Quick links</h3>
+                        <ul class="space-y-3 text-sm">
+                            <li><a href="{{ route('home') }}"
+                                    class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span
+                                        class="w-1 h-1 rounded-full bg-primary inline-block"></span><span
+                                        data-i18n="footer_home">Home</span></a></li>
+                            <li><a href="{{ route('interactions.index') }}"
+                                    class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span
+                                        class="w-1 h-1 rounded-full bg-primary inline-block"></span><span
+                                        data-i18n="nav_interactions">Check interactions</span></a></li>
+                            <li><a href="{{ route('drugs.search') }}"
+                                    class="text-teal-100/75 hover:text-teal-200 transition-colors flex items-center gap-2"><span
+                                        class="w-1 h-1 rounded-full bg-primary inline-block"></span><span
+                                        data-i18n="nav_browse">Browse medicines</span></a></li>
+                        </ul>
+                        <h3 class="text-white/90 mt-8 mb-4 text-xs font-semibold uppercase tracking-[0.18em]"
+                            data-i18n="footer_contact">Contact &amp; social</h3>
+                        <ul class="space-y-3 text-sm">
+                            <li>
+                                <a href="mailto:teampharmasis@gmail.com"
+                                    class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.5" aria-hidden="true">
+                                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 6 8-6" />
+                                    </svg>
+                                    <span dir="ltr" class="break-all">teampharmasis@gmail.com</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="https://www.instagram.com/pharmasis.ai/" target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.5" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="5" />
+                                        <circle cx="12" cy="12" r="4" />
+                                        <circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none" />
+                                    </svg>
+                                    <span dir="ltr">Instagram · @pharmasis.ai</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="https://www.linkedin.com/company/pharmasis-ai/" target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="text-teal-100/75 hover:text-teal-200 focus-visible:text-white transition-colors flex items-center gap-2">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.5" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="3" />
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M7.5 10v7M11.5 17v-7m0 3.5a3.5 3.5 0 0 1 7 0V17" />
+                                        <circle cx="7.5" cy="7" r="0.75" fill="currentColor" stroke="none" />
+                                    </svg>
+                                    <span dir="ltr">LinkedIn · Pharmasis</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="text-white/90 mb-5 text-xs font-semibold uppercase tracking-[0.18em]"
+                            data-i18n="footer_disclaimer">Disclaimer</h3>
+                        <div class="rounded-2xl p-4 glass-dark">
+                            <p class="text-xs text-teal-100/75 leading-relaxed" data-i18n="footer_disclaimer_text">
+                                This platform provides educational information only and does not replace professional
+                                medical advice. Consult a licensed healthcare professional before making medical
+                                decisions.
+                            </p>
+                        </div>
                     </div>
                 </div>
+                <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2"
+                    style="border-top:1px solid rgba(62,174,177,0.18);">
+                    <p class="text-xs text-teal-200/45">© {{ date('Y') }} Pharmasis. <span
+                            data-i18n="footer_educational">For educational purposes only.</span></p>
+                    <p class="text-xs text-teal-200/65" data-i18n="footer_sources">Historical WebMD entries and OpenFDA
+                        drug-label records; review pending. Not for diagnosis or treatment.</p>
+                </div>
             </div>
-            <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2" style="border-top:1px solid rgba(62,174,177,0.18);">
-                <p class="text-xs text-teal-200/45">© {{ date('Y') }} Pharmasis. <span data-i18n="footer_educational">For educational purposes only.</span></p>
-                <p class="text-xs text-teal-200/65" data-i18n="footer_sources">Historical WebMD entries and OpenFDA drug-label records; review pending. Not for diagnosis or treatment.</p>
-            </div>
-        </div>
-    </footer>
+        </footer>
 
     </div>{{-- /scroll-wrapper --}}
 
@@ -946,20 +1210,33 @@
         }
     </script>
 
-    {{-- ════════════════════════════════════════ MINIMALIST BARE iOS SPINNER PRELOADER ════════════════════════════════════════ --}}
-    <div id="pharmasis-lang-preloader" class="hidden fixed inset-0 z-[99999] flex flex-col items-center justify-center gap-3 select-none"
+    {{-- ════════════════════════════════════════ MINIMALIST BARE iOS SPINNER PRELOADER
+    ════════════════════════════════════════ --}}
+    <div id="pharmasis-lang-preloader"
+        class="hidden fixed inset-0 z-[99999] flex flex-col items-center justify-center gap-3 select-none"
         style="background: rgba(255,255,255,0.45); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);">
-        
+
         {{-- Compact Bare Minimalist Dark iOS spinner --}}
         <div class="ios-spinner" style="transform: scale(1.05); transform-origin: center;">
-            <div></div><div></div><div></div><div></div>
-            <div></div><div></div><div></div><div></div>
-            <div></div><div></div><div></div><div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
         </div>
         {{-- Language switching text label --}}
-        <p id="pharmasis-preloader-text" class="text-xs font-semibold text-ink-600 tracking-wide mt-1" style="opacity:0.7;">Changing language...</p>
+        <p id="pharmasis-preloader-text" class="text-xs font-semibold text-ink-600 tracking-wide mt-1"
+            style="opacity:0.7;">Changing language...</p>
     </div>
 
+    @include('partials.navigation-feedback')
     @include('partials.cookie-consent')
     @stack('scripts')
 </body>

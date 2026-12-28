@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class Drug extends Model
 {
-    protected $table = 'drugs';
+    protected $table = 'masterdata.drugs';
     protected $primaryKey = 'id';
     public $incrementing = false;
     protected $keyType = 'string';

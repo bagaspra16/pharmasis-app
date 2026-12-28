@@ -50,12 +50,12 @@ class TrackTraffic
         $duration = (int) round((microtime(true) - $start) * 1000);
 
         try {
-            DB::table('traffic_visits')
+            DB::transaction(fn () => DB::table('traffic_visits')
                 ->where('id', $visitId)
                 ->update([
                     'status_code' => $response->getStatusCode(),
                     'duration_ms' => $duration,
-                ]);
+                ]));
         } catch (Throwable $e) {
             Log::warning('TrackTraffic.terminate failed', ['error' => $e->getMessage()]);
         }

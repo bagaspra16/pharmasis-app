@@ -65,12 +65,12 @@
     // The managed widget is the only interactive control in the intake form.
     function askInlineTurnstile(challenge, validate, mount) {
         const previousFocus = document.activeElement;
-        const group = el('div', '', 'width:100%;max-width:300px;text-align:start;');
+        const group = el('div', '', 'width:100%;max-width:300px;flex:none;margin-inline-start:auto;text-align:start;');
         group.setAttribute('role', 'group');
         group.setAttribute('aria-label', 'Cloudflare Turnstile');
         const status = el('p', t().loading_widget, 'font-size:12px;line-height:1.4;color:#475569;margin:0 0 4px;');
         status.setAttribute('role', 'status');
-        const widget = el('div', '', 'width:100%;min-height:65px;');
+        const widget = el('div', '', 'width:100%;min-height:65px;display:flex;justify-content:flex-end;');
         group.append(status, widget);
         mount.appendChild(group);
         return new Promise(resolve => {
@@ -118,7 +118,7 @@
                 widgetId = turnstile.render(widget, {
                     sitekey: challenge.site_key, action:'pharmasis_check', cData:challenge.id,
                     language:window.PharmasisI18n?.getLanguage() === 'id' ? 'id' : 'auto',
-                    theme:'light', size: mount.clientWidth < 300 ? 'compact' : 'normal', 'response-field':false,
+                    theme:'light', size: widget.clientWidth < 300 ? 'compact' : 'normal', 'response-field':false,
                     callback:verified,
                     'error-callback':() => { if (!validating) fail(); },
                     'expired-callback':() => { if (!validating) fail(); },

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Drug;
 use App\Services\AiSimplifierService;
 use App\Services\AnalyticsRecorder;
+use App\Services\Billing\InsufficientCreditsException;
+use App\Services\Billing\UsageGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -30,12 +32,29 @@ class AiController extends Controller
             'language' => 'nullable|string|max:50',
         ]);
 
-        $result = $this->aiService->simplify(
-            $request->string('drug_id'),
-            $request->string('field'),
-            $request->string('text'),
-            $request->string('language')->value() ?: 'English'
-        );
+        try {
+            $usageGuard = app(UsageGuardService::class);
+            $result = $usageGuard->execute(
+                $request->user(),
+                'ai_simplify',
+                fn () => $this->aiService->simplify(
+                    $request->string('drug_id'),
+                    $request->string('field'),
+                    $request->string('text'),
+                    $request->string('language')->value() ?: 'English'
+                ),
+                $usageGuard->operationKeyFromRequest($request, 'ai_simplify'),
+                'groq',
+                (string) config('services.groq.model', 'openai/gpt-oss-120b')
+            );
+        } catch (InsufficientCreditsException $e) {
+            return response()->json([
+                'success' => false,
+                'code' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? 'guest_trial_exhausted' : 'quota_exhausted',
+                'next_url' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? route('register') : route('account.billing'),
+                'error' => __($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message'),
+            ], 402)->header('Cache-Control', 'private, no-store');
+        }
 
         AnalyticsRecorder::simplifier($request, [
             'output_length' => isset($result['simplified']) && is_string($result['simplified'])
@@ -72,12 +91,29 @@ class AiController extends Controller
 
         $language = $request->string('language_name')->value() ?: 'English';
 
-        $result = $this->aiService->humanizeDrug(
-            $request->string('drug_id'),
-            $request->string('drug_name'),
-            $request->input('sections', []),
-            $language
-        );
+        try {
+            $usageGuard = app(UsageGuardService::class);
+            $result = $usageGuard->execute(
+                $request->user(),
+                'ai_humanize_drug',
+                fn () => $this->aiService->humanizeDrug(
+                    $request->string('drug_id'),
+                    $request->string('drug_name'),
+                    $request->input('sections', []),
+                    $language
+                ),
+                $usageGuard->operationKeyFromRequest($request, 'ai_humanize_drug'),
+                'groq',
+                (string) config('services.groq.model', 'openai/gpt-oss-120b')
+            );
+        } catch (InsufficientCreditsException $e) {
+            return response()->json([
+                'success' => false,
+                'code' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? 'guest_trial_exhausted' : 'quota_exhausted',
+                'next_url' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? route('register') : route('account.billing'),
+                'error' => __($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message'),
+            ], 402)->header('Cache-Control', 'private, no-store');
+        }
 
         return response()->json($result, $result['success'] ? 200 : 503);
     }

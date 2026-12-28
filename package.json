@@ -3,11 +3,14 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "vite build"
+        "build": "vite build",
+        "build:ui": "tailwindcss -c tailwind.config.cjs -i resources/css/pharmasis-ui.css -o public/css/pharmasis-ui.css --minify && tailwindcss -c tailwind.auth.config.cjs -i resources/css/pharmasis-ui.css -o public/css/pharmasis-auth.css --minify && mkdir -p public/js/vendor && cp node_modules/alpinejs/dist/cdn.min.js public/js/vendor/alpine.min.js"
     },
     "devDependencies": {
+        "alpinejs": "3.14.9",
         "axios": "^1.6.4",
         "laravel-vite-plugin": "^1.0.0",
+        "tailwindcss": "3.4.19",
         "vite": "^5.0.0"
     }
 }

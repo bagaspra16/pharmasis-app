@@ -6,18 +6,36 @@
             mouseX: -1000, mouseY: -1000,
             gridOffsetX: 0, gridOffsetY: 0,
             speedX: 0.5, speedY: 0.5,
-            animationFrame: null,
-            init() { this.animateGrid(); },
-            destroy() { if (this.animationFrame) cancelAnimationFrame(this.animationFrame); },
+            animationFrame: null, gridObserver: null, lastGridFrame: 0,
+            init() {
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                if (!('IntersectionObserver' in window)) { this.animateGrid(); return; }
+                this.gridObserver = new IntersectionObserver(entries => {
+                    if (entries[0]?.isIntersecting && this.animationFrame === null) this.animateGrid();
+                    else if (!entries[0]?.isIntersecting && this.animationFrame !== null) {
+                        cancelAnimationFrame(this.animationFrame);
+                        this.animationFrame = null;
+                    }
+                });
+                this.gridObserver.observe(this.$el);
+            },
+            destroy() {
+                this.gridObserver?.disconnect();
+                if (this.animationFrame !== null) cancelAnimationFrame(this.animationFrame);
+                this.animationFrame = null;
+            },
             handleMouseMove(e) {
                 const rect = this.$refs.container.getBoundingClientRect();
                 this.mouseX = e.clientX - rect.left;
                 this.mouseY = e.clientY - rect.top;
             },
-            animateGrid() {
-                this.gridOffsetX = (this.gridOffsetX + this.speedX) % 40;
-                this.gridOffsetY = (this.gridOffsetY + this.speedY) % 40;
-                this.animationFrame = requestAnimationFrame(() => this.animateGrid());
+            animateGrid(time = performance.now()) {
+                if (time - this.lastGridFrame >= 32) {
+                    this.gridOffsetX = (this.gridOffsetX + this.speedX * 2) % 40;
+                    this.gridOffsetY = (this.gridOffsetY + this.speedY * 2) % 40;
+                    this.lastGridFrame = time;
+                }
+                this.animationFrame = requestAnimationFrame(next => this.animateGrid(next));
             }
         }));
     });
@@ -77,6 +95,7 @@
             role: 'patient',       // 'doctor' | 'patient': set upfront, default patient
 
             /* ── Perspective (= role, selected at start, defaults safely to Patient Mode) ── */
+            canViewClinical: window.PharmasisReportAccess?.clinical === true,
             perspective: 'patient',          // 'patient' | 'doctor'
             perspectiveCache: { patient: null, doctor: null },
             stageSummary: null,              // { 1: n, 2: n, 3: n } from server
@@ -751,7 +770,7 @@
                 return isId ? 'Salin Panduan Darurat' : 'Copy Emergency Guidance';
             },
 
-            get isDoctor() { return (this.role || this.perspective) === 'doctor'; },
+            get isDoctor() { return this.canViewClinical && (this.role || this.perspective) === 'doctor'; },
             get roleQuestion() { return this.questions.find(q => q.is_role); },
 
             /**
@@ -912,24 +931,26 @@
 
             init() {
                 try {
+                    // Legacy privileged browser cache must not survive an account transition.
+                    this.cleanLegacyReportCache();
                     // Migrate legacy ceksehat* localStorage keys to canonical medicheck* keys
-                    const oldHistory = localStorage.getItem('ceksehatHistory');
-                    if (oldHistory && !localStorage.getItem('medicheckHistory')) {
-                        localStorage.setItem('medicheckHistory', oldHistory);
-                        localStorage.removeItem('ceksehatHistory');
+                    const oldHistory = localStorage.getItem((window.pharmasisReportStorageKey?.('ceksehatHistory') || 'ceksehatHistory'));
+                    if (oldHistory && !localStorage.getItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory'))) {
+                        localStorage.setItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory'), oldHistory);
+                        localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatHistory') || 'ceksehatHistory'));
                     }
-                    const oldCurrent = localStorage.getItem('ceksehatCurrentResult');
-                    if (oldCurrent && !localStorage.getItem('medicheckCurrentResult')) {
-                        localStorage.setItem('medicheckCurrentResult', oldCurrent);
-                        localStorage.removeItem('ceksehatCurrentResult');
+                    const oldCurrent = localStorage.getItem((window.pharmasisReportStorageKey?.('ceksehatCurrentResult') || 'ceksehatCurrentResult'));
+                    if (oldCurrent && !localStorage.getItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'))) {
+                        localStorage.setItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'), oldCurrent);
+                        localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatCurrentResult') || 'ceksehatCurrentResult'));
                     }
 
                     // Restore active in-progress session draft from sessionStorage first (survives refresh / accidental nav)
-                    const draftRaw = sessionStorage.getItem('medicheckActiveDraft');
+                    const draftRaw = sessionStorage.getItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
                     if (draftRaw) {
                         const draft = JSON.parse(draftRaw);
                         const draftAge = Date.now() - (draft.savedAtMs || 0);
-                        if (draftAge < 2 * 60 * 60 * 1000) {
+                        if (draftAge < 2 * 60 * 60 * 1000 && draft.role !== 'doctor' && draft.perspective !== 'doctor' && !this.canViewClinical) {
                             this.activeTab = draft.activeTab || 'text';
                             this.symptoms = draft.symptoms || '';
                             this.firstPrompt = draft.firstPrompt || '';
@@ -969,10 +990,10 @@
                                 this.focusEmergencyPanel('auto');
                             }
                         } else {
-                            sessionStorage.removeItem('medicheckActiveDraft');
+                            sessionStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
                         }
                     } else {
-                        const stored = localStorage.getItem('medicheckCurrentResult');
+                        const stored = localStorage.getItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'));
                         if (stored) {
                             const parsed = JSON.parse(stored);
                             // Preserve saved consultation reliably for normal users; only clear automatically on kiosk reset.
@@ -1067,7 +1088,7 @@
             },
 
             applyRestoredRecord(parsed, smoothScroll = true) {
-                if (!parsed || !parsed.result) return;
+                if (!parsed || !parsed.result || parsed.result.role === 'doctor') return;
                 const r = parsed.result;
                 this.cancelKiosk();
                 this.error = '';
@@ -1101,8 +1122,9 @@
             },
 
             persistDraft() {
+                if (this.canViewClinical || this.role === 'doctor' || this.perspective === 'doctor') return;
                 try {
-                    sessionStorage.setItem('medicheckActiveDraft', JSON.stringify({
+                    sessionStorage.setItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'), JSON.stringify({
                         savedAtMs: Date.now(),
                         phase: this.phase,
                         activeTab: this.activeTab,
@@ -1147,7 +1169,7 @@
             },
 
             setPerspective(p) {
-                const mode = p === 'doctor' ? 'doctor' : 'patient';
+                const mode = p === 'doctor' && this.canViewClinical ? 'doctor' : 'patient';
                 this.perspective = mode;
                 this.role = mode;
                 this.persistDraft();
@@ -1629,7 +1651,8 @@
                     const routeData = routeJson.data || routeJson;
                     if (routeData.resolved_lang) this.conversationLang = routeData.resolved_lang;
                     if (!routeRes.ok || routeJson.success === false || !['medi_facts', 'medi_check', 'medi_combo', 'emergency_alert'].includes(routeData.classification)) {
-                        this.error = this.requestError(routeJson, routeRes.ok ? 503 : routeRes.status, 'route');
+                        this.error = routeRes.status===402 && routeJson.error ? routeJson.error : this.requestError(routeJson, routeRes.ok ? 503 : routeRes.status, 'route');
+                    if(routeRes.status===402)window.dispatchEvent(new Event('pharmasis:usage-updated'));
                         this.stopProcessingTimer();
                         this.screening = false;
                         this.screeningStageText = '';
@@ -1637,6 +1660,7 @@
                     }
                     classification = routeData.classification;
                     this.mcData = routeData;
+                    window.dispatchEvent(new Event('pharmasis:usage-updated'));
                     if (routeData.input_analysis) this.inputAnalysis = routeData.input_analysis;
                 } catch (e) {
                     if (e.name === 'AbortError' || signal.aborted) return;
@@ -1692,7 +1716,7 @@
                     this.conclusion = factsDossier.conclusion;
                     this.perspectiveCache = {
                         patient: { ...factsDossier, role: 'patient', conclusion: { ...factsDossier.conclusion, mode: 'patient' } },
-                        doctor:  { ...factsDossier, role: 'doctor',  conclusion: { ...factsDossier.conclusion, mode: 'doctor' } },
+                        doctor: this.canViewClinical ? { ...factsDossier, role: 'doctor', conclusion: { ...factsDossier.conclusion, mode: 'doctor' } } : null,
                     };
                     this.lastRetryFn = null;
                     this.showResultTranscript = false;
@@ -1887,7 +1911,7 @@
                 this.screeningStageText = '';
                 this.voiceReviewPending = false;
                 this.voicePreview = null;
-                sessionStorage.removeItem('medicheckActiveDraft');
+                sessionStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
             },
 
             /* Cancel any active screening cycle (loading, questions, concluding) and reset to clean intake */
@@ -1943,9 +1967,9 @@
                     allergies_status: 'unknown',
                     conditions: '',
                 };
-                localStorage.removeItem('medicheckCurrentResult');
-                localStorage.removeItem('ceksehatCurrentResult');
-                sessionStorage.removeItem('medicheckActiveDraft');
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'));
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatCurrentResult') || 'ceksehatCurrentResult'));
+                sessionStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
                 this.pushNavState('intake', 0);
                 this.$nextTick(() => {
                     const ta = this.$refs?.symptomTextarea;
@@ -2142,6 +2166,7 @@
             /* Switch perspective directly on the results page — uses cached result or re-concludes without repeating intake */
             async switchPerspective(newRole) {
                 const targetRole = newRole === 'doctor' ? 'doctor' : 'patient';
+                if (targetRole === 'doctor' && !this.canViewClinical) return;
                 if (this.phase !== 'result' || this.perspectiveSwitching || this.analyzing || !this.result) return;
                 if (targetRole === (this.role || this.perspective)) return;
                 this.clearReportErrors();
@@ -2216,7 +2241,7 @@
                 if (this.analyzing) return;
                 const roleQ = this.roleQuestion;
                 if (roleQ) this.answers[roleQ.id] = { chips: [choice], text: '' };
-                const selectedRole = index === 0 ? 'doctor' : 'patient';
+                const selectedRole = index === 0 && this.canViewClinical ? 'doctor' : 'patient';
                 this.role = selectedRole;
                 this.perspective = selectedRole;
                 this.persistDraft();
@@ -2244,7 +2269,7 @@
             async runConclude(submissionId = null) {
                 if (this.analyzing) return;
                 const subId = submissionId || this.newSubmissionId();
-                const targetRole = this.role || this.perspective || 'patient';
+                const targetRole = this.canViewClinical && (this.role || this.perspective) === 'doctor' ? 'doctor' : 'patient';
                 this.role = targetRole;
                 this.error = '';
                 this.lastRetryFn = () => this.runConclude(subId);
@@ -2321,6 +2346,7 @@
                         this.currentStep = this.concludeSteps.length;
                         this.result = data.data;
                         this.conclusion = data.data?.conclusion || null;
+                        window.dispatchEvent(new Event('pharmasis:usage-updated'));
                         this.perspectiveCache[targetRole] = data.data;
                         this.lastRetryFn = null;
                         this.clearReportErrors();
@@ -2623,9 +2649,9 @@
             },
             resetKiosk() {
                 this.cancelKiosk();
-                localStorage.removeItem('medicheckCurrentResult');
-                localStorage.removeItem('ceksehatCurrentResult');
-                sessionStorage.removeItem('medicheckActiveDraft');
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'));
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatCurrentResult') || 'ceksehatCurrentResult'));
+                sessionStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
                 window.location.reload();
             },
             clearKioskTimers() {
@@ -2635,11 +2661,36 @@
             },
             cancelKiosk() { this.clearKioskTimers(); this.showKioskPopup = false; },
 
+            cleanLegacyReportCache() {
+                const clean = value => {
+                    if (!value || typeof value !== 'object') return value;
+                    if (Array.isArray(value)) return value.map(clean);
+                    const result = {};
+                    for (const [key, item] of Object.entries(value)) {
+                        if (['clinician_mode','doctor_mode','differential','differential_diagnoses','clinical_summary','icd10','icd_10','recommended_workup','drug_regimen_considerations'].includes(key)) continue;
+                        if (key === 'doctor' && item && typeof item === 'object') continue;
+                        result[key] = clean(item);
+                    }
+                    return result;
+                };
+                for (const [storage, key] of [[localStorage,'medicheckHistory'],[localStorage,'ceksehatHistory'],[localStorage,'medicheckCurrentResult'],[localStorage,'ceksehatCurrentResult'],[sessionStorage,'medicheckActiveDraft']]) {
+                    try {
+                        const raw = storage.getItem(key);
+                        if (!raw) continue;
+                        const value = JSON.parse(raw);
+                        const privileged = record => record?.role === 'doctor' || record?.perspective === 'doctor' || record?.result?.role === 'doctor';
+                        if (Array.isArray(value)) storage.setItem(key, JSON.stringify(clean(value.filter(record => !privileged(record)))));
+                        else if (privileged(value)) storage.removeItem(key);
+                        else storage.setItem(key, JSON.stringify(clean(value)));
+                    } catch (_) { /* A corrupt cache is never rendered as a report. */ }
+                }
+            },
+
             /* ══════════════ localStorage ══════════════ */
             saveToStorage() {
-                if (!this.result) return;
+                if (!this.result || this.canViewClinical || this.result.role === 'doctor') return;
                 try {
-                    localStorage.setItem('medicheckCurrentResult', JSON.stringify({
+                    localStorage.setItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'), JSON.stringify({
                         id: 'cs_' + Date.now(),
                         savedAt: new Date().toISOString(),
                         firstPrompt: this.firstPrompt || '',
@@ -2651,8 +2702,9 @@
                 } catch (e) { /* ignore */ }
             },
             saveToHistory(resultData) {
+                if (this.canViewClinical || resultData.role === 'doctor') return null;
                 try {
-                    let history = JSON.parse(localStorage.getItem('medicheckHistory') || '[]');
+                    let history = JSON.parse(localStorage.getItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory')) || '[]');
                     if (!Array.isArray(history)) history = [];
                     const c = resultData.conclusion || {};
                     const cls = resultData.classification || (this.factsData ? 'medi_combo' : 'medi_check');
@@ -2680,7 +2732,7 @@
                     };
                     history.unshift(rec);
                     if (history.length > 10) history = history.slice(0, 10);
-                    localStorage.setItem('medicheckHistory', JSON.stringify(history));
+                    localStorage.setItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory'), JSON.stringify(history));
                     window.dispatchEvent(new CustomEvent('medicheck-history-updated'));
                     return rec.id;
                 } catch (e) { return null; }
@@ -2706,7 +2758,8 @@
                 const lang = this.reportLocale();
                 const date = !emergency && r?.timestamp ? new Date(r.timestamp) : new Date();
                 const dateString = (Number.isNaN(date.getTime()) ? new Date() : date).toLocaleString(lang);
-                const isDoctor = !emergency && r.role === 'doctor';
+                if (!emergency && r.role === 'doctor' && !this.canViewClinical) return null;
+                const isDoctor = !emergency && r.role === 'doctor' && this.canViewClinical;
                 const cls = emergency ? 'emergency_alert' : r.classification || this.dossierClassification;
                 const type = emergency ? L('report_emergency_brief', 'Urgent care guidance') :
                     cls === 'medi_facts' ? L('report_facts_brief', 'Medical information summary') :

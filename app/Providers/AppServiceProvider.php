@@ -13,6 +13,17 @@ class AppServiceProvider extends ServiceProvider
     {
         // ClinicalInputAnalyzer is a pure deterministic PHP class — no external deps.
         $this->app->singleton(\App\Services\Intake\ClinicalInputAnalyzer::class);
+        $this->app->singleton(\App\Services\UiTranslationService::class);
+        $this->app->singleton(\App\Services\Billing\PlanCatalogService::class);
+        $this->app->singleton(\App\Services\Billing\EntitlementService::class);
+        $this->app->singleton(\App\Services\Billing\CreditLedgerService::class);
+        $this->app->scoped(\App\Services\Billing\UsageMeter::class);
+        $this->app->scoped(\App\Services\Billing\UsageGuardService::class);
+        $this->app->singleton(\App\Services\Billing\BillingOverviewService::class);
+        $this->app->bind(
+            \App\Services\Billing\Gateways\PaymentGatewayInterface::class,
+            fn($app) => config('pharmasis_billing.payment.mode') === 'sandbox' ? $app->make(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class) : $app->make(\App\Services\Billing\Gateways\MidtransSnapStubAdapter::class),
+        );
     }
 
     /**

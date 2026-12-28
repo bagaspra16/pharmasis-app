@@ -276,6 +276,10 @@ class IntakeTest extends TestCase
 
     public function test_adaptive_intake_achieves_target_interaction_reduction_without_omitting_safety(): void
     {
+        $this->actingAs((new \App\Models\User())->forceFill([
+            'id' => -901, 'public_id' => 'synthetic-test-admin', 'role' => 'super_admin',
+            'account_status' => 'active', 'session_version' => 1,
+        ]));
         Http::fake();
 
         // Rich patient input with explicit age, duration, severity, meds & no allergies
@@ -306,6 +310,10 @@ class IntakeTest extends TestCase
 
     public function test_perspective_adapts_wording_and_allows_switching_on_results_without_reassessment(): void
     {
+        $this->actingAs((new \App\Models\User())->forceFill([
+            'id' => -901, 'public_id' => 'synthetic-test-admin', 'role' => 'super_admin',
+            'account_status' => 'active', 'session_version' => 1,
+        ]));
         Http::fake(['api.groq.com/*' => Http::sequence()
             ->push(['choices' => [['message' => ['content' => json_encode(['present' => [], 'other_symptoms' => false])]]]])
             ->push(['choices' => [['message' => ['content' => json_encode(['mode' => 'patient', 'reassurance' => 'Rest well.', 'assumed_condition' => ['name' => 'Viral URI', 'plain_explanation' => 'Common cold.'], 'self_care' => ['Hydrate'], 'lifestyle' => ['Rest'], 'when_to_seek_care' => 'Worsens', 'which_doctor' => 'GP', 'what_to_ask_doctor' => ['Next step?'], 'disclaimer' => 'Info only.'])]]]])
@@ -380,6 +388,10 @@ class IntakeTest extends TestCase
 
     public function test_medicheck_view_renders_three_stages_upfront_perspective_and_distinct_options(): void
     {
+        $this->actingAs((new \App\Models\User())->forceFill([
+            'id' => -901, 'public_id' => 'synthetic-test-admin', 'role' => 'super_admin',
+            'account_status' => 'active', 'session_version' => 1,
+        ]));
         $html = view('partials.hero-medicheck-id')->render();
 
         $this->assertStringContainsString('stageMeta', $html);

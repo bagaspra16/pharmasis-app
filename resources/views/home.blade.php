@@ -6,7 +6,70 @@
 : 'Pharmasis helps you prepare structured pre-consultation symptom notes and explore medicine reference entries. For educational support only. Consult a qualified healthcare professional.')
 
 @push('head')
+    <script>
+        // Home only: the real layout is already server-rendered. Guard just the
+        // interactive intake until Alpine has initialized, never introduce a delay.
+        (() => {
+            const root = document.documentElement;
+            root.setAttribute('data-home-booting', '');
+            let done = false;
+            const release = () => {
+                if (done) return;
+                done = true;
+                clearTimeout(failOpen);
+                root.removeAttribute('data-home-booting');
+            };
+            const failOpen = setTimeout(release, 3000);
+            document.addEventListener('alpine:initialized', () => {
+                requestAnimationFrame(() => requestAnimationFrame(release));
+            }, { once: true });
+            window.addEventListener('pageshow', event => { if (event.persisted) release(); });
+        })();
+    </script>
     <style>
+        /* Preserve the real homepage, including its heading, grid and dimensions.
+           A minimal intake skeleton is shown only while the actual UI is booting. */
+        .mc-home-skeleton { display: none; }
+        html[data-home-booting] #mc-intake-shell > :not(.mc-home-skeleton) { visibility: hidden; }
+        html[data-home-booting] .mc-home-skeleton {
+            display: flex;
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            pointer-events: none;
+        }
+        .mc-home-skeleton-tabs {
+            display: flex; gap: .45rem; padding: .375rem;
+            border: 1px solid rgba(255,255,255,.95);
+            border-radius: 99px; background: rgba(255,255,255,.82);
+            box-shadow: 0 4px 20px rgba(62,174,177,.12);
+        }
+        .mc-home-skeleton-tabs span {
+            width: 4.5rem; height: 1.8rem; border-radius: 99px;
+            background: #e1f0ef;
+        }
+        .mc-home-skeleton-tabs span:first-child { background: #afd9d5; }
+        .mc-home-skeleton-card {
+            width: calc(100% - 1rem); max-width: 40rem; min-height: 13rem;
+            border: 1px solid rgba(255,255,255,.95); border-radius: 1.5rem;
+            background: rgba(255,255,255,.85); padding: 1rem;
+            box-shadow: 0 8px 32px rgba(62,174,177,.15);
+            display: flex; flex-direction: column; gap: 1rem;
+        }
+        .mc-home-skeleton-row { display: flex; flex-wrap: wrap; gap: .4rem; }
+        .mc-home-skeleton-row span { background: #e3efee; height: 1.45rem; width: 3.4rem; border-radius: 99px; }
+        .mc-home-skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: .65rem; }
+        .mc-home-skeleton-lines span { height: .65rem; width: 70%; border-radius: 99px; background: #e6f0ef; }
+        .mc-home-skeleton-lines span:last-child { width: 45%; }
+        .mc-home-skeleton-end { align-self: flex-end; width: 2.75rem; height: 2.75rem; background: #c0deda; border-radius: 50%; }
+        @media (prefers-reduced-motion: no-preference) {
+            .mc-home-skeleton-card, .mc-home-skeleton-tabs { animation: mc-home-skeleton-breathe 1.5s ease-in-out infinite alternate; }
+            @keyframes mc-home-skeleton-breathe { from { opacity: .82; } to { opacity: 1; } }
+        }
+
         /* ── Typography & Base Styles ── */
         .display-italic {
             font-family: 'Instrument Serif', serif;
@@ -209,12 +272,17 @@
 
         /* ── Reveal Animation ── */
         .reveal {
+            opacity: 1;
+            transform: none;
+        }
+
+        .reveal.reveal-pending {
             opacity: 0;
             transform: translateY(20px);
             transition: opacity 0.6s ease, transform 0.6s cubic-bezier(.22, 1, .36, 1);
         }
 
-        .reveal.visible {
+        .reveal.reveal-pending.visible {
             opacity: 1;
             transform: translateY(0);
         }
@@ -1043,6 +1111,8 @@
 
     </section>
 
+    @include('partials.home-pricing')
+
     {{-- ══════════════════════ AI HISTORY MODAL ══════════════════════ --}}
     @include('partials.medicheck-history')
 
@@ -1293,6 +1363,7 @@
 
         // ── Reveal on scroll observer ──
         (function initReveal() {
+            if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             const els = document.querySelectorAll('.reveal');
             const io = new IntersectionObserver((entries) => {
                 entries.forEach(e => {
@@ -1303,7 +1374,13 @@
                     }
                 });
             }, { threshold: 0.1 });
-            els.forEach(el => io.observe(el));
+            els.forEach(el => {
+                // Never blank content that's already visible on the first paint.
+                if (el.getBoundingClientRect().top > window.innerHeight) {
+                    el.classList.add('reveal-pending');
+                    io.observe(el);
+                }
+            });
         })();
     </script>
 @endpush

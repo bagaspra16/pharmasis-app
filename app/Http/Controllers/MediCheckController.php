@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Drug;
 use App\Models\FdaDrug;
 use App\Services\AnalyticsRecorder;
+use App\Services\Billing\InsufficientCreditsException;
+use App\Services\Billing\UsageGuardService;
 use App\Services\Evidence\EvidenceService;
 use App\Services\GroqService;
 use App\Services\Intake\ClinicalInputAnalyzer;
@@ -82,7 +84,15 @@ class MediCheckController extends Controller
             $profile = $request->only(['age', 'weight', 'gender', 'allergies', 'conditions', 'medications', 'location']);
 
             // ── Run pipeline ────────────────────────────────────────────────────
-            $result = $this->pipeline->run($symptoms, $lang, $profile, $mode);
+            $usageGuard = app(UsageGuardService::class);
+            $result = $usageGuard->execute(
+                $request->user(),
+                'medicheck_analyze_clinical',
+                fn () => $this->pipeline->run($symptoms, $lang, $profile, $mode),
+                $usageGuard->operationKeyFromRequest($request, 'medicheck_analyze_clinical'),
+                'groq',
+                \App\Services\MedicalPipelineService::MODEL_SYMPTOM_ANALYSIS
+            );
 
             // ── Cross-reference drugs with DB ───────────────────────────────────
             if (isset($result['step2']['drugs']) && is_array($result['step2']['drugs'])) {
@@ -99,8 +109,10 @@ class MediCheckController extends Controller
             $history = session('medicheck_history', []);
             array_unshift($history, [
                 'id'               => (string) Str::uuid(),
+                'owner_id'         => $request->user()?->getAuthIdentifier(),
                 'timestamp'        => now()->format('Y-m-d H:i:s'),
                 'symptoms_preview' => Str::limit($symptoms, 80),
+                'role'             => 'doctor',
                 'conditions'       => collect($result['step1']['conditions'] ?? [])->pluck('name')->take(2)->all(),
                 'result'           => $result,
             ]);
@@ -115,6 +127,14 @@ class MediCheckController extends Controller
 
             return response()->json(['success' => true, 'data' => $result]);
 
+        } catch (InsufficientCreditsException $e) {
+            return response()->json([
+                'error' => __($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message'),
+                'code' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? 'guest_trial_exhausted' : 'quota_exhausted',
+                'next_url' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? route('register') : route('account.billing'),
+                'required_units' => $e->requiredUnits,
+                'available_units' => $e->availableUnits,
+            ], 402)->header('Cache-Control', 'private, no-store');
         } catch (\Illuminate\Validation\ValidationException $e) {
             AnalyticsRecorder::medicheck($request, 'analyze', [
                 'success'     => false,
@@ -169,8 +189,33 @@ class MediCheckController extends Controller
             $uiLang         = $request->input('ui_lang');
             $patientContext = is_array($request->input('patient_context')) ? $request->input('patient_context') : [];
 
-            $payload = $this->mediCore->process($input, $lang, $uiLang);
-            $payload['input_analysis'] = $this->summarizeAnalysis($this->analyzer->analyze($input, $patientContext));
+            // Rule-based emergency signs NEVER get gated by usage credits.
+            $preAnalysis = $this->analyzer->analyze($input, $patientContext);
+            $activeInputText = $preAnalysis['active_patient_text'] !== '' ? $preAnalysis['active_patient_text'] : $input;
+            $usageGuard = app(UsageGuardService::class);
+            if ($this->triage->emergencyFromText($activeInputText, LanguageDetector::resolve($lang, $input, $uiLang), $patientContext)) {
+                $payload = $this->mediCore->process($input, $lang, $uiLang, $this->canViewClinical($request));
+                $usageGuard->recordEvent($request->user(), 'emergency_triage', 'essential_free', 0, 'local', null);
+            } else {
+                $payload = $usageGuard->execute(
+                    $request->user(),
+                    'medicheck_route',
+                    fn () => $this->mediCore->process($input, $lang, $uiLang, $this->canViewClinical($request), fn()=> $usageGuard->assertFreshFactsAvailable($request->user(),$request)),
+                    $usageGuard->operationKeyFromRequest($request, 'medicheck_route'),
+                    'groq',
+                    'openai/gpt-oss-120b'
+                );
+            }
+            $cachedFacts=!empty($payload['_billing_cached']);
+            unset($payload['_billing_cached']);
+            // Charge only a fresh completed educational report, not routing, screening, or an emergency.
+            if(($payload['classification']??'')==='medi_facts' && !$cachedFacts && !empty($payload['medical_facts_payload'])){
+                $usageGuard->chargeCompletedReport($request->user(),'medifacts_report',$usageGuard->operationKeyFromRequest($request,'medifacts_report'));
+            }
+            $payload['input_analysis'] = $this->summarizeAnalysis($preAnalysis);
+            if (!$this->canViewClinical($request)) {
+                $payload = $this->withoutClinicalBranches($payload);
+            }
 
             AnalyticsRecorder::medicheck($request, 'route', [
                 'classification' => $payload['classification'] ?? 'unknown',
@@ -183,6 +228,15 @@ class MediCheckController extends Controller
 
             return response()->json($body);
 
+        } catch (InsufficientCreditsException $e) {
+            $this->releaseIdempotency($request);
+            return response()->json([
+                'error' => __($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message'),
+                'code' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? 'guest_trial_exhausted' : 'quota_exhausted',
+                'next_url' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? route('register') : route('account.billing'),
+                'required_units' => $e->requiredUnits,
+                'available_units' => $e->availableUnits,
+            ], 402)->header('Cache-Control', 'private, no-store');
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->releaseIdempotency($request);
             return response()->json(['error' => $e->errors()], 422);
@@ -217,7 +271,15 @@ class MediCheckController extends Controller
                 return response()->json(['error' => 'Invalid audio file.'], 422);
             }
 
-            $text = $this->groq->transcribe($audioFile->getPathname(), $audioFile->getMimeType() ?: 'audio/webm');
+            $usageGuard = app(UsageGuardService::class);
+            $text = $usageGuard->execute(
+                $request->user(),
+                'medicheck_transcribe',
+                fn () => $this->groq->transcribe($audioFile->getPathname(), $audioFile->getMimeType() ?: 'audio/webm'),
+                $usageGuard->operationKeyFromRequest($request, 'medicheck_transcribe'),
+                'groq',
+                'whisper-large-v3-turbo'
+            );
 
             if (empty(trim((string) $text))) {
                 return response()->json(['error' => 'Could not transcribe audio. Please try again or type your complaint.'], 422);
@@ -255,6 +317,14 @@ class MediCheckController extends Controller
                 ],
             ]);
 
+        } catch (InsufficientCreditsException $e) {
+            return response()->json([
+                'error' => __($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message'),
+                'code' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? 'guest_trial_exhausted' : 'quota_exhausted',
+                'next_url' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? route('register') : route('account.billing'),
+                'required_units' => $e->requiredUnits,
+                'available_units' => $e->availableUnits,
+            ], 402)->header('Cache-Control', 'private, no-store');
         } catch (\RuntimeException $e) {
             Log::error('MediCheck transcribe error', ['message' => $e->getMessage()]);
             return response()->json(['error' => 'Voice transcription is temporarily unavailable. Please type your complaint.'], 503);
@@ -301,6 +371,7 @@ class MediCheckController extends Controller
 
             // Emergency signs: escalate now and ask nothing (uses active patient text so third-party past history doesn't false-trigger).
             if ($alert = $this->triage->emergencyFromText($activeSymptoms, $resolved, $patientContext)) {
+                app(UsageGuardService::class)->recordEvent($request->user(), 'emergency_triage', 'essential_free', 0, 'local', null);
                 $body = ['success' => true, 'questions' => [], 'triage' => $alert, 'resolved_lang' => $resolved];
                 $this->storeIdempotency($request, $body);
                 return response()->json($body);
@@ -313,7 +384,15 @@ class MediCheckController extends Controller
                 // (clinician fast-track skips generic AI filler on standard triage).
                 if (!$this->intake->groups($activeSymptoms) && $perspective !== 'doctor') {
                     try {
-                        $extra = $this->screening->generateQuestions($symptoms, $resolved, implode("\n", array_column($questions, 'question')));
+                        $usageGuard = app(UsageGuardService::class);
+                        $extra = $usageGuard->execute(
+                            $request->user(),
+                            'medicheck_screen',
+                            fn () => $this->screening->generateQuestions($symptoms, $resolved, implode("\n", array_column($questions, 'question'))),
+                            $usageGuard->operationKeyFromRequest($request, 'medicheck_screen'),
+                            'groq',
+                            ScreeningService::MODEL
+                        );
                         $extra = array_map(fn ($q) => $q + ['stage' => IntakeService::STAGE_CLINICAL, 'stage_key' => 'clinical'], array_slice($extra, 0, config('intake.max_ai_questions')));
                         $questions = array_merge($questions, $extra);
                     } catch (\RuntimeException $e) {
@@ -501,6 +580,7 @@ class MediCheckController extends Controller
                 : null;
             // An emergency returns at once, without waiting for the written conclusion.
             if (($triage['category'] ?? null) === 'emergency') {
+                app(UsageGuardService::class)->recordEvent($request->user(), 'emergency_triage', 'essential_free', 0, 'local', null);
                 AnalyticsRecorder::medicheck($request, 'conclude', ['role' => $role, 'success' => true]);
 
                 $body = ['success' => true, 'data' => [
@@ -520,7 +600,19 @@ class MediCheckController extends Controller
             );
             $reference = trim($grounding['block'] . "\n\n" . $this->quality->rules($triage, $role));
             $structuredContext = $this->formatStructuredContext($analysis, $patientContext, $triageInput);
-            $conclusion = $this->screening->conclude($symptoms, $qa, $role, $resolvedLang, $reference, $structuredContext);
+            $usageGuard = app(UsageGuardService::class);
+            $conclusion = $usageGuard->execute(
+                $request->user(),
+                'medicheck_conclude',
+                fn () => $this->screening->conclude($symptoms, $qa, $role, $resolvedLang, $reference, $structuredContext),
+                $usageGuard->operationKeyFromRequest($request, 'medicheck_conclude'),
+                'groq',
+                ScreeningService::MODEL
+            );
+            if ($role === 'patient') {
+                $conclusion = array_intersect_key($conclusion, array_flip(['mode', 'reassurance', 'assumed_condition', 'self_care', 'lifestyle', 'when_to_seek_care', 'which_doctor', 'what_to_ask_doctor', 'disclaimer']));
+                $conclusion['mode'] = 'patient';
+            }
 
             if ($triage) {
                 $conclusion['triage'] = $triage;
@@ -568,6 +660,21 @@ class MediCheckController extends Controller
 
             $classification = $request->input('classification', 'medi_check');
             $factsData      = is_array($request->input('facts_data')) ? $request->input('facts_data') : null;
+            $billingNotice=null;
+            // Preserve the complete safety guidance even if optional report credits have run out.
+            // Urgent or uncertain triage is never charged/withheld.
+            $category=$triage['category']??null;
+            if(!in_array($category,['emergency','urgent','unknown','insufficient_information'],true)){
+                try{
+                    $reportKey=$classification==='medi_combo'?'medicombo_report':'medicheck_report';
+                    $usageGuard->chargeCompletedReport($request->user(),$reportKey,$usageGuard->operationKeyFromRequest($request,$reportKey));
+                }catch(InsufficientCreditsException $e){
+                    $billingNotice=__($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message');
+                    // Keep safety-directed parts, not optional detailed clinical interpretation.
+                    $conclusion=array_intersect_key($conclusion,array_flip(['mode','triage','when_to_seek_care','which_doctor','disclaimer','medication_safety']));
+                }
+            }
+
 
             $result = [
                 'classification'  => $classification,
@@ -582,11 +689,18 @@ class MediCheckController extends Controller
             if ($factsData !== null) {
                 $result['facts_data'] = $factsData;
             }
+            if($billingNotice!==null){$result['billing_notice']=$billingNotice;$result['billing_next_url']=$request->user()?route('account.billing'):route('register');}
+
+
+            if (!$this->canViewClinical($request)) {
+                $result = $this->withoutClinicalBranches($result);
+            }
 
             // ── Save to session history (max 5) ─────────────────────────────────
             $history = session('medicheck_history', []);
             array_unshift($history, [
                 'id'               => (string) Str::uuid(),
+                'owner_id'         => $request->user()?->getAuthIdentifier(),
                 'timestamp'        => now()->format('Y-m-d H:i:s'),
                 'classification'   => $classification,
                 'role'             => $role,
@@ -611,6 +725,15 @@ class MediCheckController extends Controller
 
             return response()->json($body);
 
+        } catch (InsufficientCreditsException $e) {
+            $this->releaseIdempotency($request);
+            return response()->json([
+                'error' => __($e instanceof \App\Services\Billing\GuestTrialExhaustedException?'billing.guest_trial_exhausted':'billing.quota_exhausted_message'),
+                'code' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? 'guest_trial_exhausted' : 'quota_exhausted',
+                'next_url' => $e instanceof \App\Services\Billing\GuestTrialExhaustedException ? route('register') : route('account.billing'),
+                'required_units' => $e->requiredUnits,
+                'available_units' => $e->availableUnits,
+            ], 402)->header('Cache-Control', 'private, no-store');
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->releaseIdempotency($request);
             return response()->json(['error' => $e->errors()], 422);
@@ -774,7 +897,7 @@ class MediCheckController extends Controller
     public function history(Request $request)
     {
         AnalyticsRecorder::medicheck($request, 'history_list');
-        $history = session('medicheck_history', []);
+        $history = $this->visibleHistory($request);
         // Strip full result from list for performance
         $list = array_map(fn($h) => [
             'id'               => $h['id'],
@@ -796,16 +919,47 @@ class MediCheckController extends Controller
     public function historyItem(Request $request, string $id)
     {
         AnalyticsRecorder::medicheck($request, 'history_view');
-        $history = session('medicheck_history', []);
+        $history = $this->visibleHistory($request);
         foreach ($history as $item) {
             if ($item['id'] === $id) {
-                return response()->json(['data' => $item['result']]);
+                return response()->json(['data' => $this->canViewClinical($request) ? $item['result'] : $this->withoutClinicalBranches($item['result'])]);
             }
         }
         return response()->json(['error' => 'History item not found.'], 404);
     }
 
     // ── Clinical Safety, Attribution & Idempotency Helpers ─────────────────────
+
+    private function canViewClinical(Request $request): bool
+    {
+        return $request->user()?->canViewClinicianReports() ?? false;
+    }
+
+    private function visibleHistory(Request $request): array
+    {
+        $owner = $request->user()?->getAuthIdentifier();
+        return array_values(array_filter(session('medicheck_history', []), function ($item) use ($owner, $request) {
+            if (!is_array($item) || !array_key_exists('owner_id', $item) || $item['owner_id'] !== $owner) {
+                return false; // Existing unowned records cannot be attributed safely.
+            }
+            $role = $item['role'] ?? ($item['result']['role'] ?? null);
+            return $role === 'patient' || ($role === 'doctor' && $this->canViewClinical($request));
+        }));
+    }
+
+    private function withoutClinicalBranches(array $data): array
+    {
+        $restricted = ['clinician_mode', 'doctor_mode', 'differential', 'differential_diagnoses', 'clinical_summary',
+            'icd10', 'icd_10', 'recommended_workup', 'drug_regimen_considerations'];
+        foreach ($data as $key => $value) {
+            if (in_array($key, $restricted, true)) {
+                unset($data[$key]);
+            } elseif (is_array($value)) {
+                $data[$key] = $this->withoutClinicalBranches($value);
+            }
+        }
+        return $data;
+    }
 
     private function idempotencyCacheKey(Request $request): ?string
     {
@@ -815,7 +969,10 @@ class MediCheckController extends Controller
         }
         $session = $request->hasSession() ? $request->session()->getId() : '';
 
-        return 'medicheck:idem:' . sha1($request->path() . '|' . $session . '|' . trim($key));
+        $actor = $request->user()?->getAuthIdentifier() ?? 'guest';
+        $access = $this->canViewClinical($request) ? 'clinical' : 'patient';
+        $perspective = $request->input('role') ?: $request->input('perspective') ?: 'patient';
+        return 'medicheck:idem:v2:' . sha1($request->path() . '|' . $session . '|' . $actor . '|' . $access . '|' . $perspective . '|' . trim($key));
     }
 
     private function checkIdempotency(Request $request)

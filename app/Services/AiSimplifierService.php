@@ -84,11 +84,11 @@ PROMPT;
             if ($response->failed()) {
                 Log::error('AI Simplifier (Groq) error', [
                     'status' => $response->status(),
-                    'body'   => mb_substr($response->body(), 0, 500),
                 ]);
                 return ['success' => false, 'error' => 'AI service returned an error. Please try again later.'];
             }
 
+            app(\App\Services\Billing\UsageMeter::class)->record($this->model,$response->json('usage'));
             $simplified = $response->json('choices.0.message.content', '');
 
             if (empty($simplified)) {
@@ -198,11 +198,11 @@ PROMPT;
             if ($response->failed()) {
                 Log::error('AI Humanizer (Groq) error', [
                     'status' => $response->status(),
-                    'body'   => mb_substr($response->body(), 0, 500),
                 ]);
                 return ['success' => false, 'error' => 'AI service returned an error. Please try again later.'];
             }
 
+            app(\App\Services\Billing\UsageMeter::class)->record($this->model,$response->json('usage'));
             $rawContent = $response->json('choices.0.message.content', '');
 
             if (empty($rawContent)) {
@@ -212,7 +212,7 @@ PROMPT;
             // Parse JSON response
             $parsed = json_decode($rawContent, true);
             if (json_last_error() !== JSON_ERROR_NONE || !is_array($parsed)) {
-                Log::warning('AI Humanizer JSON parse error', ['raw' => substr($rawContent, 0, 500)]);
+                Log::warning('AI Humanizer JSON parse error');
                 return ['success' => false, 'error' => 'AI returned an unexpected format.'];
             }
 

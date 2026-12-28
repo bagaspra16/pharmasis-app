@@ -45,6 +45,11 @@ class GroqService
      */
     public function chat(string $model, array $messages, array $options = []): ?string
     {
+        return $this->chatWithUsage($model, $messages, $options)['content'];
+    }
+
+    public function chatWithUsage(string $model, array $messages, array $options = []): array
+    {
         $key = $this->getNextKey();
 
         if (empty($key)) {
@@ -88,14 +93,18 @@ class GroqService
             if ($response->failed()) {
                 Log::error('GroqService chat error', [
                     'status' => $response->status(),
-                    'body'   => mb_substr($response->body(), 0, 500),
                     'model'  => $model,
                 ]);
                 throw new \RuntimeException("Groq API error (HTTP {$response->status()}).");
             }
         }
 
-        return $response->json('choices.0.message.content');
+        $usage = $response->json('usage');
+        app(\App\Services\Billing\UsageMeter::class)->record($model,$usage);
+        return [
+            'content' => $response->json('choices.0.message.content'),
+            'usage' => is_array($usage) ? array_intersect_key($usage, array_flip(['prompt_tokens','completion_tokens','total_tokens'])) : null,
+        ];
     }
 
     /**
@@ -142,7 +151,6 @@ class GroqService
         if ($response->failed()) {
             Log::error('GroqService transcribe error', [
                 'status' => $response->status(),
-                'body'   => mb_substr($response->body(), 0, 500),
             ]);
             throw new \RuntimeException("Groq Whisper error (HTTP {$response->status()}).");
         }
