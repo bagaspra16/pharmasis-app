@@ -33,7 +33,12 @@ class Phase2BillingSecurityAndUiTest extends TestCase
             $this->actingAs($patient)->get('/?lang=id')->assertOk()->assertDontSee('data-home-credit-count',false);
             $this->get(route('account.billing'))->assertOk()->assertSee(__('billing.service_pending_title'))->assertDontSee('data-pb-ring style=',false)->assertSee('Rp19.000')->assertSee('Rp29.000')->assertSee(__('billing.planned_rate'))->assertDontSee(route('account.billing.live',['plan'=>'plus']))->assertDontSee(__('billing.pilot_notice_title'));
             $this->assertCount(1,$this->getJson(route('account.billing.data'))->assertOk()->json('usage'));
-            $this->actingAs($admin)->get(route('admin.billing.index'))->assertOk()->assertSee(__('billing.payment_unavailable'))->assertDontSee(__('billing.admin_payment_stub_body'))->assertDontSee(route('account.billing.sandbox'));
+            $this->actingAs($admin)->get(route('admin.billing.index'))->assertOk()->assertSee(__('billing.payment_unavailable'))->assertDontSee(__('billing.admin_payment_stub_body'))->assertDontSee(route('account.billing.sandbox'))
+                ->assertSee('class="billing-summary-grid"',false)
+                ->assertSee('class="billing-operations"',false)
+                ->assertSee('data-chart-key="plus"',false)
+                ->assertSee('data-chart-key="plus_max"',false)
+                ->assertSee('data-zero="true"',false);
         } finally {
             $this->app->instance('env','testing');
             config(['app.env'=>'testing']);

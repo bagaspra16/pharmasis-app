@@ -2,7 +2,27 @@
 @section('title', __('billing.admin_title'))
 @push('head')
 <style>
+.billing-analytics{align-items:start}
 .billing-analytics .admin-analytics-panel{display:flex;flex-direction:column;gap:7px;min-width:0}
+.billing-insights,.billing-operations{display:grid;gap:12px;min-width:0;align-content:start}
+.billing-insights{grid-column:span 8;container-type:inline-size}
+.billing-operations{grid-column:span 4}
+.billing-summary-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch}
+@container (min-width:420px){.billing-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.billing-summary-card{min-height:0;height:100%}
+.billing-summary-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.billing-summary-header>div:first-child{min-width:0;overflow-wrap:anywhere}
+.billing-summary-card .billing-big{font-size:1.7rem;flex:none;text-align:end;font-variant-numeric:tabular-nums}
+.billing-summary-card .billing-chart{flex:none;align-content:start;gap:0;margin:0}
+.billing-summary-card .billing-chart-row{padding:7px 0;border-top:1px solid #edf2ee;gap:4px 8px;line-height:1.4}
+.billing-summary-card .billing-chart-row:first-child{border-top:0}
+.billing-summary-card .billing-chart-row[data-zero=true] .billing-track{display:none}
+.billing-summary-card .billing-track{height:5px}
+.billing-summary-card .billing-chart-row>span{overflow-wrap:anywhere}
+.billing-summary-card .billing-chart-row strong{font-variant-numeric:tabular-nums;color:#205b46}
+@media(max-width:1100px){.billing-insights{grid-column:span 7}.billing-operations{grid-column:span 5}}
+@media(max-width:767px){.billing-insights,.billing-operations{grid-column:1/-1}.billing-summary-card .billing-big{font-size:1.55rem}}
+
 .billing-chart{display:grid;gap:10px;margin-block:7px;flex:1;align-content:center}
 .billing-chart-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;font-size:.78rem}
 .billing-track{grid-column:1/-1;height:8px;background:#e8f0ea;border-radius:99px;overflow:hidden}
@@ -33,6 +53,8 @@
     $credits = $snapshot['credits'];
     $usage = $snapshot['usage_7d'];
     $subs = $snapshot['subscriptions'];
+    $primaryPlanCodes = app()->environment('production') ? ['free','plus','plus_max'] : ['free','premium'];
+    $displayPlanCodes = array_values(array_unique(array_merge($primaryPlanCodes, app()->environment('production') ? ['premium'] : [])));
     $fmtDate = fn (?string $iso) => $iso
         ? \Illuminate\Support\Carbon::parse($iso)->locale(app()->getLocale())->translatedFormat('d M Y, H:i:s T')
         : '—';
@@ -57,31 +79,52 @@
 </dl>
 
 <div class="admin-analytics-grid billing-analytics" style="border:0;background:transparent;box-shadow:none;padding:0">
-    <section class="admin-panel admin-analytics-panel analytics-medium">
-        <h2 class="admin-panel-title">{{ __('billing.admin_subscriptions') }}</h2>
-        <p class="admin-panel-subtitle">{{ app()->environment('production') ? __('billing.mode_'.$snapshot['mode']) : __('billing.pilot_notice_title') }}</p>
-        <div class="billing-big" data-billing-sub-total>{{ number_format($subs['total']) }}</div>
+    <div class="billing-insights">
+        <div class="billing-summary-grid">
+    <section class="admin-panel admin-analytics-panel billing-summary-card">
+        <div class="billing-summary-header"><div>
+            <h2 class="admin-panel-title">{{ __('billing.admin_subscriptions') }}</h2>
+            <p class="admin-panel-subtitle">{{ app()->environment('production') ? __('billing.mode_'.$snapshot['mode']) : __('billing.pilot_notice_title') }}</p>
+        </div><div class="billing-big" data-billing-sub-total>{{ number_format($subs['total']) }}</div></div>
         <div class="billing-chart" data-chart="subscriptions">
-            @foreach(['free','premium'] as $code)
+            @foreach($displayPlanCodes as $code)
                 @php $count=(int)($subs['by_plan'][$code]??0); @endphp
-                <div class="billing-chart-row" data-chart-key="{{ $code }}"><span>{{ __('billing.plan_'.$code) }}</span><strong>{{ number_format($count) }}</strong><div class="billing-track" aria-hidden="true"><span style="width:{{ $subs['total']?min(100,$count/$subs['total']*100):0 }}%"></span></div></div>
+                <div class="billing-chart-row" data-chart-key="{{ $code }}" data-zero="{{ $count===0?'true':'false' }}" @if(!$count && !in_array($code,$primaryPlanCodes)) hidden @endif><span>{{ __('billing.plan_'.$code) }}</span><strong>{{ number_format($count) }}</strong><div class="billing-track" aria-hidden="true"><span style="width:{{ $subs['total']?min(100,$count/$subs['total']*100):0 }}%"></span></div></div>
             @endforeach
         </div>
     </section>
 
-    <section class="admin-panel admin-analytics-panel analytics-medium">
-        <h2 class="admin-panel-title">{{ __('billing.admin_outcomes_7d') }}</h2>
-        
-        <div class="billing-big" data-billing-event-total>{{ number_format($usage['total_events']) }}</div>
+    <section class="admin-panel admin-analytics-panel billing-summary-card">
+        <div class="billing-summary-header"><div><h2 class="admin-panel-title">{{ __('billing.admin_outcomes_7d') }}</h2></div>
+        <div class="billing-big" data-billing-event-total>{{ number_format($usage['total_events']) }}</div></div>
         <div class="billing-chart" data-chart="outcomes">
             @foreach(['completed','failed','shadow_recorded','essential_free','bypassed_admin','denied_quota','allowed','canceled','released'] as $outcome)
                 @php $count=(int)($usage['by_outcome'][$outcome]??0); @endphp
-                <div class="billing-chart-row" data-chart-key="{{ $outcome }}" @if($count===0 && !in_array($outcome,['completed','failed','shadow_recorded'])) hidden @endif><span>{{ __('billing.outcome_'.$outcome) }}</span><strong>{{ number_format($count) }}</strong><div class="billing-track" aria-hidden="true"><span style="width:{{ $usage['total_events']?min(100,$count/$usage['total_events']*100):0 }}%"></span></div></div>
+                <div class="billing-chart-row" data-chart-key="{{ $outcome }}" data-zero="{{ $count===0?'true':'false' }}" @if($count===0 && !in_array($outcome,['completed','failed','shadow_recorded'])) hidden @endif><span>{{ __('billing.outcome_'.$outcome) }}</span><strong>{{ number_format($count) }}</strong><div class="billing-track" aria-hidden="true"><span style="width:{{ $usage['total_events']?min(100,$count/$usage['total_events']*100):0 }}%"></span></div></div>
             @endforeach
         </div>
     </section>
 
-    <section class="admin-panel admin-analytics-panel analytics-medium">
+        </div>
+    <section class="admin-panel admin-analytics-panel">
+        <h2 class="admin-panel-title">{{ __('billing.admin_usage_7d') }}</h2>
+        <div class="billing-feature-split">@include('partials.billing-daily-chart',['days'=>$usage['daily']])<div class="billing-chart" data-chart="features">
+            @foreach(config('pharmasis_billing.features',[]) as $key=>$def)
+                @php $row=collect($usage['by_feature'])->firstWhere('feature_key',$key); $count=(int)($row['events']??0); @endphp
+                <div class="billing-chart-row" data-chart-key="{{ $key }}" @if(!$count) hidden @endif><span>{{ $featureLabel($key) }}</span><strong>{{ number_format($count) }}</strong><div class="billing-track" aria-hidden="true"><span style="width:{{ $usage['total_events']?min(100,$count/$usage['total_events']*100):0 }}%"></span></div></div>
+            @endforeach
+            <div class="billing-empty" data-billing-empty @if($usage['total_events']) hidden @endif><span class="billing-big">0</span>{{ __('billing.empty_usage') }}</div>
+        </div></div>
+    </section>
+
+    <section class="admin-panel admin-analytics-panel" data-billing-reconciliation>
+        <h2 class="admin-panel-title">{{ __('billing.reconciliation') }} · {{ __('billing.service_status') }}</h2>
+        <div class="grid gap-2 sm:grid-cols-3 mt-3 text-sm"><div>{{ __('billing.reconciliation_discrepancies') }}: <strong data-ab-discrepancies>{{ number_format($snapshot['reconciliation']['discrepancies']) }}</strong></div><div>{{ __('billing.mode_label') }}: <strong>{{ __('billing.mode_'.$snapshot['mode']) }}</strong></div><div>{{ __('billing.admin_payment_stub') }}: <strong>{{ strtoupper($snapshot['payment_mode']) }}</strong></div></div>
+        <div class="mt-3 grid gap-2 sm:grid-cols-3 text-sm">@foreach($snapshot['ledger_by_type'] as $type=>$row)<div class="rounded-lg border border-slate-200 p-2">{{ __('billing.entry_'.$type) }}: <strong>{{ number_format($row['entries']) }}</strong> · {{ number_format($row['units']) }} {{ __('billing.unit_label') }}</div>@endforeach</div>
+    </section>
+    </div>
+    <div class="billing-operations">
+    <section class="admin-panel admin-analytics-panel">
         <h2 class="admin-panel-title">{{ __('billing.admin_payment_stub') }}</h2>
         @if(app(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class)->isSandboxConfigured())
 <p class="admin-panel-subtitle">{{ __('billing.sandbox_description') }}</p>
@@ -121,18 +164,7 @@
         <p class="mt-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">{{ __('billing.admin_dual_control_note') }}</p>
     </section>
 
-    <section class="admin-panel admin-analytics-panel" style="grid-column:span 7">
-        <h2 class="admin-panel-title">{{ __('billing.admin_usage_7d') }}</h2>
-        <div class="billing-feature-split">@include('partials.billing-daily-chart',['days'=>$usage['daily']])<div class="billing-chart" data-chart="features">
-            @foreach(config('pharmasis_billing.features',[]) as $key=>$def)
-                @php $row=collect($usage['by_feature'])->firstWhere('feature_key',$key); $count=(int)($row['events']??0); @endphp
-                <div class="billing-chart-row" data-chart-key="{{ $key }}" @if(!$count) hidden @endif><span>{{ $featureLabel($key) }}</span><strong>{{ number_format($count) }}</strong><div class="billing-track" aria-hidden="true"><span style="width:{{ $usage['total_events']?min(100,$count/$usage['total_events']*100):0 }}%"></span></div></div>
-            @endforeach
-            <div class="billing-empty" data-billing-empty @if($usage['total_events']) hidden @endif><span class="billing-big">0</span>{{ __('billing.empty_usage') }}</div>
-        </div></div>
-    </section>
-
-    <section class="admin-panel admin-analytics-panel" style="grid-column:span 5">
+    <section class="admin-panel admin-analytics-panel">
         <h2 class="admin-panel-title">{{ __('billing.admin_cost_estimates') }}</h2>
         @if(empty($snapshot['estimated_cost']))
             <p class="mt-3 text-sm text-slate-600">{{ __('billing.admin_cost_unconfigured') }}</p>
@@ -148,11 +180,7 @@
         @endif
         <p class="mt-3 text-xs text-slate-600">{{ __('billing.pilot_notice_body') }}</p>
     </section>
-    <section class="admin-panel admin-analytics-panel" style="grid-column:1/-1" data-billing-reconciliation>
-        <h2 class="admin-panel-title">{{ __('billing.reconciliation') }} · {{ __('billing.service_status') }}</h2>
-        <div class="grid gap-2 sm:grid-cols-3 mt-3 text-sm"><div>{{ __('billing.reconciliation_discrepancies') }}: <strong data-ab-discrepancies>{{ number_format($snapshot['reconciliation']['discrepancies']) }}</strong></div><div>{{ __('billing.mode_label') }}: <strong>{{ __('billing.mode_'.$snapshot['mode']) }}</strong></div><div>{{ __('billing.admin_payment_stub') }}: <strong>{{ strtoupper($snapshot['payment_mode']) }}</strong></div></div>
-        <div class="mt-3 grid gap-2 sm:grid-cols-3 text-sm">@foreach($snapshot['ledger_by_type'] as $type=>$row)<div class="rounded-lg border border-slate-200 p-2">{{ __('billing.entry_'.$type) }}: <strong>{{ number_format($row['entries']) }}</strong> · {{ number_format($row['units']) }} {{ __('billing.unit_label') }}</div>@endforeach</div>
-    </section>
+    </div>
     <section class="admin-panel admin-analytics-panel" style="grid-column:1/-1" data-billing-plan-matrix><details class="billing-section-details">
         <summary>{{ __('billing.feature_access') }}</summary>
         <div class="grid gap-3 sm:grid-cols-2 mt-3">@foreach($snapshot['plan_matrix'] as $plan)<div class="rounded-xl border border-slate-200 p-3"><strong>{{ __('billing.plan_'.$plan['code']) }} · v{{ $plan['version'] }} · {{ $plan['allowance'] }} {{ __('billing.unit_label') }}</strong><div class="grid gap-2 mt-3 text-sm">@foreach($plan['features'] as $feature)<div class="flex justify-between gap-3 border-b border-slate-100 pb-1"><span>{{ __(config('pharmasis_billing.features.'.$feature['key'].'.label_key','billing.feature_'.$feature['key'])) }}</span><span>{{ $feature['enabled']?($feature['cost']?number_format($feature['cost']):__('billing.feature_free')):__('billing.feature_unavailable') }}</span></div>@endforeach</div></div>@endforeach</div>
@@ -190,13 +218,14 @@
                 document.querySelectorAll('[data-chart="'+name+'"] [data-chart-key]').forEach(row=>{
                     const key=row.dataset.chartKey,n=Number(values?.[key]||0);
                     row.hidden=!n&&!keep.includes(key);
+                    row.dataset.zero=String(n===0);
                     row.querySelector('strong').textContent=fmt(n);
                     row.querySelector('.billing-track span').style.width=(total?Math.max(0,Math.min(100,n/total*100)):0)+'%';
                 });
             };
             put('[data-billing-sub-total]',d.subscriptions?.total);
             put('[data-billing-event-total]',d.usage_7d?.total_events);
-            chart('subscriptions',d.subscriptions?.by_plan,Number(d.subscriptions?.total||0),['free','premium']);
+            chart('subscriptions',d.subscriptions?.by_plan,Number(d.subscriptions?.total||0),@js($primaryPlanCodes));
             chart('outcomes',d.usage_7d?.by_outcome,Number(d.usage_7d?.total_events||0),['completed','failed','shadow_recorded']);
             chart('features',Object.fromEntries((d.usage_7d?.by_feature||[]).map(r=>[r.feature_key,r.events])),Number(d.usage_7d?.total_events||0));
             const days=d.usage_7d?.daily;
