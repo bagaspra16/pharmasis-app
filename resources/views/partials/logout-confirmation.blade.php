@@ -20,5 +20,5 @@
         <button type="button" data-logout-accept data-logout-i18n="confirm">{{ __('logout_ui.confirm') }}</button>
     </div>
 </dialog>
-<script src="{{ asset('js/pharmasis-logout.js') }}?v={{ filemtime(public_path('js/pharmasis-logout.js')) }}" defer></script>
+<script src="{{ asset('js/pharmasis-logout-v2.js') }}?v={{ filemtime(public_path('js/pharmasis-logout-v2.js')) }}" defer></script>
 @endauth

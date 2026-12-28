@@ -1,0 +1,35 @@
+/* Shared Pharmasis session confirmation, independent of dashboard utility styles. */
+.pharmasis-logout-dialog{
+    position:fixed;inset:0;margin:auto;
+    width:min(92vw,420px);max-width:calc(100% - 28px);max-height:calc(100dvh - 28px);
+    box-sizing:border-box;overflow:auto;
+    padding:30px;border:1px solid #cfe4d9;border-radius:24px;
+    background:linear-gradient(145deg,#f0f8f4 0%,#fff 48%);color:#173d32;
+    box-shadow:0 24px 80px #102f2940,0 1px 2px #23433412;
+    font:inherit;text-align:start;outline:none;
+}
+.pharmasis-logout-dialog:not([open]){display:none}
+.pharmasis-logout-dialog::backdrop{background:rgba(17,49,40,.46);backdrop-filter:blur(5px)}
+.pharmasis-logout-dialog[open]{animation:pharmasis-logout-enter 190ms cubic-bezier(.2,.75,.3,1) both}
+.pharmasis-logout-icon{
+    display:grid;place-items:center;width:56px;height:56px;margin:0 0 20px;
+    border:1px solid #cce4d6;border-radius:18px;background:#e2f1e8;color:#216a4c;
+    box-shadow:0 3px 10px #245f4310
+}
+.pharmasis-logout-dialog h2{font-family:inherit;font-size:1.26rem;font-weight:700;line-height:1.35;margin:0 0 8px;letter-spacing:-.025em}
+.pharmasis-logout-dialog p{font-size:.94rem;line-height:1.6;color:#526d61;margin:0}
+.pharmasis-logout-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px;padding-top:20px;border-top:1px solid #dcebe1}
+.pharmasis-logout-actions button{
+    display:flex;justify-content:center;align-items:center;gap:8px;box-sizing:border-box;
+    border:1px solid #cbded2;min-height:46px;border-radius:12px;padding:10px 12px;
+    font:inherit;font-size:.9rem;font-weight:650;line-height:1.3;cursor:pointer;
+    background:#fff;color:#234b3e;transition:background .16s,box-shadow .16s,transform .16s;
+}
+.pharmasis-logout-actions [data-logout-accept]{background:#9d3440;color:#fff;border-color:#9d3440;box-shadow:0 3px 8px #9d34401f}
+.pharmasis-logout-actions [data-logout-cancel]:hover{background:#edf6f0}
+.pharmasis-logout-actions [data-logout-accept]:hover{background:#862b35}
+.pharmasis-logout-actions button:active{transform:translateY(1px)}
+.pharmasis-logout-actions button:focus-visible{outline:2px solid #367e63;outline-offset:3px}
+@keyframes pharmasis-logout-enter {from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:390px){.pharmasis-logout-dialog{padding:24px}.pharmasis-logout-actions{gap:8px}}
+@media(prefers-reduced-motion:reduce){.pharmasis-logout-dialog[open]{animation:none}.pharmasis-logout-actions button{transition:none}}

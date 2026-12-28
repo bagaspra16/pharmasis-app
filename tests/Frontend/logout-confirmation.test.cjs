@@ -3,10 +3,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(require('node:path').join(__dirname, '../../public/js/pharmasis-logout.js'), 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '../../public/js/pharmasis-logout-v2.js'), 'utf8');
 
 function setup({ native = true } = {}) {
     const document = new EventTarget();
+    const listeners = [];
+    const add = document.addEventListener.bind(document);
+    document.addEventListener = (type, listener, options) => {
+        if (type === 'submit') listeners.push({listener, capture: options === true || options?.capture === true});
+        else add(type, listener, options);
+    };
+    let loadingStarted = 0;
+    // Global navigation feedback is registered before the deferred logout script.
+    document.addEventListener('submit', event => { if (!event.defaultPrevented) loadingStarted++; });
     const window = new EventTarget();
     const focusable = () => Object.assign(new EventTarget(), { focus() { document.activeElement = this; } });
     const trigger = focusable(), cancel = focusable(), accept = focusable();
@@ -33,11 +42,12 @@ function setup({ native = true } = {}) {
         const event = new Event('submit', { cancelable: true });
         Object.defineProperty(event, 'target', { value: target });
         Object.defineProperty(event, 'submitter', { value: trigger });
-        document.dispatchEvent(event);
+        for (const {listener} of listeners.filter(l=>l.capture)) listener(event);
+        for (const {listener} of listeners.filter(l=>!l.capture)) listener(event);
         return event;
     }
     vm.runInNewContext(source, { document, window, Event, HTMLFormElement: { prototype: { submit() { submitted++; } } } });
-    return { document, window, dialog, trigger, cancel, accept, title, submit, submitted: () => submitted, confirmPrompt: () => confirmPrompt, acceptFallback: () => {confirmResult=true;} };
+    return { document, window, dialog, trigger, cancel, accept, title, submit, submitted: () => submitted, loadingStarted: () => loadingStarted, confirmPrompt: () => confirmPrompt, acceptFallback: () => {confirmResult=true;} };
 }
 
 test('logout confirmation cancels without submission, restores focus, and only accepts one POST', () => {
@@ -49,12 +59,15 @@ test('logout confirmation cancels without submission, restores focus, and only a
     assert.equal(h.dialog.open, false);
     assert.equal(h.document.activeElement, h.trigger);
     assert.equal(h.submitted(), 0);
+    assert.equal(h.loadingStarted(), 0);
     h.submit();
     h.dialog.close(); // native Escape also closes the dialog without a submit
     assert.equal(h.submitted(), 0);
+    assert.equal(h.loadingStarted(), 0);
     h.submit();
     h.accept.dispatchEvent(new Event('click'));
     assert.equal(h.submitted(), 1);
+    assert.equal(h.loadingStarted(), 1);
     h.accept.dispatchEvent(new Event('click'));
     assert.equal(h.submitted(), 1);
 });
