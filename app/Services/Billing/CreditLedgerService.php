@@ -211,6 +211,85 @@ class CreditLedgerService
     }
 
     /**
+     * Activate a verified live order, within the caller's transaction (user
+     * and order row already locked). Returns a review reason, or null on
+     * successful/idempotent activation. No provider calls here.
+     */
+    public function activateVerifiedLiveOrder(User $user, PaymentOrder $order): ?string
+    {
+        if (!app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->isLiveConfigured()
+            || $order->user_id!==$user->id || $order->is_sandbox || $order->is_synthetic
+            || $order->status!==PaymentOrder::STATUS_PAID || !$order->provider_transaction_id
+            || $order->provider!=='midtrans_snap' || !str_starts_with($order->merchant_order_id,'pharmasis-live-')) {
+            throw new DomainException('Unverified live payment.');
+        }
+        if ($order->activated_at) return null;
+        if (!$user->isActive() || $user->role===User::ROLE_SUPER_ADMIN) return 'account_not_eligible';
+        $plan=$order->plan;
+        $package=config('pharmasis_billing.live_packages.'.$plan?->code);
+        if (!$package || !$plan || $plan->version!==1 || $plan->is_internal
+            || $plan->price_minor!==$order->amount_minor || $plan->monthly_credit_allowance!==(int)$package['credits']
+            || $order->amount_minor!==(int)$package['amount_minor'] || $order->currency!==$package['currency']) {
+            return 'catalog_mismatch';
+        }
+
+        $account=$this->ensureCurrentPeriod($user);
+        $account=CreditAccount::query()->lockForUpdate()->findOrFail($account->id);
+        if ($account->reserved_units>0) return 'reservation_pending';
+        $old=Subscription::query()->where('user_id',$user->id)->whereIn('status',Subscription::CURRENT_STATUSES)
+            ->with('plan')->lockForUpdate()->firstOrFail();
+        // The database and ledger both prevent double credit. No late prior
+        // payment may renew or downgrade a current active tier.
+        $existing=Subscription::query()->where('user_id',$user->id)->where('external_reference',$order->merchant_order_id)
+            ->where('is_synthetic',false)->first();
+        if ($existing) return null;
+        if ($old->is_synthetic || !EntitlementService::canSelectSandboxPackage($old->plan?->code,$plan->code)
+            || !in_array($old->plan?->code,['free','plus','plus_max'],true)) {
+            return 'late_or_duplicate_payment';
+        }
+        $now=now(); $end=$now->copy()->addDays(max(1,(int)config('pharmasis_billing.period_days',30)));
+        $op='live-payment:'.$order->merchant_order_id;
+        $carryover=$old->plan?->code==='free' ? min((int)$account->available_units,(int)$old->plan->monthly_credit_allowance) : 0;
+        $expired=(int)$account->available_units-$carryover;
+        if ($expired>0) {
+            $account->available_units=$carryover;
+            CreditLedgerEntry::query()->create(['credit_account_id'=>$account->id,'user_id'=>$user->id,'subscription_id'=>$old->id,
+                'entry_type'=>CreditLedgerEntry::TYPE_EXPIRY,'status'=>CreditLedgerEntry::STATUS_SETTLED,'feature_key'=>'plan_allowance',
+                'operation_key'=>$op,'units'=>$expired,'available_delta'=>-$expired,'reserved_delta'=>0,
+                'balance_after_available'=>$account->available_units,'balance_after_reserved'=>$account->reserved_units,
+                'period_start'=>$account->period_start,'period_end'=>$account->period_end,'metadata'=>['reason'=>'paid_upgrade'],'created_at'=>$now]);
+        }
+        $old->status=Subscription::STATUS_CANCELED; $old->ended_at=$now; $old->save();
+        $subscription=Subscription::query()->create(['user_id'=>$user->id,'plan_id'=>$plan->id,'status'=>Subscription::STATUS_ACTIVE,
+            'is_synthetic'=>false,'current_period_start'=>$now,'current_period_end'=>$end,'source'=>'gateway_verified',
+            'external_reference'=>$order->merchant_order_id,'notes'=>'One-time verified Midtrans payment; not auto-renewing.']);
+        $account->period_start=$now; $account->period_end=$end; $account->save();
+        $this->grantLocked($account,$user,$subscription,(int)$package['credits'],CreditLedgerEntry::TYPE_GRANT,
+            'plan_allowance',$op,['plan_code'=>$plan->code,'plan_version'=>$plan->version,'free_carryover_units'=>$carryover]);
+        return null;
+    }
+
+    /** Hold an entitlement after an authoritative provider reversal; no automated refund. */
+    public function holdReversedLiveOrder(User $user, PaymentOrder $order): void
+    {
+        $subscription=Subscription::query()->where('user_id',$user->id)->where('external_reference',$order->merchant_order_id)
+            ->where('is_synthetic',false)->where('status',Subscription::STATUS_ACTIVE)->lockForUpdate()->first();
+        if (!$subscription) return; // An older, replaced payment never affects a valid newer membership.
+        $account=CreditAccount::query()->where('user_id',$user->id)->lockForUpdate()->firstOrFail();
+        $available=(int)$account->available_units;
+        if ($available>0) {
+            $account->available_units=0; $account->save();
+            CreditLedgerEntry::query()->create(['credit_account_id'=>$account->id,'user_id'=>$user->id,
+                'subscription_id'=>$subscription->id,'entry_type'=>CreditLedgerEntry::TYPE_EXPIRY,'status'=>CreditLedgerEntry::STATUS_SETTLED,
+                'feature_key'=>'plan_allowance','operation_key'=>'live-reversal:'.$order->merchant_order_id,
+                'units'=>$available,'available_delta'=>-$available,'reserved_delta'=>0,'balance_after_available'=>0,
+                'balance_after_reserved'=>$account->reserved_units,'period_start'=>$account->period_start,'period_end'=>$account->period_end,
+                'metadata'=>['reason'=>'provider_reversal_review'],'created_at'=>now()]);
+        }
+        $subscription->status=Subscription::STATUS_PAUSED; $subscription->save();
+    }
+
+    /**
      * Roll over an expired billing period atomically: expires remaining unused credits
      * (unless rollover is explicitly enabled) and grants the new period allowance once.
      */
@@ -531,7 +610,12 @@ class CreditLedgerService
             }
 
             $locked->reserved_units -= $reserve->units;
-            $locked->available_units += $reserve->units;
+            $oldSubscription=$reserve->subscription;
+            $reversed=$oldSubscription?->status===Subscription::STATUS_PAUSED
+                && str_starts_with((string)$oldSubscription?->external_reference,'pharmasis-live-');
+            $samePeriod=$locked->period_start?->equalTo($reserve->period_start) ?? false;
+            $returned=(!$reversed && $samePeriod) ? (int)$reserve->units : 0;
+            $locked->available_units += $returned;
             $locked->save();
 
             return CreditLedgerEntry::query()->create([
@@ -544,7 +628,7 @@ class CreditLedgerService
                 'operation_key' => $reserve->operation_key,
                 'parent_entry_id' => $reserve->id,
                 'units' => $reserve->units,
-                'available_delta' => $reserve->units,
+                'available_delta' => $returned,
                 'reserved_delta' => -$reserve->units,
                 'balance_after_available' => $locked->available_units,
                 'balance_after_reserved' => $locked->reserved_units,

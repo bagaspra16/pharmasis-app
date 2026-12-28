@@ -23,12 +23,17 @@ class PaymentOrder extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['checkout_url'];
+
     protected $casts = [
         'amount_minor' => 'integer',
         'is_sandbox' => 'boolean',
         'is_synthetic' => 'boolean',
         'expires_at' => 'datetime',
         'settled_at' => 'datetime',
+        'activated_at' => 'datetime',
+        'last_status_checked_at' => 'datetime',
+        'checkout_url' => 'encrypted',
     ];
 
     protected static function booted(): void

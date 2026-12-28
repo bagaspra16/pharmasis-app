@@ -37,7 +37,9 @@ class BillingOverviewService
         $plan = $this->entitlements->resolveEffectivePlan($user) ?? $this->catalog->getDefaultPlan();
         $allowance = (int) $plan->monthly_credit_allowance;
         $carryover=0;
-        if($subscription && $subscription->is_synthetic && str_starts_with($plan->code,'sandbox_') && $subscription->external_reference){
+        if($subscription && !$subscription->is_synthetic && in_array($plan->code,['plus','plus_max'],true) && $subscription->external_reference){
+            $carryover=(int)(CreditLedgerEntry::query()->where('user_id',$user->id)->where('subscription_id',$subscription->id)->where('operation_key','live-payment:'.$subscription->external_reference)->where('entry_type',CreditLedgerEntry::TYPE_GRANT)->first()?->metadata['free_carryover_units']??0);
+        } elseif($subscription && $subscription->is_synthetic && str_starts_with($plan->code,'sandbox_') && $subscription->external_reference){
             $carryover=CreditLedgerEntry::query()->where('user_id',$user->id)->where('subscription_id',$subscription->id)
                 ->where('operation_key','sandbox-payment:'.$subscription->external_reference)
                 ->get()->sum(fn($entry)=>(int)($entry->metadata['free_carryover_units']??0));
@@ -91,7 +93,7 @@ class BillingOverviewService
 
         return [
             'mode' => app(UsageGuardService::class)->modeForUser($user),
-            'purchases_enabled' => (bool) config('pharmasis_billing.purchases_enabled', false),
+            'purchases_enabled' => app()->environment('production') ? app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout() : (bool) config('pharmasis_billing.purchases_enabled', false),
             'plan' => [
                 'code' => $plan->code,
                 'version' => $plan->version,

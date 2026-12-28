@@ -99,6 +99,7 @@
     $credits = $summary['credits'];
     $allowance = max(0, (int) ($credits['period_capacity'] ?? $credits['allowance'] ?? 0));
     $isPlus = !app()->environment('production') && str_starts_with($plan['code'],'sandbox_');
+    $liveReady=app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->isLiveConfigured();
     $showCreditMeter = !app()->environment('production') || $summary['mode']==='enforced';
     $available = max(0, (int) ($credits['available'] ?? 0));
     $percent = $allowance > 0 ? min(100, (int) round(($available / $allowance) * 100)) : 0;
@@ -121,6 +122,7 @@
             <span>· {{ __('billing.updated_at') }}: <time id="pb-updated" datetime="{{ $summary['updated_at'] }}">{{ $fmtDate($summary['updated_at']) }}</time></span>
         </div>
     </header>
+    @if($liveReady)<p><a href="{{ route('account.billing.live') }}">{{ __('billing.live_orders') }}</a> · {{ __('billing.live_no_auto') }}</p>@endif
 
     @if($summary['mode']!=='enforced' && !$summary['purchases_enabled'])<aside class="pb-notice" role="note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
@@ -141,7 +143,7 @@
                     <div class="pb-stat"><strong data-pb-granted>{{ number_format((int) $credits['lifetime_granted']) }}</strong><span>{{ __('billing.credits_granted') }}</span></div>
                 </div>
             </div>
-            @if(!app()->environment('production'))<div class="pb-carryover" data-pb-carryover-wrap @if(!$credits['free_carryover']) hidden @endif><strong data-pb-base>{{ number_format($credits['allowance']) }}</strong> {{ __('billing.sandbox_package_credits') }} + <strong data-pb-carryover>{{ number_format($credits['free_carryover']) }}</strong> {{ __('billing.sandbox_free_carryover') }}</div>@endif
+            @if(!app()->environment('production') || $liveReady)<div class="pb-carryover" data-pb-carryover-wrap @if(!$credits['free_carryover']) hidden @endif><strong data-pb-base>{{ number_format($credits['allowance']) }}</strong> {{ __('billing.sandbox_package_credits') }} + <strong data-pb-carryover>{{ number_format($credits['free_carryover']) }}</strong> {{ __('billing.sandbox_free_carryover') }}</div>@endif
         </section>
         @endif
         <section class="pb-card pb-card--current"  aria-labelledby="pb-plan-heading">
@@ -167,7 +169,7 @@
             </div>
         </section>
         <section class="pb-card pb-plans-card" aria-labelledby="pb-plans-heading">
-            <h2 id="pb-plans-heading">{{ __('billing.plans_comparison') }}</h2>
+            <h2 id="pb-plans-heading">{{ __($liveReady?'billing.live_plans':'billing.plans_comparison') }}</h2>
             <div class="pb-plans">
                 @foreach($summary['preview_plans'] as $item)
                     <article class="pb-plan {{ $item['current'] ? 'is-current' : '' }}">
@@ -184,6 +186,11 @@
                         @elseif($item['code']==='free')
                             <p style="font-size:1.55rem;font-weight:650;color:#235d47">{{ number_format($item['monthly_credit_allowance']) }} <span style="font-size:.85rem;font-weight:500">{{ __('billing.unit_label') }}</span></p>
                             <p>{{ __('billing.plan_allowance_units', ['count' => number_format($item['monthly_credit_allowance'])]) }}</p>
+                        @elseif($liveReady && in_array($item['code'],['plus','plus_max'],true))
+                            <p>Rp{{ number_format($item['price_minor'],0,',','.') }} · {{ __('billing.plan_allowance_units',['count'=>$item['monthly_credit_allowance']]) }}</p>
+                            @if(app(\App\Services\Billing\LivePaymentService::class)->canSelect($user,$item['code']))
+                            <a href="{{ route('account.billing.live',['plan'=>$item['code']]) }}" style="display:inline-flex;min-height:36px;align-items:center;border-radius:10px;background:#256c52;color:white;font-size:.75rem;font-weight:650;padding:7px 10px;text-decoration:none">{{ __('billing.live_buy') }}</a>
+                            @endif
                         @elseif(app()->environment('production'))
                             <p>{{ __('billing.plan_preview_badge') }}</p>
                         @else

@@ -22,7 +22,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(\App\Services\Billing\BillingOverviewService::class);
         $this->app->bind(
             \App\Services\Billing\Gateways\PaymentGatewayInterface::class,
-            fn($app) => config('pharmasis_billing.payment.mode') === 'sandbox' ? $app->make(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class) : $app->make(\App\Services\Billing\Gateways\MidtransSnapStubAdapter::class),
+            fn($app) => match(config('pharmasis_billing.payment.mode')) {
+                'production' => $app->make(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class),
+                'sandbox' => $app->make(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class),
+                default => $app->make(\App\Services\Billing\Gateways\MidtransSnapStubAdapter::class),
+            },
         );
     }
 

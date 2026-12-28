@@ -4,6 +4,10 @@ use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\AiController;
 use Illuminate\Support\Facades\Route;
 
+// Provider server-to-server endpoint: signed notification plus authoritative GET status.
+Route::post('/billing/midtrans/webhook',[\App\Http\Controllers\Billing\LiveCheckoutController::class,'webhook'])
+    ->name('billing.midtrans.webhook');
+
 Route::prefix('v1')->group(function () {
     // Drug search
     Route::get('/search', [SearchController::class , 'search']);

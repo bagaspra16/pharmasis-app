@@ -16,6 +16,17 @@ class PlanCatalogService
     {
         $plans = config('pharmasis_billing.plans', []);
         $features = config('pharmasis_billing.features', []);
+        $live = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class);
+        // Real packages have their own immutable v1 prices; Sandbox and legacy
+        // preview tiers cannot become an entitlement in a production purchase.
+        if ($live->isLiveConfigured()) {
+            foreach (config('pharmasis_billing.live_packages', []) as $code=>$package) {
+                $plans[] = ['code'=>$code,'version'=>1,'name_key'=>'billing.plan_'.$code,
+                    'currency'=>$package['currency'],'billing_interval'=>'monthly','price_minor'=>$package['amount_minor'],
+                    'monthly_credit_allowance'=>$package['credits'],'is_preview'=>false,'is_purchasable'=>$live->canStartCheckout(),
+                    'is_internal'=>false,'is_active'=>true,'fair_use_rpm'=>40,'metadata'=>['live_catalog'=>true]];
+            }
+        }
 
         DB::transaction(function () use ($plans, $features): void {
             foreach ($plans as $planDef) {
@@ -44,7 +55,8 @@ class PlanCatalogService
 
                 foreach ($features as $featureKey => $featureDef) {
                     $essential = (bool) ($featureDef['essential_unpaywalled'] ?? false);
-                    $enabledByPlan = $essential || (bool) ($featureDef['plans'][$plan->code] ?? false);
+                    $entitlementCode = in_array($plan->code,['plus','plus_max'],true) ? 'premium' : $plan->code;
+                    $enabledByPlan = $essential || (bool) ($featureDef['plans'][$entitlementCode] ?? false);
 
                     PlanEntitlement::query()->updateOrCreate(
                         [
@@ -97,6 +109,7 @@ class PlanCatalogService
         return Plan::query()
             ->where('is_internal', false)
             ->where('is_active', true)
+            ->when(app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->isLiveConfigured(),fn($q)=>$q->where('code','!=','premium'),fn($q)=>$q->whereNotIn('code',['plus','plus_max']))
             ->with('entitlements')
             ->orderBy('monthly_credit_allowance')
             ->get()
@@ -126,7 +139,10 @@ class PlanCatalogService
 
     public function ensureSynced(): void
     {
-        if (! Plan::query()->where('code', (string) config('pharmasis_billing.default_plan_code', 'free'))->exists()) {
+        $live=app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class);
+        $missingLive=$live->isLiveConfigured() && Plan::query()->whereIn('code',['plus','plus_max'])->where('version',1)
+            ->where('is_active',true)->where('is_purchasable',$live->canStartCheckout())->count()!==2;
+        if ($missingLive || ! Plan::query()->where('code', (string) config('pharmasis_billing.default_plan_code', 'free'))->exists()) {
             $this->syncFromConfig();
         }
     }

@@ -131,6 +131,9 @@ Route::middleware(['auth', 'active.account'])->group(function () {
     Route::get('/account/billing/sandbox', [\App\Http\Controllers\Billing\SandboxCheckoutController::class, 'show'])->name('account.billing.sandbox');
     Route::post('/account/billing/sandbox', [\App\Http\Controllers\Billing\SandboxCheckoutController::class, 'create'])->middleware('throttle:4,1,sandbox_checkout')->name('account.billing.sandbox.create');
     Route::post('/account/billing/sandbox/{order}/status', [\App\Http\Controllers\Billing\SandboxCheckoutController::class, 'check'])->middleware('throttle:10,1,sandbox_status')->name('account.billing.sandbox.status');
+    Route::get('/account/billing/live', [\App\Http\Controllers\Billing\LiveCheckoutController::class, 'show'])->name('account.billing.live');
+    Route::post('/account/billing/live', [\App\Http\Controllers\Billing\LiveCheckoutController::class, 'create'])->middleware('throttle:4,1,live_checkout')->name('account.billing.live.create');
+    Route::post('/account/billing/live/{order}/status', [\App\Http\Controllers\Billing\LiveCheckoutController::class, 'check'])->middleware('throttle:10,1,live_status')->name('account.billing.live.status');
     Route::get('/account/billing/data', [AccountBillingController::class, 'data'])->middleware('throttle:30,1,account_billing')->name('account.billing.data');
     Route::post('/account/link/google/disconnect', [GoogleAuthController::class, 'disconnect'])->name('auth.google.disconnect');
 

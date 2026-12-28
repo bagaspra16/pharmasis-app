@@ -1,5 +1,10 @@
 <?php
 
+$packages = [
+    'plus' => ['amount_minor' => 19000, 'credits' => 20, 'currency' => 'IDR'],
+    'plus_max' => ['amount_minor' => 29000, 'credits' => 40, 'currency' => 'IDR'],
+];
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -17,10 +22,8 @@ return [
     // Owner-selected first pricing experiment; Sandbox only, never activates paid entitlement.
     'sandbox_demo_account_email' => 'demo.patient@pharmasis.test',
     'sandbox_demo_usage_enabled' => true,
-    'sandbox_packages' => [
-        'plus' => ['amount_minor' => 19000, 'credits' => 20, 'currency' => 'IDR'],
-        'plus_max' => ['amount_minor' => 29000, 'credits' => 40, 'currency' => 'IDR'],
-    ],
+    'sandbox_packages' => $packages,
+    'live_packages' => $packages,
     'guest_trial_allowance' => 3,
     'guest_trial_enabled' => (bool) env('PHARMASIS_BILLING_GUEST_TRIAL_ENABLED', false),
     'guest_trial_retention_days' => 90,
@@ -257,7 +260,9 @@ return [
     'payment' => [
         'default_provider' => env('PHARMASIS_PAYMENT_PROVIDER', 'midtrans_snap'),
         'mode' => env('PHARMASIS_PAYMENT_MODE', 'stub'),
-        'live_enabled' => false,
+        'live_enabled' => (bool) env('PHARMASIS_PAYMENT_LIVE_ENABLED', false),
+        'merchant_approved' => (bool) env('PHARMASIS_PAYMENT_MERCHANT_APPROVED', false),
+        'webhook_configured' => (bool) env('PHARMASIS_PAYMENT_WEBHOOK_CONFIGURED', false),
         'order_ttl_minutes' => 60,
         'midtrans' => [
             'enabled' => (bool) env('MIDTRANS_ENABLED', false),

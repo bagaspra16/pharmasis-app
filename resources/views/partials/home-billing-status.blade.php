@@ -14,8 +14,8 @@
     $hbState=$hbAvailable===null?'normal':($hbAvailable===0?'empty':($hbAvailable<=max(1,(int)ceil($hbCapacity*.2))?'low':'normal'));
     $hbPercent=$hbCapacity>0?min(100,max(0,$hbAvailable/$hbCapacity*100)):0;
     $hbReset=$hbSummary && !empty($hbSummary['credits']['period_end']) ? \Illuminate\Support\Carbon::parse($hbSummary['credits']['period_end'])->locale(app()->getLocale())->translatedFormat('d M') : '';
-    $hbHref=$hbState==='normal'||$hbPlan==='sandbox_plus_max'?route('account.billing'):'#section-pricing';
-    $hbUpgrade=$hbState==='normal'||$hbPlan==='sandbox_plus_max'?__('billing.strip_cta'):__('billing.home_upgrade').($hbPlan==='sandbox_plus'?' · Plus Max':($hbPlan==='free'?' · Plus':''));
+    $hbHref=$hbState==='normal'||in_array($hbPlan,['sandbox_plus_max','plus_max'],true)?route('account.billing'):'#section-pricing';
+    $hbUpgrade=$hbState==='normal'||in_array($hbPlan,['sandbox_plus_max','plus_max'],true)?__('billing.strip_cta'):__('billing.home_upgrade').(in_array($hbPlan,['sandbox_plus','plus'],true)?' · Plus Max':($hbPlan==='free'?' · Plus':''));
     $hbTrial=null;
     if(!$hbUser){try{$hbTrial=app(\App\Services\Billing\GuestTrialService::class)->remaining(request());}catch(\Throwable $e){}}
     $hbGuestPreview=!($hbTrial && $hbTrial['enabled']);
@@ -87,7 +87,7 @@
 (()=>{
     const el=document.querySelector('[data-home-credit]');
     if(!el||!window.fetch)return;
-    const labels=@js(['remaining'=>__('billing.credits_remaining'),'low'=>__('billing.home_credit_low'),'empty'=>__('billing.home_credit_empty'),'locale'=>app()->getLocale(),'upgrade'=>__('billing.home_upgrade'),'view'=>__('billing.strip_cta'),'free'=>__('billing.plan_free'),'premium'=>__('billing.plan_premium'),'sandbox_plus'=>__('billing.sandbox_plan_plus'),'sandbox_plus_max'=>__('billing.sandbox_plan_plus_max')]);
+    const labels=@js(['remaining'=>__('billing.credits_remaining'),'low'=>__('billing.home_credit_low'),'empty'=>__('billing.home_credit_empty'),'locale'=>app()->getLocale(),'upgrade'=>__('billing.home_upgrade'),'view'=>__('billing.strip_cta'),'free'=>__('billing.plan_free'),'premium'=>__('billing.plan_premium'),'sandbox_plus'=>__('billing.sandbox_plan_plus'),'sandbox_plus_max'=>__('billing.sandbox_plan_plus_max'),'plus'=>__('billing.plan_plus'),'plus_max'=>__('billing.plan_plus_max')]);
     const billingUrl=@js(route('account.billing'));
     const q=s=>el.querySelector(s),format=n=>n.toLocaleString(labels.locale);
     let busy=false;
@@ -111,9 +111,9 @@
             const carryover=Math.max(0,Number(d.credits?.free_carryover??0));
             q('[data-home-credit-carryover-row]').hidden=!Number.isFinite(carryover)||carryover<=0;
             q('[data-home-credit-carryover]').textContent=Number.isFinite(carryover)?'+'+format(carryover):'';
-            const a=q('[data-home-credit-action]'),view=state==='normal'||code==='sandbox_plus_max';
+            const a=q('[data-home-credit-action]'),view=state==='normal'||['sandbox_plus_max','plus_max'].includes(code);
             a.href=view?billingUrl:'#section-pricing';
-            q('[data-home-credit-action-label]').textContent=view?labels.view:labels.upgrade+(code==='sandbox_plus'?' · Plus Max':code==='free'?' · Plus':'');
+            q('[data-home-credit-action-label]').textContent=view?labels.view:labels.upgrade+(['sandbox_plus','plus'].includes(code)?' · Plus Max':code==='free'?' · Plus':'');
         }catch(_){}finally{busy=false;}
     }
     setInterval(update,30000);document.addEventListener('visibilitychange',update);window.addEventListener('pharmasis:usage-updated',update);

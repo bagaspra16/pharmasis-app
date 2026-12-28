@@ -8,12 +8,15 @@ use Illuminate\Support\Facades\DB;
 /** Read-only release gate. Never print credentials or run migrations. */
 final class ProductionReleaseCheck extends Command
 {
-    protected $signature = 'pharmasis:release-check {--phase=post : pre before additive migrations; post after migrations}';
+    protected $signature = 'pharmasis:release-check {--phase=post : pre before additive migrations; post after migrations} {--live : verify explicitly approved live payment configuration} {--stage-live : verify production credentials with sales and usage enforcement disabled}';
     protected $description = 'Validate the production preview configuration, PostgreSQL and release schema without modifying them';
 
     public function handle(): int
     {
         $phase = $this->option('phase');
+        $live=(bool)$this->option('live');
+        $stageLive=(bool)$this->option('stage-live');
+        if ($live && $stageLive) { $this->error('Choose live or stage-live, not both.'); return self::FAILURE; }
         if (!in_array($phase, ['pre', 'post'], true)) {
             $this->error('Invalid phase; use pre or post.');
             return self::FAILURE;
@@ -28,11 +31,26 @@ final class ProductionReleaseCheck extends Command
             'No trust-all proxies' => !in_array(config('app.trusted_proxies'), ['*', '**'], true),
             'No local Sanctum domains' => !collect(config('sanctum.stateful',[]))->contains(fn($domain)=>preg_match('/^(localhost|127\.0\.0\.1|\[?::1\]?)(?::\d+)?$/i', (string)$domain)===1),
             'PostgreSQL driver' => config('database.default') === 'pgsql' && extension_loaded('pdo_pgsql'),
-            'Billing purchases disabled' => config('pharmasis_billing.purchases_enabled') === false,
+            'Billing purchases disabled' => !$live && config('pharmasis_billing.purchases_enabled') === false,
             'Billing enforcement disabled' => config('pharmasis_billing.enforcement_enabled') === false,
             'Guest trial enforcement disabled' => config('pharmasis_billing.guest_trial_enabled') === false,
             'Payment gateway stub only' => config('pharmasis_billing.payment.mode') === 'stub' && config('pharmasis_billing.payment.midtrans.enabled') === false && config('pharmasis_billing.payment.midtrans.is_production') === false,
         ];
+        if ($stageLive) {
+            unset($checks['Payment gateway stub only']);
+            $checks['Production credentials staged; sales and enforcement off'] = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->isLiveConfigured()
+                && !app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout();
+        }
+        if ($live) {
+            unset($checks['Billing purchases disabled'],$checks['Billing enforcement disabled'],$checks['Guest trial enforcement disabled'],$checks['Payment gateway stub only']);
+            $checks['Production Midtrans credentials, approval and webhook configured'] = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout();
+            $checks['Free and guest allowances match approved plan'] = (int)collect(config('pharmasis_billing.plans'))->firstWhere('code','free')['monthly_credit_allowance']===5
+                && config('pharmasis_billing.guest_trial_allowance')===3;
+            $checks['Paid package catalog matches approved prices'] = config('pharmasis_billing.live_packages')===[
+                'plus'=>['amount_minor'=>19000,'credits'=>20,'currency'=>'IDR'],
+                'plus_max'=>['amount_minor'=>29000,'credits'=>40,'currency'=>'IDR']];
+            $checks['Live payment release requires post-migration phase'] = $phase==='post';
+        }
         // Never inspect or print any connection secrets. Do not query non-production databases.
         if ($checks['APP_ENV is production'] && $checks['PostgreSQL driver']) {
             try {
@@ -56,6 +74,10 @@ final class ProductionReleaseCheck extends Command
                     }
                     if ($checks['Table billing.usage_events exists']) {
                         $checks['No synthetic usage in production'] = !DB::table('billing.usage_events')->where('is_synthetic',true)->exists();
+                    }
+                    if (($live || $stageLive) && $checks['Table billing.payment_orders exists']) {
+                        $checks['Live reconciliation fields present'] = (int) DB::selectOne("SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema='billing' AND table_name='payment_orders' AND column_name IN ('checkout_url','activated_at','review_reason','last_status_checked_at')")->n===4;
+                        $checks['Unique live pending order index present'] = DB::selectOne("SELECT to_regclass('billing.uq_billing_live_open_order') AS name")->name!==null;
                     }
                     if ($checks['Table billing.payment_orders exists']) {
                         $checks['No test orders in production'] = !DB::table('billing.payment_orders')->where('is_sandbox',true)->orWhere('is_synthetic',true)->exists();

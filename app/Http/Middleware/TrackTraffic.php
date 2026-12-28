@@ -63,7 +63,7 @@ class TrackTraffic
 
     private function shouldSkip(string $path): bool
     {
-        if ($path === '/favicon.ico' || $path === '/robots.txt') {
+        if ($path === '/favicon.ico' || $path === '/robots.txt' || $path === '/api/billing/midtrans/webhook') {
             return true;
         }
         foreach (['/build/', '/storage/', '/_debugbar/', '/vendor/', '/livewire/'] as $prefix) {
