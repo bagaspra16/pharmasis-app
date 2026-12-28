@@ -48,6 +48,10 @@ class ReportLocalizationTest extends TestCase
 
     public function test_both_report_perspectives_use_report_locale_and_server_owned_notices(): void
     {
+        $this->actingAs((new \App\Models\User())->forceFill([
+            'id' => -902, 'public_id' => 'synthetic-report-localization-admin', 'role' => 'super_admin',
+            'account_status' => 'active', 'session_version' => 1,
+        ]));
         foreach (self::CASES as $lang => [$complaint, $name, $localText]) {
             foreach (['patient', 'doctor'] as $role) {
                 Http::fake(['api.groq.com/*' => function ($request) use ($localText, $name, $role) {

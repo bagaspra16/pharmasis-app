@@ -27,7 +27,7 @@ class AnalyticsRecorder
         try {
             $path = '/' . ltrim($request->path(), '/');
 
-            $id = DB::table('traffic_visits')->insertGetId([
+            $id = DB::transaction(fn () => DB::table('traffic_visits')->insertGetId([
                 'user_id'       => optional($request->user())->id,
                 'session_id'    => $request->hasSession() ? hash('sha1', $request->session()->getId()) : null,
                 'visitor_uid'   => $request->cookie('visitor_uid'),
@@ -42,7 +42,7 @@ class AnalyticsRecorder
                 'locale'        => substr((string) ($request->getPreferredLanguage() ?: app()->getLocale()), 0, 8),
                 'ip_hash'       => self::hashIp($request->ip()),
                 'created_at'    => now(),
-            ]);
+            ]));
 
             return is_numeric($id) ? (int) $id : null;
         } catch (Throwable $e) {
@@ -81,7 +81,7 @@ class AnalyticsRecorder
             ], $extra);
             $row = self::normalizeBools($row, ['has_audio','has_location','age_provided','weight_provided','gender_provided','success']);
 
-            DB::table('medicheck_events')->insert($row);
+            DB::transaction(fn () => DB::table('medicheck_events')->insert($row));
         } catch (Throwable $e) {
             Log::warning('analytics.medicheck failed', ['error' => $e->getMessage()]);
         }
@@ -109,7 +109,7 @@ class AnalyticsRecorder
             ], $extra);
             $row = self::normalizeBools($row, ['cache_hit','success']);
 
-            DB::table('ai_simplifier_events')->insert($row);
+            DB::transaction(fn () => DB::table('ai_simplifier_events')->insert($row));
         } catch (Throwable $e) {
             Log::warning('analytics.simplifier failed', ['error' => $e->getMessage()]);
         }
@@ -141,7 +141,7 @@ class AnalyticsRecorder
             ], $extra);
             $row = self::normalizeBools($row, ['cache_hit','success']);
 
-            DB::table('ai_interaction_events')->insert($row);
+            DB::transaction(fn () => DB::table('ai_interaction_events')->insert($row));
         } catch (Throwable $e) {
             Log::warning('analytics.interaction failed', ['error' => $e->getMessage()]);
         }

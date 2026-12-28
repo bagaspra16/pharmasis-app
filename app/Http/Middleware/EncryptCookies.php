@@ -16,5 +16,7 @@ class EncryptCookies extends Middleware
         'pharmasis_consent',
         // A random token checked on the server; read before cookie decryption.
         'pharmasis_pass',
+        // Written by PharmasisI18n in the browser and synced on auth/account actions.
+        'pharmasis_lang',
     ];
 }

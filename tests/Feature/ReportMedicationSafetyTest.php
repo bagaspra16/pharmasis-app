@@ -50,6 +50,10 @@ class ReportMedicationSafetyTest extends TestCase
 
     public function test_clinician_report_keeps_provisional_reference_and_warning_but_never_generated_regimen(): void
     {
+        $this->actingAs((new \App\Models\User())->forceFill([
+            'id' => -901, 'public_id' => 'synthetic-test-admin', 'role' => 'super_admin',
+            'account_status' => 'active', 'session_version' => 1,
+        ]));
         $warning = 'Refer immediately if new respiratory distress is reported.';
         Http::fake(['api.groq.com/*' => Http::response(['choices' => [['message' => [
             'content' => json_encode([

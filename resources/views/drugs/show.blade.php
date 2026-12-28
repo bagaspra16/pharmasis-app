@@ -4,6 +4,11 @@
 @section('meta_description', 'Drug information for ' . $drug->name . ($drug->generic_name ? ' (' . $drug->generic_name .
 ')' : '') . '. Uses, warnings, dosage, side effects and more.')
 
+@push('head')
+    {{-- Markdown rendering belongs only to the drug detail page. --}}
+    <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+@endpush
+
 @section('content')
 
 @php

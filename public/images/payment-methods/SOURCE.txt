@@ -1,0 +1,5 @@
+Payment method logos downloaded from the provider's public merchant asset collection.
+Source: https://github.com/veritrans/logo/tree/master/logo
+Usage permission: https://docs.midtrans.com/docs/do-you-provide-logos-for-the-all-the-payment-types-on-midtrans
+Unmodified original files used to identify illustrative options in the local Sandbox.
+Trademark rights remain with their owners. Logos are not a statement of merchant production activation.

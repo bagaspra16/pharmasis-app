@@ -40,7 +40,7 @@ class MediCoreAiService
      * @param  string|null $uiLang  Optional UI language fallback when input text is language-neutral
      * @return array                Structured MediCore JSON payload
      */
-    public function process(string $input, string $lang = 'auto', ?string $uiLang = null): array
+    public function process(string $input, string $lang = 'auto', ?string $uiLang = null, bool $allowClinical = false, ?callable $beforeFreshFacts = null): array
     {
         $input        = trim(substr(strip_tags($input), 0, 2000));
         $resolvedLang = LanguageDetector::resolve($lang, $input, $uiLang);
@@ -100,11 +100,13 @@ class MediCoreAiService
             }
 
             // Phase 2: Branch-specific factual knowledge processing (medi_facts & medi_combo)
-            $cacheKey = 'medicore_facts_v5_' . md5($input . '_' . $resolvedLang) . ($this->quality->isActive() ? '_q1' : '');
+            $cacheKey = 'medicore_facts_v6_' . ($allowClinical ? 'clinical_' : 'patient_') . md5($input . '_' . $resolvedLang) . ($this->quality->isActive() ? '_q1' : '');
 
             if ($classification === 'medi_facts' && Cache::has($cacheKey)) {
-                return Cache::get($cacheKey);
+                return array_replace((array)Cache::get($cacheKey),['_billing_cached'=>true]);
             }
+
+            if($classification==='medi_facts' && $beforeFreshFacts!==null)$beforeFreshFacts();
 
             // Sources are retrieved first so the factual answer can be written from them.
             $grounding = $this->evidence->ground($input, generalEducation: $classification === 'medi_facts');
@@ -114,13 +116,18 @@ class MediCoreAiService
             // For medi_combo, screening questions and personalized triage conclusions are handled authoritatively
             // by /medicheck/screen and /medicheck/conclude (never generated twice here).
             $factsPayload = $this->generateFactsPayload($input, $grounded);
-            $conclusions  = $this->generateFactsConclusions($input, $grounded);
+            $conclusions  = $this->generateFactsConclusions($input, $grounded, $allowClinical);
             $guard = new \App\Services\Quality\MedicationAdviceGuard();
             [$factsPayload, $withheldFacts] = $guard->apply($factsPayload, 'patient');
             [$patient, $withheldPatient] = $guard->apply(is_array($conclusions['patient_mode'] ?? null) ? $conclusions['patient_mode'] : [], 'patient');
             [$clinical, $withheldClinical] = $guard->apply(is_array($conclusions['clinician_mode'] ?? null) ? $conclusions['clinician_mode'] : [], 'doctor');
             $conclusions['patient_mode'] = $patient;
-            $conclusions['clinician_mode'] = $clinical;
+            if ($allowClinical) {
+                $conclusions['clinician_mode'] = $clinical;
+            } else {
+                $conclusions = ['patient_mode' => array_intersect_key($patient, array_flip(['explanation', 'self_care_tips', 'recommended_specialist']))];
+                $withheldClinical = 0;
+            }
             $withheld = $withheldFacts + $withheldPatient + $withheldClinical;
             // Server owns the educational notice; never display a generic
             // model-generated prescription disclaimer on an unrelated topic.
@@ -138,6 +145,9 @@ class MediCoreAiService
                 );
                 $factsPayload = $checked['facts'] ?? null;
                 $conclusions  = $checked['conclusions'] ?? null;
+                if (!$allowClinical && is_array($conclusions)) {
+                    $conclusions = ['patient_mode' => array_intersect_key((array) ($conclusions['patient_mode'] ?? []), array_flip(['explanation', 'self_care_tips', 'recommended_specialist']))];
+                }
             }
 
             // Phase 3: Assemble final structured payload
@@ -257,14 +267,15 @@ class MediCoreAiService
         return array_diff_key($this->parseJson($raw, 'facts_payload'), ['medical_sources' => 1, 'fact_badge' => 1]);
     }
 
-    private function generateFactsConclusions(string $input, string $langInstr): array
+    private function generateFactsConclusions(string $input, string $langInstr, bool $allowClinical): array
     {
         $raw = $this->groq->chat(self::MODEL, [
             ['role' => 'system', 'content' =>
                 "You are MediCore AI generating clinical dual-mode reference briefs. Avoid chatty openings or filler; "
               . "present only genuinely relevant supplemental information for patients (plain, objective terms) and clinicians "
               . "(technical context when relevant). Do not repeat the core answer or invent a clinical scenario, differential, workup or regimen for a general factual question. "
-              . "Leave irrelevant fields empty. Never prescribe or give individualized medication instructions. CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
+              . "Leave irrelevant fields empty. Never prescribe or give individualized medication instructions. CRITICAL: Return ONLY valid JSON.\n{$langInstr}"
+              . ($allowClinical ? "" : "\nReturn only patient_mode. Never include a clinician_mode or professional-only assessment."),
             ],
             ['role' => 'user', 'content' =>
                 "Medical question: \"{$input}\"\n\n"
@@ -273,13 +284,13 @@ class MediCoreAiService
               .   '"explanation":"Plain language explanation for everyday people",'
               .   '"self_care_tips":["actionable tip 1","tip 2"],'
               .   '"recommended_specialist":"e.g., General Practitioner"'
-              . '},'
-              . '"clinician_mode":{'
+              . '}'
+              . ($allowClinical ? ',"clinician_mode":{'
               .   '"differential_diagnoses":[{"disease":"...","icd_10":"...","likelihood":"High|Moderate|Low"}],'
               .   '"pathophysiology":"Precise pathophysiological explanation",'
               .   '"recommended_workup":["diagnostic test 1","test 2"],'
               .   '"drug_regimen_considerations":"Pharmacological considerations or N/A"'
-              . '}}'
+              . '}' : '') . '}'
             ],
         ], ['temperature' => 0.3, 'max_tokens' => 3000, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 

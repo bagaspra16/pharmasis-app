@@ -1,0 +1,3 @@
+@php $total=array_sum($values); $offset=0; $stops=[]; foreach($values as $key=>$value){ $end=$offset+($total ? $value/$total*100 : 0); if($end>$offset) $stops[]=$colors[$key].' '.$offset.'% '.$end.'%'; $offset=$end; } @endphp
+<div class="management-metric management-ring-center"><div class="management-ring" style="background:{{ $total ? 'conic-gradient('.implode(',',$stops).')' : '#e6ede9' }}"><strong class="management-number">{{ number_format($total) }}</strong></div></div>
+<div class="management-legend">@foreach($values as $key=>$value)<div class="management-legend-row"><span><i class="management-dot" style="background:{{ $colors[$key] }}"></i>{{ $labels[$key] }}</span><strong>{{ number_format($value) }}</strong></div>@endforeach</div>

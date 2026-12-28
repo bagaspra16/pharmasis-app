@@ -176,7 +176,8 @@ class MediComboTest extends TestCase
             ->assertJsonPath('data.classification', 'medi_facts')
             ->assertJsonMissingPath('data.conclusions.clinician_mode.drug_regimen_considerations.0')
             ->assertJsonMissingPath('data.conclusions.patient_mode.self_care_tips.0')
-            ->assertJsonStructure(['data' => ['medical_facts_payload', 'conclusions' => ['patient_mode', 'clinician_mode']]]);
+            ->assertJsonMissingPath('data.conclusions.clinician_mode')
+            ->assertJsonStructure(['data' => ['medical_facts_payload', 'conclusions' => ['patient_mode']]]);
     }
 
     public function test_general_question_uses_facts_even_when_advisory_label_says_check(): void
@@ -246,6 +247,10 @@ class MediComboTest extends TestCase
 
     public function test_conclude_preserves_medi_combo_facts_and_history_metadata(): void
     {
+        $this->actingAs((new \App\Models\User())->forceFill([
+            'id' => -901, 'public_id' => 'synthetic-test-admin', 'role' => 'super_admin',
+            'account_status' => 'active', 'session_version' => 1,
+        ]));
         config(['triage.enabled' => true, 'triage.allow_unreviewed' => true, 'quality.enabled' => true, 'quality.model_review' => false]);
         Http::fake([
             'api.groq.com/*' => Http::sequence()

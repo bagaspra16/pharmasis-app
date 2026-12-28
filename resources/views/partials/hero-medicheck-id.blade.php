@@ -1,6 +1,24 @@
 {{-- HERO — MediCheck AI · Screening Further-Question Flow --}}
-<div x-data="mediCheckHeroId()" x-init="init()" id="ceksehat-root">
+<div x-data="mediCheckHeroId()" id="ceksehat-root">
     <style>
+        /* Match the default Alpine state before it hydrates. */
+        html:not([data-ui-ready]) #ceksehat-section { align-items: center; }
+        html:not([data-ui-ready]) .mc-initial-content { padding-top: 6rem; padding-bottom: 3rem; }
+        html:not([data-ui-ready]) .mc-initial-selected {
+            color: #fff;
+            background: linear-gradient(135deg,#0d9488,#0f766e);
+            box-shadow: 0 4px 12px rgba(13,148,136,.4);
+        }
+        html:not([data-ui-ready]) .mc-initial-inactive { color: #64748b; }
+        html:not([data-ui-ready]) .mc-grid-highlight { mask-image: radial-gradient(350px circle at -1000px -1000px, black, transparent); }
+        @media (max-width: 767px) {
+            /* An expanding intake form must not recenter the heading on mobile. */
+            #ceksehat-section { align-items: flex-start !important; }
+        }
+        @media (min-width: 768px) {
+            html:not([data-ui-ready]) .mc-initial-content { padding-top: 7rem; padding-bottom: 4rem; }
+        }
+
         @keyframes mcIndeterminate {
             0% {
                 transform: translateX(-110%);
@@ -34,7 +52,7 @@
         </div>
 
         {{-- Infinite Grid Layer 2: mouse highlight --}}
-        <div class="absolute inset-0 z-0 opacity-50 pointer-events-none transition-opacity duration-300"
+        <div class="absolute inset-0 z-0 opacity-50 pointer-events-none transition-opacity duration-300 mc-grid-highlight"
             :style="`mask-image: radial-gradient(350px circle at ${mouseX}px ${mouseY}px, black, transparent); -webkit-mask-image: radial-gradient(350px circle at ${mouseX}px ${mouseY}px, black, transparent);`">
             <svg class="w-full h-full text-primary">
                 <defs>
@@ -57,7 +75,7 @@
         </div>
 
         {{-- Content --}}
-        <div class="relative z-10 max-w-5xl mx-auto px-4 text-center w-full"
+        <div class="relative z-10 max-w-5xl mx-auto px-4 text-center w-full mc-initial-content"
             :class="phase === 'emergency' ? 'pt-24 sm:pt-28 pb-24 sm:pb-28' : 'pt-24 pb-12 md:pt-28 md:pb-16'">
 
             {{-- Headline & 3-step onboarding (hidden during active emergency focus so urgent triage stays anchored at top) --}}
@@ -106,9 +124,20 @@
             </div>
 
             {{-- ══════════════ INTAKE: first prompt (text / voice / search) ══════════════ --}}
-            <div x-show="phase === 'intake' && !screening" x-transition:enter="transition ease-out duration-300"
+            <div id="mc-intake-shell" x-show="phase === 'intake' && !screening" x-transition:enter="transition ease-out duration-300"
                 x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
                 class="w-full max-w-2xl mx-auto flex flex-col items-center mt-2 mb-6 relative z-20">
+
+                {{-- Only visible while the home intake initializes. Decorative, never a fake form. --}}
+                <div class="mc-home-skeleton" role="status" aria-live="polite">
+                    <span class="sr-only" data-i18n="loading_navigating">Loading…</span>
+                    <div class="mc-home-skeleton-tabs" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <div class="mc-home-skeleton-card" aria-hidden="true">
+                        <div class="mc-home-skeleton-row"><span></span><span></span><span></span></div>
+                        <div class="mc-home-skeleton-lines"><span></span><span></span></div>
+                        <div class="mc-home-skeleton-end"></div>
+                    </div>
+                </div>
 
                 {{-- Tabs --}}
                 <div class="inline-flex flex-wrap justify-center p-1.5 rounded-3xl md:rounded-full mb-4"
@@ -116,7 +145,7 @@
                     <button @click="activeTab = 'text'"
                         :class="activeTab === 'text' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
                         :style="activeTab === 'text' ? 'background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 12px rgba(13,148,136,0.4);' : ''"
-                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5">
+                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 mc-initial-selected">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -126,7 +155,7 @@
                     <button @click="activeTab = 'voice'"
                         :class="activeTab === 'voice' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
                         :style="activeTab === 'voice' ? 'background: linear-gradient(135deg,#3EAEB1,#2d8a8d); box-shadow: 0 4px 12px rgba(62,174,177,0.4);' : ''"
-                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5">
+                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 mc-initial-inactive">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
@@ -138,7 +167,7 @@
                     <button @click="activeTab = 'search'"
                         :class="activeTab === 'search' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
                         :style="activeTab === 'search' ? 'background: linear-gradient(135deg,#3EAEB1,#61BACA); box-shadow: 0 4px 12px rgba(62,174,177,0.4);' : ''"
-                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5">
+                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 mc-initial-inactive">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -151,7 +180,7 @@
                 <div class="relative w-full min-h-[14rem] flex justify-center">
 
                     {{-- 1. Voice --}}
-                    <div x-show="activeTab === 'voice'" x-transition:enter="transition ease-out duration-300 delay-100"
+                    <div x-show="activeTab === 'voice'" x-cloak x-transition:enter="transition ease-out duration-300 delay-100"
                         x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
                         x-transition:leave="transition ease-in duration-200"
                         x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
@@ -210,7 +239,7 @@
                     </div>
 
                     {{-- 2. Text --}}
-                    <div x-show="activeTab === 'text'" x-cloak
+                    <div x-show="activeTab === 'text'"
                         x-transition:enter="transition ease-out duration-300 delay-100"
                         x-transition:enter-start="opacity-0 translate-y-4"
                         x-transition:enter-end="opacity-100 translate-y-0"
@@ -273,7 +302,8 @@
                                     </template>
                                     <div class="ml-auto flex items-center gap-1.5 flex-wrap">
                                         {{-- Upfront Perspective Toggle (Default: Patient Mode) --}}
-                                        <div role="group" aria-label="Assessment Perspective" :aria-label="intakeLabel('intake_perspective')"
+                                        @if(auth()->user()?->canViewClinicianReports() ?? false)
+<div role="group" aria-label="Assessment Perspective" :aria-label="intakeLabel('intake_perspective')"
                                             class="inline-flex items-center p-0.5 rounded-full bg-slate-100/90 border border-slate-200">
                                             <button type="button" @click="setPerspective('patient')"
                                                 :disabled="screening"
@@ -288,12 +318,13 @@
                                                 :class="perspective === 'doctor' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'"
                                                 data-i18n="perspective_clinician">Clinician</button>
                                         </div>
+@endif
                                         <button type="button" @click="showProfilePanel = !showProfilePanel"
                                             :disabled="screening" :aria-expanded="showProfilePanel.toString()"
                                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                                             :class="showProfilePanel || profileSummaryCount > 0 ? 'bg-teal-50 text-teal-800 border-teal-300' : 'bg-white/80 text-slate-500 border-slate-200 hover:border-teal-300'">
                                             <span data-i18n="intake_profile_btn">Patient Details</span>
-                                            <span x-show="profileSummaryCount > 0"
+                                            <span x-show="profileSummaryCount > 0" x-cloak
                                                 class="px-1.5 py-0.2 rounded-full bg-teal-700 text-white text-[9px]"
                                                 x-text="profileSummaryCount"></span>
                                         </button>
@@ -329,7 +360,7 @@
                                             Current / Recent Medications
                                         </label>
                                         <div class="flex flex-wrap gap-1.5 mb-1.5"
-                                            x-show="patientContext.medications.length">
+                                            x-show="patientContext.medications.length" x-cloak>
                                             <template x-for="(med, mi) in patientContext.medications" :key="mi">
                                                 <span
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border"
@@ -403,7 +434,7 @@
                                             </div>
                                         </div>
                                         <div class="flex flex-wrap gap-1.5 mb-1.5"
-                                            x-show="patientContext.allergies.length">
+                                            x-show="patientContext.allergies.length" x-cloak>
                                             <template x-for="(al, ai) in patientContext.allergies" :key="ai">
                                                 <span
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-red-50 border border-red-200 text-red-900">
@@ -452,17 +483,27 @@
                                     class="flex-1 bg-transparent text-slate-900 placeholder-slate-400/80 font-medium text-base px-5 py-4 rounded-3xl focus:outline-none focus:ring-0 resize-none border-none min-h-[120px] max-h-[280px] disabled:opacity-60 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-white/10 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/60 [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-white/85 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/90"
                                     rows="3"></textarea>
                                 <div
-                                    class="flex items-center justify-between gap-3 pt-3 px-3 border-t border-slate-200/50 mt-1 flex-wrap">
-                                    <span class="text-xs text-slate-400 hidden sm:inline flex-1 text-left"
-                                        x-text="voiceReviewPending ? intakeLabel('voice_review_hint', 'Review your transcript above, then click Confirm & Start.') : intakeLabel('hero_hint', 'Describe your symptoms... Press Enter to start screening.')"></span>
-                                    <button x-show="questions.length > 0 && !voiceReviewPending" type="button"
+                                    class="ph-intake-actions relative flex items-center justify-between gap-3 pt-3 px-3 border-t border-slate-200/50 mt-1 flex-wrap">
+                                    <div class="ph-intake-credit flex items-center gap-2 flex-1 min-w-0 text-left">
+                                        @include('partials.home-billing-status')
+                                        <span class="text-xs text-slate-500" x-show="voiceReviewPending" x-cloak
+                                            x-text="intakeLabel('voice_review_hint', 'Review your transcript above, then click Confirm & Start.')"></span>
+                                    </div>
+                                    <button x-show="questions.length > 0 && !voiceReviewPending" x-cloak type="button"
                                         @click="resumeQuestions()"
                                         class="px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                                         data-i18n="intake_resume_questions">
                                         Return to Questions
                                     </button>
-                                    <div data-botguard-inline x-ref="botguardInline" class="min-w-0 max-w-full ml-auto empty:hidden" style="flex:0 1 300px;"></div>
-                                    <button x-show="voiceReviewPending" type="button" @click="confirmVoiceAndStart()"
+                                    <style>
+                                        .ph-intake-credit{min-width:min(140px,100%)}
+                                        .ph-intake-actions [data-botguard-inline]{flex:none;width:min(300px,100%);max-width:100%;margin-inline-start:auto;display:flex;justify-content:flex-end;align-items:center}
+                                        .ph-intake-actions [data-botguard-inline]:empty{display:none}
+                                        @media(max-width:640px){.ph-intake-actions:has([data-botguard-inline]:not(:empty)){padding-inline:8px}.ph-intake-actions [data-botguard-inline]{order:10;flex:0 0 100%;width:100%}}
+                                    </style>
+                                    <div data-botguard-inline x-ref="botguardInline"></div>
+
+                                    <button x-show="voiceReviewPending" x-cloak type="button" @click="confirmVoiceAndStart()"
                                         :disabled="screening || transcribing || securityChecking || !symptoms.trim()"
                                         class="ml-auto px-5 py-2.5 rounded-full text-xs font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105 flex items-center gap-2"
                                         style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
@@ -1287,7 +1328,7 @@
                                 </template>
 
                                 {{-- Role question (shown when grouped alone in its own step) --}}
-                                <template x-if="q.is_role">
+                                <template x-if="q.is_role && canViewClinical">
                                     <div>
                                         <div class="flex items-center gap-2 mb-1">
                                             <span
@@ -1683,7 +1724,8 @@
 
         <div class="mc-report-shell">
             <div class="mc-report-toolbar">
-                <div role="group" :aria-label="reportLabel('report_perspective', 'Report perspective')" class="mc-report-control mc-report-mode-switch">
+                @if(auth()->user()?->canViewClinicianReports() ?? false)
+<div role="group" :aria-label="reportLabel('report_perspective', 'Report perspective')" class="mc-report-control mc-report-mode-switch">
                     <button type="button" @click="switchPerspective('patient')" :disabled="perspectiveSwitching || analyzing"
                         :aria-pressed="(!isDoctor).toString()" class="mc-report-button"
                         ><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.7A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z"/><path d="M8 13h2l1-2 2 4 1-2h2"/></svg><span x-text="reportLabel('result_report_health', 'Health Report')"></span></button>
@@ -1691,6 +1733,7 @@
                         :aria-pressed="isDoctor.toString()" class="mc-report-button"
                         ><svg class="mc-report-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="18" x="5" y="3" rx="2"/><path d="M9 9h6m-3-3v6M8 15h8m-8 3h6"/></svg><span x-text="reportLabel('result_report_clinical', 'Clinical Report')"></span></button>
                 </div>
+@endif
                 <div class="mc-report-control">
                     <span x-show="isKioskMode" class="text-xs font-semibold text-amber-800" x-text="reportLabel('report_kiosk_mode','Kiosk mode')"></span>
                     <button x-show="questions.length > 0 && dossierClassification !== 'medi_facts'" type="button" @click="editAnswersFromResult()"
@@ -1718,6 +1761,7 @@
                     </div>
                 </header>
 
+                <div x-show="result?.billing_notice" x-cloak class="my-3 p-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-900" role="status"><span x-text="result?.billing_notice"></span> <a href="{{ route('account.billing') }}" class="font-semibold underline" x-show="result?.billing_next_url" :href="result?.billing_next_url">{{ __('billing.home_upgrade') }}</a></div>
                 <aside role="note" class="mc-report-notice">
                     <p x-text="dossierClassification === 'medi_facts' ? reportLabel('facts_educational_notice','AI-assisted educational information, not a diagnosis or prescription.') : reportLabel('report_document_notice', 'AI-assisted pre-consultation information, not a diagnosis, prescription, or validated medical record. Confirm the findings with a licensed healthcare professional.')"></p>
                     <p x-show="isDoctor" x-text="reportLabel('report_clinician_notice', 'Professional review is required. Verify findings, drug selection, dosing, allergies and contraindications independently before acting.')"></p>

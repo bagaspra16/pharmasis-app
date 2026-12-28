@@ -17,12 +17,14 @@ for (const source of ['resources/intake-ui-localized.json','resources/report-ui-
 const blade = read('resources/views/partials/hero-medicheck-id-scripts.blade.php');
 const js = blade.slice(blade.indexOf('<script>') + 8, blade.lastIndexOf('</script>')).replace(/\{\{[^{}]*\}\}/g,'5');
 
-function setup() {
+function setup(clinical = true) {
     const calls = [], clipboard = [], shares = [], pdf = [];
     const mockWindow = {
+        PharmasisReportAccess: { clinical, owner: clinical ? "synthetic-admin" : "guest" },
         PharmasisI18n: { translations, getLanguage: () => 'en', t: (key,fallback) => translations.en[key] || fallback },
         location: { origin:'http://localhost:8000', hostname:'localhost', search:'', pathname:'/' },
         isSecureContext: true, cookieConsentAccepted: () => false,
+        dispatchEvent: (event) => { calls.push([event.type]); return true; },
         open: () => ({
             closed: false, focus(){}, print(){},
             document: { open(){},close(){},write(html){pdf.push(html);},getElementById(){return null;},querySelector(){return null;} },
@@ -39,7 +41,7 @@ function setup() {
     const context = vm.createContext({
         localStorage:storage,sessionStorage:storage,
         window:mockWindow,navigator,document:{addEventListener(){},querySelector(){return {content:'synthetic'};}},
-        setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},URL,URLSearchParams,AbortController,FormData,
+        setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},URL,URLSearchParams,AbortController,FormData,Event,
         fetch: async (url,opts) => {
             calls.push([url,opts]);
             if (url === '/facilities/search') return {ok:true,json:async()=>({success:true,results:[]})};
@@ -571,6 +573,7 @@ test('MediFacts result goes directly to report without clinical intake or locati
     await model.startScreening();
     assert.equal(model.phase,'result');
     assert.equal(model.dossierClassification,'medi_facts');
+    assert.ok(calls.some(([type])=>type==='pharmasis:usage-updated'));
     assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
 });
 
@@ -611,4 +614,16 @@ test('cancel while route response is pending ignores the late response even if f
     assert.equal(model.phase,'intake');
     assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
     assert.equal(model.mcData,null);
+});
+
+test('patient cannot select, switch, restore, or export a clinician report', async () => {
+    const {model,calls} = setup(false);
+    model.setPerspective('doctor');
+    assert.equal(model.role, 'patient');
+    await model.switchPerspective('doctor');
+    assert.equal(calls.length, 0);
+    model.applyRestoredRecord({result:{role:'doctor', conclusion:{clinical_summary:'private'}}});
+    assert.equal(model.result.role, 'patient');
+    model.result.role = 'doctor';
+    assert.equal(model.reportDocument(), null);
 });

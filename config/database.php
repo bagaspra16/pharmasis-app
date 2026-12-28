@@ -111,7 +111,7 @@ return [
      |
      */
 
-    'migrations' => 'migrations',
+    'migrations' => 'identity.migrations',
 
     /*
      |--------------------------------------------------------------------------

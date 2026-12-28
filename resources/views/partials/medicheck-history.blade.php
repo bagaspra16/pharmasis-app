@@ -113,6 +113,7 @@
     document.addEventListener('alpine:init', () => {
         Alpine.data('medicheckHistory', () => ({
             history: [],
+            selected: null,
             copyFeedback: '',
             showClearConfirm: false,
 
@@ -122,14 +123,14 @@
                     return;
                 }
                 try {
-                    const oldHistory = localStorage.getItem('ceksehatHistory');
-                    if (oldHistory && !localStorage.getItem('medicheckHistory')) {
-                        localStorage.setItem('medicheckHistory', oldHistory);
-                        localStorage.removeItem('ceksehatHistory');
+                    const oldHistory = localStorage.getItem((window.pharmasisReportStorageKey?.('ceksehatHistory') || 'ceksehatHistory'));
+                    if (oldHistory && !localStorage.getItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory'))) {
+                        localStorage.setItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory'), oldHistory);
+                        localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatHistory') || 'ceksehatHistory'));
                     }
-                    const raw = JSON.parse(localStorage.getItem('medicheckHistory') || '[]');
+                    const raw = JSON.parse(localStorage.getItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory')) || '[]');
                     this.history = Array.isArray(raw)
-                        ? raw.filter(item => item && typeof item === 'object' && item.id && item.result && typeof item.result === 'object')
+                        ? raw.filter(item => item && typeof item === 'object' && item.id && item.result && typeof item.result === 'object' && item.role !== 'doctor' && item.result.role !== 'doctor')
                         : [];
                 } catch (e) {
                     this.history = [];
@@ -146,17 +147,17 @@
             },
 
             confirmClearHistory() {
-                localStorage.removeItem('medicheckHistory');
-                localStorage.removeItem('ceksehatHistory');
-                localStorage.removeItem('medicheckCurrentResult');
-                localStorage.removeItem('ceksehatCurrentResult');
-                sessionStorage.removeItem('medicheckActiveDraft');
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckHistory') || 'medicheckHistory'));
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatHistory') || 'ceksehatHistory'));
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'));
+                localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatCurrentResult') || 'ceksehatCurrentResult'));
+                sessionStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
                 this.history = [];
                 this.showClearConfirm = false;
             },
 
             restoreSession(item) {
-                if (!item || !item.result) return;
+                if (!item || !item.result || item.role === 'doctor' || item.result.role === 'doctor') return;
                 const payload = {
                     id: item.id,
                     savedAt: new Date().toISOString(),
@@ -166,7 +167,7 @@
                     answers: item.answers || {},
                     result: item.result
                 };
-                localStorage.setItem('medicheckCurrentResult', JSON.stringify(payload));
+                localStorage.setItem((window.pharmasisReportStorageKey?.('medicheckCurrentResult') || 'medicheckCurrentResult'), JSON.stringify(payload));
                 // Non-destructive in-place restore when MediCheck dossier host exists on this page
                 if (document.getElementById('ceksehat-root')) {
                     window.dispatchEvent(new CustomEvent('medicheck-restore-result', { detail: payload }));

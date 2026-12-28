@@ -58,6 +58,20 @@ return [
             'burst'   => [10, 10],
             'no_challenge' => true,
         ],
+        'auth' => [
+            'paths'   => [
+                'login', 'register', 'logout', 'forgot-password', 'reset-password',
+                'email/verification-notification', 'auth/reauth',
+                'onboarding', 'onboarding/skip', 'account/locale', 'patient/preferences', 'patient/preferences/clear',
+                'account/link/google/disconnect', 'account/settings/password', 'account/settings/sessions', 'admin/assistant', 'admin/assistant/transcribe', 'admin/assistant/history/clear',
+                'clinician/apply',
+                'admin/verifications/*/decision', 'admin/users/*/status', 'admin/billing/drafts', 'account/billing/sandbox', 'account/billing/sandbox/*/status',
+            ],
+            'client'  => [[30, 60], [300, 3600]],
+            'address' => [[150, 60], [1500, 3600]],
+            'burst'   => [12, 10],
+            'no_challenge' => true,
+        ],
     ],
 
     // Pages nobody using this site would request.
