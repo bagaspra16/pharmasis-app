@@ -221,10 +221,10 @@ class BillingOverviewService
         $planMatrix=Plan::query()->where('is_active',true)->where('is_internal',false)->with('entitlements')->orderBy('code')->get()->map(fn($p)=>['code'=>$p->code,'version'=>$p->version,'allowance'=>$p->monthly_credit_allowance,'features'=>$p->entitlements->map(fn($e)=>['key'=>$e->feature_key,'enabled'=>$e->is_enabled,'cost'=>$e->credit_cost,'essential'=>$e->is_essential_free])->all()])->all();
 
         return [
-            'mode' => (bool) config('pharmasis_billing.enforcement_enabled', false)
+            'mode' => \App\Services\Billing\SalesControlService::meteringEnabled()
                 ? 'enforced'
                 : ((bool) config('pharmasis_billing.shadow_mode_enabled', true) ? 'shadow' : 'off'),
-            'purchases_enabled' => (bool) config('pharmasis_billing.purchases_enabled', false),
+            'purchases_enabled' => app()->environment('production') ? app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout() : (bool) config('pharmasis_billing.purchases_enabled', false),
             'payment_mode' => (string) config('pharmasis_billing.payment.mode', 'stub'),
             'payment_provider' => (string) config('pharmasis_billing.payment.default_provider', 'midtrans_snap'),
             'subscriptions' => [
@@ -242,7 +242,7 @@ class BillingOverviewService
             'ledger_by_type' => $ledgerByType,
             'reconciliation'=>['discrepancies'=>(int)$discrepancies,'checked_at'=>now()->toIso8601String()],
             'drafts'=>$drafts,'plan_matrix'=>$planMatrix,
-            'service_health'=>['database'=>'available','enforcement'=>(bool)config('pharmasis_billing.enforcement_enabled',false),'purchases'=>(bool)config('pharmasis_billing.purchases_enabled',false)],
+            'service_health'=>['database'=>'available','enforcement'=>\App\Services\Billing\SalesControlService::meteringEnabled(),'purchases'=> app()->environment('production') ? app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout() : (bool)config('pharmasis_billing.purchases_enabled',false)],
             'usage_7d' => [
                 'by_feature' => $usageByFeature,
                 'by_outcome' => $usageByOutcome,

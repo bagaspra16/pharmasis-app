@@ -34,16 +34,16 @@ final class Phase3LiveMidtransTest extends TestCase
         $this->app->instance('env','production');
         config(['app.env'=>'production','app.debug'=>false,'app.url'=>'https://pharmasis.test',
             'pharmasis_billing.payment.mode'=>'production','pharmasis_billing.payment.live_enabled'=>true,
-            'pharmasis_billing.payment.merchant_approved'=>true,'pharmasis_billing.payment.webhook_configured'=>true,
+            'pharmasis_billing.payment.merchant_approved'=>false,'pharmasis_billing.payment.webhook_configured'=>false,'pharmasis_billing.payment.emergency_stop'=>false,
             'pharmasis_billing.payment.midtrans.enabled'=>true,'pharmasis_billing.payment.midtrans.is_production'=>true,
             'pharmasis_billing.payment.midtrans.server_key'=>'Mid-server-synthetic-ONLY',
             'pharmasis_billing.payment.midtrans.client_key'=>'Mid-client-synthetic-ONLY',
             'pharmasis_billing.payment.midtrans.signature_secret_key'=>self::SECRET,
-            'pharmasis_billing.purchases_enabled'=>true,'pharmasis_billing.enforcement_enabled'=>true,
-            'pharmasis_billing.guest_trial_enabled'=>true,'botguard.mode'=>'off']);
+            'pharmasis_billing.purchases_enabled'=>false,'pharmasis_billing.enforcement_enabled'=>false,
+            'pharmasis_billing.guest_trial_enabled'=>false,'botguard.mode'=>'off']);
         $control=app(\App\Services\Billing\SalesControlService::class);
         $fingerprint=(new \ReflectionMethod($control,'fingerprint'))->invoke($control);
-        \Illuminate\Support\Facades\DB::table('billing.sales_control')->where('id',1)->update(['enabled'=>true,'provider_verified_at'=>now(),'deployment_fingerprint'=>$fingerprint]);
+        \Illuminate\Support\Facades\DB::table('billing.sales_control')->where('id',1)->update(['enabled'=>true,'provider_verified_at'=>now(),'deployment_fingerprint'=>$fingerprint,'attested_at'=>now(),'attestation_fingerprint'=>$fingerprint,'metering_started_at'=>now()]);
         app(PlanCatalogService::class)->syncFromConfig();
     }
 
@@ -79,10 +79,10 @@ final class Phase3LiveMidtransTest extends TestCase
         $this->assertFalse($gateway->canStartCheckout());
         $post($patient,1,'password')->assertForbidden();
         $post($admin,1,'wrong password')->assertSessionHasErrors('sales');
-        config(['pharmasis_billing.payment.merchant_approved'=>false]);
+        config(['pharmasis_billing.payment.emergency_stop'=>true]);
         $post($admin,1,'SyntheticPass!123')->assertSessionHasErrors('sales');
         Http::assertNothingSent();
-        config(['pharmasis_billing.payment.merchant_approved'=>true]);
+        config(['pharmasis_billing.payment.emergency_stop'=>false]);
         $nextHttp=401;
         Http::fake(['https://api.midtrans.com/v2/pharmasis-readiness-*/status'=>function() use (&$nextHttp){return Http::response(['status_code'=>(string)$nextHttp],$nextHttp);}]);
         $post($admin,1,'SyntheticPass!123')->assertSessionHasErrors('sales');
@@ -98,6 +98,36 @@ final class Phase3LiveMidtransTest extends TestCase
         $this->assertFalse($gateway->canStartCheckout());
         $this->assertTrue($gateway->isLiveConfigured());
         Http::assertSentCount(2);
+    }
+
+    public function test_dashboard_alone_attests_then_enables_without_env_flag_changes(): void
+    {
+        $this->live();
+        \Illuminate\Support\Facades\DB::table('billing.sales_control')->where('id',1)->update(['enabled'=>false,'attested_at'=>null,'metering_started_at'=>null]);
+        $admin=User::factory()->superAdmin()->create();
+        $gateway=app(MidtransSnapLiveAdapter::class);
+        $control=app(\App\Services\Billing\SalesControlService::class);
+        $this->assertTrue($gateway->deploymentReady());
+        $this->assertFalse($gateway->canStartCheckout());
+        $this->assertFalse($control::meteringEnabled());
+        $this->actingAs($admin)->get(route('admin.billing.index'))->assertOk()->assertSee(route('admin.billing.sales.attest'));
+        $this->actingAs($admin)->withSession(['_token'=>'fixture-csrf'])->post(route('admin.billing.sales'),['enabled'=>1,'current_password'=>'SyntheticPass!123','_token'=>'fixture-csrf'])->assertSessionHasErrors('sales');
+        $next=401;
+        Http::fake(['https://api.midtrans.com/v2/pharmasis-readiness-*/status'=>function()use(&$next){return Http::response(['status_code'=>(string)$next],$next);}]);
+        $attest=fn()=> $this->actingAs($admin)->withSession(['_token'=>'fixture-csrf'])->post(route('admin.billing.sales.attest'),['merchant_approved'=>1,'webhook_verified'=>1,'current_password'=>'SyntheticPass!123','_token'=>'fixture-csrf']);
+        $attest()->assertSessionHasErrors('sales');
+        $this->assertFalse($control->attested());
+        $next=404; $attest()->assertRedirect(route('admin.billing.index'));
+        $this->assertTrue($control->attested());
+        $this->assertFalse($gateway->canStartCheckout());
+        $this->actingAs($admin)->withSession(['_token'=>'fixture-csrf'])->post(route('admin.billing.sales'),['enabled'=>1,'current_password'=>'SyntheticPass!123','_token'=>'fixture-csrf'])->assertRedirect(route('admin.billing.index'));
+        $this->assertTrue($gateway->canStartCheckout());
+        $this->assertTrue($control::meteringEnabled());
+        $this->assertTrue($control::guestEnabled());
+        $control->set($admin,false,'SyntheticPass!123');
+        $this->assertFalse($gateway->canStartCheckout());
+        $this->assertTrue($control::meteringEnabled());
+        Http::assertSentCount(3);
     }
 
     public function test_sales_disable_preserves_existing_settlement_and_paid_entitlements(): void
@@ -121,7 +151,7 @@ final class Phase3LiveMidtransTest extends TestCase
     {
         $this->assertFalse(app(MidtransSnapLiveAdapter::class)->isLiveConfigured());
         $this->live();
-        config(['pharmasis_billing.payment.webhook_configured'=>false]);
+        \Illuminate\Support\Facades\DB::table('billing.sales_control')->where('id',1)->update(['attested_at'=>null]);
         $this->assertTrue(app(MidtransSnapLiveAdapter::class)->isLiveConfigured());
         $this->assertFalse(app(MidtransSnapLiveAdapter::class)->canStartCheckout());
         $user=User::factory()->create();
@@ -139,6 +169,7 @@ final class Phase3LiveMidtransTest extends TestCase
             'pharmasis_billing.payment.webhook_configured'=>false,
             'pharmasis_billing.purchases_enabled'=>false,'pharmasis_billing.enforcement_enabled'=>false,
             'pharmasis_billing.guest_trial_enabled'=>false]);
+        \Illuminate\Support\Facades\DB::table('billing.sales_control')->where('id',1)->update(['enabled'=>false,'attested_at'=>null,'metering_started_at'=>null]);
         $gateway=app(MidtransSnapLiveAdapter::class);
         $this->assertTrue($gateway->isLiveConfigured());
         $this->assertFalse($gateway->canStartCheckout());

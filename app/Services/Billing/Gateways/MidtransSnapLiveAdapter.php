@@ -42,11 +42,7 @@ final class MidtransSnapLiveAdapter implements PaymentGatewayInterface
     public function deploymentReady(): bool
     {
         return $this->isLiveConfigured()
-            && config('pharmasis_billing.payment.merchant_approved') === true
-            && config('pharmasis_billing.payment.webhook_configured') === true
-            && config('pharmasis_billing.purchases_enabled') === true
-            && config('pharmasis_billing.enforcement_enabled') === true
-            && config('pharmasis_billing.guest_trial_enabled') === true
+            && config('pharmasis_billing.payment.emergency_stop') === false
             && (int)collect(config('pharmasis_billing.plans'))->firstWhere('code','free')['monthly_credit_allowance'] === 5;
     }
 

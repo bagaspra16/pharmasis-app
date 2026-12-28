@@ -34,6 +34,18 @@ class AdminBillingController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
+    public function attestSales(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->isSuperAdmin() && app()->environment('production'),403);
+        $data=$request->validate(['merchant_approved'=>['accepted'],'webhook_verified'=>['accepted'],'current_password'=>['required','string','max:255']]);
+        try {
+            app(\App\Services\Billing\SalesControlService::class)->attest($request->user(),$data['current_password'],true,true);
+        } catch(\DomainException $e) {
+            return redirect()->route('admin.billing.index')->withErrors(['sales'=>__('billing.'.$e->getMessage())]);
+        }
+        return redirect()->route('admin.billing.index')->with('sales_saved',true);
+    }
+
     public function sales(Request $request): RedirectResponse
     {
         abort_unless($request->user()?->isSuperAdmin() && app()->environment('production'),403);

@@ -223,4 +223,9 @@ return [
     'sales_enable' => 'Verify and enable sales',
     'sales_disable' => 'Disable sales',
     'sales_scope' => 'This control does not change credentials or merchant approval. Disabling stops new checkout, not reconciliation or existing paid entitlements.',
+    'sales_reason_attestation' => 'Attest merchant and webhook readiness below before enabling sales.',
+    'sales_attest_notice' => 'Separate operator attestation. The application verifies API authentication, not merchant review or the webhook test in Midtrans.',
+    'sales_attest_merchant' => 'I have personally confirmed Production merchant approval and enabled payment methods in Midtrans.',
+    'sales_attest_webhook' => 'I configured the Production notification URL in Midtrans and independently verified HTTPS delivery; the signed notification test must have passed.',
+    'sales_attest_action' => 'Verify API access and record attestation',
 ];

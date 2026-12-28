@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** First-party opaque trial identity, not a fingerprint or patient record. The browser may clear its cookie. */
 final class GuestTrialService
 {
-    public function enabled(): bool{return (bool)config('pharmasis_billing.guest_trial_enabled',false);}
+    public function enabled(): bool{return \App\Services\Billing\SalesControlService::guestEnabled();}
     public function identity(Request $request): string
     {
         $token=$request->cookies->get('pharmasis_guest_trial');

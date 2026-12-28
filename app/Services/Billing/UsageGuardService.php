@@ -32,7 +32,7 @@ class UsageGuardService
 
     public function mode(): string
     {
-        if ((bool) config('pharmasis_billing.enforcement_enabled', false)) {
+        if (\App\Services\Billing\SalesControlService::meteringEnabled()) {
             return 'enforced';
         }
         if ((bool) config('pharmasis_billing.shadow_mode_enabled', true)) {

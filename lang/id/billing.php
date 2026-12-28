@@ -223,4 +223,9 @@ return [
     'sales_enable' => 'Verifikasi dan aktifkan penjualan',
     'sales_disable' => 'Nonaktifkan penjualan',
     'sales_scope' => 'Kontrol ini tidak mengubah kredensial atau persetujuan merchant. Penonaktifan menghentikan checkout baru, bukan rekonsiliasi dan hak paket yang telah dibayar.',
+    'sales_reason_attestation' => 'Konfirmasi kesiapan merchant dan webhook di bawah sebelum mengaktifkan penjualan.',
+    'sales_attest_notice' => 'Konfirmasi operator terpisah. Aplikasi memeriksa autentikasi API, bukan status review merchant atau pengujian webhook dari dashboard Midtrans.',
+    'sales_attest_merchant' => 'Saya sudah melihat persetujuan merchant Production dari Midtrans dan metode pembayaran yang disetujui.',
+    'sales_attest_webhook' => 'Saya sudah mengonfigurasi URL notifikasi Production di Midtrans dan memverifikasi pengiriman HTTPS secara sah; tes tanda tangan wajib lulus.',
+    'sales_attest_action' => 'Verifikasi akses API dan catat konfirmasi',
 ];

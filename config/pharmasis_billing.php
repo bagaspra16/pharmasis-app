@@ -261,6 +261,7 @@ return [
         'default_provider' => env('PHARMASIS_PAYMENT_PROVIDER', 'midtrans_snap'),
         'mode' => env('PHARMASIS_PAYMENT_MODE', 'stub'),
         'live_enabled' => (bool) env('PHARMASIS_PAYMENT_LIVE_ENABLED', false),
+        'emergency_stop' => (bool) env('PHARMASIS_PAYMENT_EMERGENCY_STOP', false),
         'merchant_approved' => (bool) env('PHARMASIS_PAYMENT_MERCHANT_APPROVED', false),
         'webhook_configured' => (bool) env('PHARMASIS_PAYMENT_WEBHOOK_CONFIGURED', false),
         'order_ttl_minutes' => 60,

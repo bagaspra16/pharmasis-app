@@ -73,7 +73,7 @@ return [
                 'onboarding', 'onboarding/skip', 'account/locale', 'patient/preferences', 'patient/preferences/clear',
                 'account/link/google/disconnect', 'account/settings/password', 'account/settings/sessions', 'admin/assistant', 'admin/assistant/transcribe', 'admin/assistant/history/clear',
                 'clinician/apply',
-                'admin/verifications/*/decision', 'admin/users/*/status', 'admin/billing/drafts', 'admin/billing/sales', 'account/billing/sandbox', 'account/billing/sandbox/*/status', 'account/billing/live', 'account/billing/live/*/status',
+                'admin/verifications/*/decision', 'admin/users/*/status', 'admin/billing/drafts', 'admin/billing/sales', 'admin/billing/sales/attest', 'account/billing/sandbox', 'account/billing/sandbox/*/status', 'account/billing/live', 'account/billing/live/*/status',
             ],
             'client'  => [[30, 60], [300, 3600]],
             'address' => [[150, 60], [1500, 3600]],

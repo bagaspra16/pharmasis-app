@@ -94,7 +94,17 @@
             <p>{{ __('billing.'.$sales['reason']) }}</p>
             @if($errors->has('sales'))<p role="alert">{{ $errors->first('sales') }}</p>@endif
             @if(session('sales_saved'))<p role="status">{{ __('billing.sales_saved') }}</p>@endif
-            @if($sales['available'] && ($sales['switch_enabled'] || $sales['deployment_ready']))
+            @if($sales['available'] && $sales['deployment_ready'] && !$sales['attested'] && !$sales['switch_enabled'])
+            <form method="post" action="{{ route('admin.billing.sales.attest') }}" class="mt-3 grid gap-2">@csrf
+                <p>{{ __('billing.sales_attest_notice') }}</p>
+                <p class="break-all">{{ url('/api/billing/midtrans/webhook') }}</p>
+                <label><input type="checkbox" name="merchant_approved" value="1" required> {{ __('billing.sales_attest_merchant') }}</label>
+                <label><input type="checkbox" name="webhook_verified" value="1" required> {{ __('billing.sales_attest_webhook') }}</label>
+                <label>{{ __('billing.sales_password') }}<input class="block w-full rounded-lg border border-slate-300 px-3 py-2 mt-1" type="password" name="current_password" required maxlength="255" autocomplete="current-password"></label>
+                <button type="submit" class="rounded-lg border border-slate-400 px-3 py-2 font-semibold">{{ __('billing.sales_attest_action') }}</button>
+            </form>
+            @endif
+            @if($sales['available'] && ($sales['switch_enabled'] || ($sales['deployment_ready'] && $sales['attested'])))
             <form method="post" action="{{ route('admin.billing.sales') }}" class="mt-3 grid gap-2">@csrf
                 <input type="hidden" name="enabled" value="{{ $sales['switch_enabled']?0:1 }}">
                 <label>{{ __('billing.sales_password') }}<input class="block w-full rounded-lg border border-slate-300 px-3 py-2 mt-1" type="password" name="current_password" required maxlength="255" autocomplete="current-password"></label>

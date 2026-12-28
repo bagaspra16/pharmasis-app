@@ -81,8 +81,8 @@
         @php
             $liveReady=app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout();
             $productionPreview = app()->environment('production') && !$liveReady;
-            $meteringAvailable = !$productionPreview || config('pharmasis_billing.enforcement_enabled');
-            $guestTrialAvailable = !$productionPreview || config('pharmasis_billing.guest_trial_enabled');
+            $meteringAvailable = !$productionPreview || \App\Services\Billing\SalesControlService::meteringEnabled();
+            $guestTrialAvailable = !$productionPreview || \App\Services\Billing\SalesControlService::guestEnabled();
             $sandboxReady = app(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class)->isSandboxConfigured();
             $canTestCheckout = $sandboxReady && auth()->check() && !auth()->user()->isSuperAdmin();
             $currentPricingPlan = auth()->check() ? app(\App\Services\Billing\EntitlementService::class)->resolveEffectivePlan(auth()->user())?->code : null;

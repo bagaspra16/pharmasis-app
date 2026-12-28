@@ -1,5 +1,5 @@
 {{-- Production only exposes credit controls when real enforcement is active. --}}
-@if(!app()->environment('production') || (auth()->check() ? config('pharmasis_billing.enforcement_enabled') : config('pharmasis_billing.guest_trial_enabled')))
+@if(!app()->environment('production') || (auth()->check() ? \App\Services\Billing\SalesControlService::meteringEnabled() : \App\Services\Billing\SalesControlService::guestEnabled()))
 @php
     $hbUser=auth()->user();
     $hbSummary=null;

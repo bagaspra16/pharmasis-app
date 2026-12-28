@@ -43,7 +43,7 @@ final class ProductionReleaseCheck extends Command
         }
         if ($live) {
             unset($checks['Billing purchases disabled'],$checks['Billing enforcement disabled'],$checks['Guest trial enforcement disabled'],$checks['Payment gateway stub only']);
-            $checks['Production Midtrans credentials, approval and webhook configured'] = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->deploymentReady();
+            $checks['Production Midtrans infrastructure configured (dashboard attestation required for sales)'] = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->deploymentReady();
             $checks['Free and guest allowances match approved plan'] = (int)collect(config('pharmasis_billing.plans'))->firstWhere('code','free')['monthly_credit_allowance']===5
                 && config('pharmasis_billing.guest_trial_allowance')===3;
             $checks['Paid package catalog matches approved prices'] = config('pharmasis_billing.live_packages')===[
@@ -76,6 +76,7 @@ final class ProductionReleaseCheck extends Command
                         $checks['No synthetic usage in production'] = !DB::table('billing.usage_events')->where('is_synthetic',true)->exists();
                     }
                     if (($live || $stageLive) && $checks['Table billing.payment_orders exists']) {
+                        $checks['Operational readiness fields present'] = (int) DB::selectOne("SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema='billing' AND table_name='sales_control' AND column_name IN ('attested_at','attestation_fingerprint','metering_started_at')")->n===3;
                         $checks['Sales control table and default row present'] = DB::selectOne("SELECT to_regclass('billing.sales_control') AS name")->name!==null && DB::table('billing.sales_control')->where('id',1)->exists();
                         $checks['Live reconciliation fields present'] = (int) DB::selectOne("SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema='billing' AND table_name='payment_orders' AND column_name IN ('checkout_url','activated_at','review_reason','last_status_checked_at')")->n===4;
                         $checks['Unique live pending order index present'] = DB::selectOne("SELECT to_regclass('billing.uq_billing_live_open_order') AS name")->name!==null;

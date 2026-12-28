@@ -42,7 +42,7 @@ class PlanCatalogService
                         'price_minor' => $planDef['price_minor'] ?? null,
                         'is_preview' => (bool) ($planDef['is_preview'] ?? true),
                         // Paid plans stay non-purchasable until purchases_enabled is approved.
-                        'is_purchasable' => (bool) config('pharmasis_billing.purchases_enabled', false)
+                        'is_purchasable' => (app()->environment('production') ? app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout() : (bool) config('pharmasis_billing.purchases_enabled', false))
                             && (bool) ($planDef['is_purchasable'] ?? false)
                             && ! (bool) ($planDef['is_internal'] ?? false),
                         'is_internal' => (bool) ($planDef['is_internal'] ?? false),
