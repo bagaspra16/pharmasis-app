@@ -39,7 +39,7 @@ final class MidtransSnapLiveAdapter implements PaymentGatewayInterface
             && !str_starts_with($this->setting('signature_secret_key'), 'SB-');
     }
 
-    public function canStartCheckout(): bool
+    public function deploymentReady(): bool
     {
         return $this->isLiveConfigured()
             && config('pharmasis_billing.payment.merchant_approved') === true
@@ -48,6 +48,23 @@ final class MidtransSnapLiveAdapter implements PaymentGatewayInterface
             && config('pharmasis_billing.enforcement_enabled') === true
             && config('pharmasis_billing.guest_trial_enabled') === true
             && (int)collect(config('pharmasis_billing.plans'))->firstWhere('code','free')['monthly_credit_allowance'] === 5;
+    }
+
+    public function canStartCheckout(): bool
+    {
+        return $this->deploymentReady() && app(\App\Services\Billing\SalesControlService::class)->isEnabled();
+    }
+
+    // Read-only authenticated status lookup. No checkout/order or actual payment is created.
+    public function verifyProviderAccess(): bool
+    {
+        if (!$this->deploymentReady()) return false;
+        try {
+            $probe='pharmasis-readiness-'.bin2hex(random_bytes(20));
+            $response=$this->client()->get('https://api.midtrans.com/v2/'.$probe.'/status');
+            return ($response->status()===404 || $response->successful())
+                && (string)$response->json('status_code')==='404';
+        } catch(\Throwable) { return false; }
     }
 
     public function clientKey(): string

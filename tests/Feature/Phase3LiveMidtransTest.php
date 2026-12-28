@@ -41,6 +41,9 @@ final class Phase3LiveMidtransTest extends TestCase
             'pharmasis_billing.payment.midtrans.signature_secret_key'=>self::SECRET,
             'pharmasis_billing.purchases_enabled'=>true,'pharmasis_billing.enforcement_enabled'=>true,
             'pharmasis_billing.guest_trial_enabled'=>true,'botguard.mode'=>'off']);
+        $control=app(\App\Services\Billing\SalesControlService::class);
+        $fingerprint=(new \ReflectionMethod($control,'fingerprint'))->invoke($control);
+        \Illuminate\Support\Facades\DB::table('billing.sales_control')->where('id',1)->update(['enabled'=>true,'provider_verified_at'=>now(),'deployment_fingerprint'=>$fingerprint]);
         app(PlanCatalogService::class)->syncFromConfig();
     }
 
@@ -61,6 +64,57 @@ final class Phase3LiveMidtransTest extends TestCase
         $data=$this->providerStatus($o,$status);
         $data['signature_key']=hash('sha512',$data['order_id'].$data['status_code'].$data['gross_amount'].self::SECRET);
         return $data;
+    }
+
+    public function test_admin_sales_switch_fails_closed_and_requires_provider_verification(): void
+    {
+        $this->live();
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $gateway=app(MidtransSnapLiveAdapter::class);
+        $admin=User::factory()->superAdmin()->create();
+        $patient=User::factory()->create();
+        $route=route('admin.billing.sales');
+        $post=fn($actor,$enabled,$pass)=>$this->actingAs($actor)->withSession(['_token'=>'fixture-csrf'])->post($route,['enabled'=>$enabled,'current_password'=>$pass,'_token'=>'fixture-csrf']);
+        $post($admin,0,'SyntheticPass!123')->assertRedirect(route('admin.billing.index'));
+        $this->assertFalse($gateway->canStartCheckout());
+        $post($patient,1,'password')->assertForbidden();
+        $post($admin,1,'wrong password')->assertSessionHasErrors('sales');
+        config(['pharmasis_billing.payment.merchant_approved'=>false]);
+        $post($admin,1,'SyntheticPass!123')->assertSessionHasErrors('sales');
+        Http::assertNothingSent();
+        config(['pharmasis_billing.payment.merchant_approved'=>true]);
+        $nextHttp=401;
+        Http::fake(['https://api.midtrans.com/v2/pharmasis-readiness-*/status'=>function() use (&$nextHttp){return Http::response(['status_code'=>(string)$nextHttp],$nextHttp);}]);
+        $post($admin,1,'SyntheticPass!123')->assertSessionHasErrors('sales');
+        $this->assertFalse($gateway->canStartCheckout());
+        $nextHttp=404;
+        $admin->forceFill(['mfa_enabled'=>true])->save();
+        $post($admin,1,'SyntheticPass!123')->assertSessionHasErrors('sales');
+        $admin->forceFill(['mfa_enabled'=>false])->save();
+        $post($admin,1,'SyntheticPass!123')->assertRedirect(route('admin.billing.index'));
+        $this->assertTrue($gateway->canStartCheckout());
+        $this->assertTrue(\App\Models\AuditEvent::query()->where('event_type','billing.sales_control_changed')->exists());
+        $post($admin,0,'SyntheticPass!123')->assertRedirect(route('admin.billing.index'));
+        $this->assertFalse($gateway->canStartCheckout());
+        $this->assertTrue($gateway->isLiveConfigured());
+        Http::assertSentCount(2);
+    }
+
+    public function test_sales_disable_preserves_existing_settlement_and_paid_entitlements(): void
+    {
+        $this->live(); $this->fakeCheckout();
+        $user=User::factory()->create();
+        $payments=app(LivePaymentService::class);
+        $order=$payments->prepare($user,'plus');
+        $admin=User::factory()->superAdmin()->create();
+        app(\App\Services\Billing\SalesControlService::class)->set($admin,false,'SyntheticPass!123');
+        $this->assertFalse(app(MidtransSnapLiveAdapter::class)->canStartCheckout());
+        Http::fake(['https://api.midtrans.com/v2/'.$order->merchant_order_id.'/status'=>Http::response($this->providerStatus($order),200)]);
+        $payments->refresh($order);
+        $this->assertSame('plus',app(EntitlementService::class)->resolveEffectivePlan($user)->code);
+        $this->assertSame(25,(int)CreditAccount::query()->where('user_id',$user->id)->firstOrFail()->available_units);
+        $this->assertFalse($payments->canSelect($user,'plus_max'));
+        $this->assertTrue(app(EntitlementService::class)->evaluate($user,'emergency_triage')['allowed']);
     }
 
     public function test_mixed_environment_and_webhook_gate_do_not_create_payment(): void

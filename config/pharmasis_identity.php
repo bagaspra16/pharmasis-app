@@ -29,6 +29,7 @@ return [
     | Admin Sensitive-Action Re-authentication Window (seconds)
     |--------------------------------------------------------------------------
     */
+    'mfa_required' => (bool) env('PHARMASIS_ADMIN_MFA_REQUIRED',false),
     'reauth_window_seconds' => (int) env('PHARMASIS_REAUTH_WINDOW', 900),
 
     /*

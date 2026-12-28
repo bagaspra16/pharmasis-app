@@ -30,7 +30,20 @@ class AdminBillingController extends Controller
 
         return response()->view('admin.billing', [
             'snapshot' => $this->overview->adminAggregates(),
+            'sales' => app(\App\Services\Billing\SalesControlService::class)->status(),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function sales(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->isSuperAdmin() && app()->environment('production'),403);
+        $data=$request->validate(['enabled'=>['required','boolean'],'current_password'=>['required','string','max:255']]);
+        try {
+            app(\App\Services\Billing\SalesControlService::class)->set($request->user(),(bool)$data['enabled'],$data['current_password']);
+        } catch(\DomainException $e) {
+            return redirect()->route('admin.billing.index')->withErrors(['sales'=>__('billing.'.$e->getMessage())]);
+        }
+        return redirect()->route('admin.billing.index')->with('sales_saved',true);
     }
 
     /** Save an inactive plan version for review only; cannot activate purchases or grants. */

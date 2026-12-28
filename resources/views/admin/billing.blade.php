@@ -86,8 +86,24 @@
         @if(app(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class)->isSandboxConfigured())
 <p class="admin-panel-subtitle">{{ __('billing.sandbox_description') }}</p>
 <a class="admin-inline-link" href="{{ route('account.billing.sandbox') }}">{{ __('billing.sandbox_title') }} →</a>
-@elseif(app()->environment('production'))<p class="admin-panel-subtitle">{{ __('billing.payment_unavailable') }}</p>@else<p class="admin-panel-subtitle">{{ __('billing.admin_payment_stub_body') }}</p>@endif
-        <div class="text-xs text-slate-700 font-semibold">{{ strtoupper($snapshot['payment_provider']) }} · {{ app()->environment('production') ? __('billing.mode_off') : strtoupper($snapshot['payment_mode']) }}</div>
+@elseif(app()->environment('production'))<p class="admin-panel-subtitle">{{ __($sales['enabled']?'billing.sales_on':'billing.payment_unavailable') }}</p>@else<p class="admin-panel-subtitle">{{ __('billing.admin_payment_stub_body') }}</p>@endif
+        <div class="text-xs text-slate-700 font-semibold">{{ strtoupper($snapshot['payment_provider']) }} · {{ app()->environment('production') ? __($sales['enabled']?'billing.sales_on':'billing.sales_off') : strtoupper($snapshot['payment_mode']) }}</div>
+        @if(app()->environment('production'))
+        <div class="mt-3 rounded-lg border border-slate-200 p-3 text-sm" data-billing-sales-control>
+            <p class="font-semibold">{{ __('billing.sales_control') }}</p>
+            <p>{{ __('billing.'.$sales['reason']) }}</p>
+            @if($errors->has('sales'))<p role="alert">{{ $errors->first('sales') }}</p>@endif
+            @if(session('sales_saved'))<p role="status">{{ __('billing.sales_saved') }}</p>@endif
+            @if($sales['available'] && ($sales['switch_enabled'] || $sales['deployment_ready']))
+            <form method="post" action="{{ route('admin.billing.sales') }}" class="mt-3 grid gap-2">@csrf
+                <input type="hidden" name="enabled" value="{{ $sales['switch_enabled']?0:1 }}">
+                <label>{{ __('billing.sales_password') }}<input class="block w-full rounded-lg border border-slate-300 px-3 py-2 mt-1" type="password" name="current_password" required maxlength="255" autocomplete="current-password"></label>
+                <button type="submit" class="rounded-lg border border-slate-400 px-3 py-2 font-semibold">{{ __($sales['switch_enabled']?'billing.sales_disable':'billing.sales_enable') }}</button>
+            </form>
+            @endif
+            <p class="mt-2 text-xs">{{ __('billing.sales_scope') }}</p>
+        </div>
+        @endif
         <div class="billing-mini">
             <div><strong data-billing-orders>{{ number_format(array_sum($snapshot['payment_orders'])) }}</strong><span>{{ __('billing.payment_orders_label') }}</span></div>
             <div><strong data-billing-webhooks>{{ number_format(array_sum($snapshot['webhook_events'])) }}</strong><span>{{ __('billing.payment_notifications_label') }}</span></div>

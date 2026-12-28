@@ -46,6 +46,6 @@ class Phase1CatalogRegressionTest extends TestCase
         $clinicalTables = DB::connection()->select(
             "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema IN ('clinical', 'billing', 'public') AND table_type = 'BASE TABLE' ORDER BY table_schema, table_name"
         );
-        $this->assertSame(['billing.credit_accounts','billing.credit_ledger_entries','billing.guest_trial_operations','billing.guest_trials','billing.outbox_events','billing.payment_orders','billing.plan_entitlements','billing.plans','billing.subscriptions','billing.usage_events','billing.webhook_events','clinical.patient_personalizations'], array_map(fn($table)=>$table->table_schema.'.'.$table->table_name,$clinicalTables));
+        $this->assertSame(['billing.credit_accounts','billing.credit_ledger_entries','billing.guest_trial_operations','billing.guest_trials','billing.outbox_events','billing.payment_orders','billing.plan_entitlements','billing.plans','billing.sales_control','billing.subscriptions','billing.usage_events','billing.webhook_events','clinical.patient_personalizations'], array_map(fn($table)=>$table->table_schema.'.'.$table->table_name,$clinicalTables));
     }
 }

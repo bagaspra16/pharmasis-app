@@ -167,6 +167,7 @@ Route::middleware(['auth', 'active.account'])->group(function () {
 
         Route::get('/billing', [AdminBillingController::class, 'index'])->name('billing.index');
         Route::get('/billing/data', [AdminBillingController::class, 'data'])->middleware('throttle:30,1,admin_billing')->name('billing.data');
+        Route::post('/billing/sales', [AdminBillingController::class,'sales'])->middleware('throttle:4,1,admin_billing_sales')->name('billing.sales');
         Route::post('/billing/drafts', [AdminBillingController::class, 'draft'])->middleware('throttle:6,1,admin_billing_draft')->name('billing.drafts');
     });
 });
