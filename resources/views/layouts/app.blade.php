@@ -625,7 +625,7 @@
     <!-- Structured Data (JSON-LD) untuk Maksimalisasi SEO (Rich Snippets) -->
     <script type="application/ld+json">
     {
-      "@context": "https://schema.org",
+      "@@context": "https://schema.org",
       "@type": "WebSite",
       "name": "Pharmasis",
       "alternateName": "Cek Sehat AI",
@@ -639,7 +639,7 @@
     </script>
     <script type="application/ld+json">
     {
-      "@context": "https://schema.org",
+      "@@context": "https://schema.org",
       "@type": "MedicalOrganization",
       "name": "Pharmasis",
       "url": "{{ url('/') }}",
