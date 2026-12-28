@@ -55,7 +55,7 @@
         <span class="account-chip mt-2" data-auth-i18n="{{ $roleKey }}">{{ __('auth_ui.'.$roleKey) }}</span>
     </div>
     @unless($user->isSuperAdmin())
-    <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+    <form data-logout-confirm method="POST" action="{{ route('logout') }}" class="shrink-0">
         @csrf
         <button type="submit" class="auth-back-link min-h-11 text-xs px-1" data-auth-i18n="sign_out">{{ __('auth_ui.sign_out') }}</button>
     </form>

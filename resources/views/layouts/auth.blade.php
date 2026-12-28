@@ -326,6 +326,7 @@
             }
         }
     </style>
+    @include('partials.logout-confirmation-style')
     @stack('head')
 </head>
 
@@ -520,6 +521,7 @@
     </script>
     @include('partials.navigation-feedback')
     @stack('scripts')
+    @include('partials.logout-confirmation')
 </body>
 
 </html>

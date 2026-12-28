@@ -49,6 +49,7 @@ body{margin:0;font-family:Geist,Inter,system-ui,sans-serif;color:var(--personal-
 @media(max-width:767px){.personal-toolbar{display:flex;justify-content:space-between;padding:14px 15px}.personal-brand img{width:36px;height:36px}.personal-brand strong{font-size:1.6rem}.personal-nav{display:none}.personal-content{padding:6px 14px calc(94px + env(safe-area-inset-bottom))}.personal-mobile-nav{position:fixed;z-index:30;display:flex;align-items:center;justify-content:space-around;gap:4px;left:0;right:0;bottom:0;background:#fafffaed;border-top:1px solid #d5e4d7;backdrop-filter:blur(12px);padding:7px 6px calc(7px + env(safe-area-inset-bottom));}.personal-mobile-nav a{flex:1;display:flex;flex-direction:column;gap:3px;text-align:center;padding:6px 4px;font-size:.67rem;border-radius:12px;line-height:1.2;min-height:52px;min-width:0}.personal-mobile-nav a[aria-current=page]{background:#e0efe3;color:#1b5e43;font-weight:650}.personal-mobile-nav a svg{width:20px;height:20px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important}}
 </style>
+@include('partials.logout-confirmation-style')
 @stack('head')
 </head>
 <body>
@@ -58,7 +59,7 @@ body{margin:0;font-family:Geist,Inter,system-ui,sans-serif;color:var(--personal-
 <nav class="personal-nav" aria-label="Pharmasis">
 @foreach($nav as $item)<a href="{{ route($item['route']) }}" @if((request()->routeIs($item['route']) || ($item['route']==='account.settings' && request()->routeIs('patient.preferences.*')))) aria-current="page" @endif><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $item['icon'] }}"/></svg>{{ $item['label'] }}</a>@endforeach
 </nav>
-<div class="personal-session"><span class="name">{{ $user->name }}</span><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">{{ __('auth_ui.sign_out') }}</button></form></div>
+<div class="personal-session"><span class="name">{{ $user->name }}</span><form data-logout-confirm method="POST" action="{{ route('logout') }}">@csrf<button type="submit">{{ __('auth_ui.sign_out') }}</button></form></div>
 </header>
 <main class="personal-content">@if(session('status'))<p role="status" class="personal-status">{{ session('status') }}</p>@endif @yield('content')</main>
 <nav class="personal-mobile-nav" aria-label="Pharmasis">
@@ -66,5 +67,6 @@ body{margin:0;font-family:Geist,Inter,system-ui,sans-serif;color:var(--personal-
 </nav>
 </div>
 @stack('scripts')
+    @include('partials.logout-confirmation')
 </body>
 </html>

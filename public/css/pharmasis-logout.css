@@ -1,0 +1,21 @@
+.pharmasis-logout-dialog{
+    position:fixed;inset:0;margin:auto;
+    width:min(92vw,410px);max-width:calc(100% - 24px);max-height:calc(100% - 24px);
+    box-sizing:border-box;overflow:auto;
+    padding:clamp(22px,4vw,28px);border:1px solid #dce9e2;border-radius:22px;
+    background:#fcfefd;color:#173d32;box-shadow:0 24px 90px #102f294d;
+    font:inherit;text-align:start;outline:none;
+}
+.pharmasis-logout-dialog:not([open]){display:none}
+.pharmasis-logout-dialog::backdrop{background:rgba(19,47,40,.40);backdrop-filter:blur(5px)}
+.pharmasis-logout-dialog[open]{animation:pharmasis-logout-enter 160ms cubic-bezier(.2,.75,.3,1) both}
+.pharmasis-logout-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:16px;border-radius:14px;background:#edf5ef;color:#2b6a52}
+.pharmasis-logout-dialog h2{font-family:inherit;font-size:1.25rem;font-weight:650;line-height:1.35;margin:0 0 8px;letter-spacing:-.025em}
+.pharmasis-logout-dialog p{font-size:.9rem;line-height:1.55;color:#556c61;margin:0}
+.pharmasis-logout-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:24px}
+.pharmasis-logout-actions button{border:1px solid #c9dcd1;min-height:44px;border-radius:11px;padding:9px 16px;line-height:1.35;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;background:#fff;color:#234b3e;flex:1}
+.pharmasis-logout-actions [data-logout-accept]{background:#a12d3a;color:#fff;border-color:#a12d3a}
+.pharmasis-logout-actions button:hover{filter:brightness(.97)}
+.pharmasis-logout-actions button:focus-visible{outline:2px solid #367e63;outline-offset:3px}
+@keyframes pharmasis-logout-enter {from{opacity:0;transform:translateY(5px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.pharmasis-logout-dialog[open]{animation:none}}

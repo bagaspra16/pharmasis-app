@@ -311,6 +311,7 @@
         @media(max-width:767px){.admin-assistant-launch{font-size:.72rem;padding:8px 11px}.admin-assistant-panel{right:12px!important;padding:12px}}
         @media(prefers-reduced-motion:reduce){.admin-nav-link,.admin-btn,.admin-role-track span,.admin-chart-bar,.btn-gradient{transition:none;}}
     </style>
+    @include('partials.logout-confirmation-style')
     @stack('head')
 </head>
 <body>
@@ -331,7 +332,7 @@
         <div class="admin-toolbar-actions">
             <span class="admin-name">{{ auth()->user()?->name }}</span>
             <a class="admin-site-link" href="{{ route('home') }}" aria-label="{{ __('auth_ui.dashboard_open_site') }}"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
-            <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="py-2 px-1" data-auth-i18n="sign_out">{{ __('auth_ui.sign_out') }}</button></form>
+            <form data-logout-confirm method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="py-2 px-1" data-auth-i18n="sign_out">{{ __('auth_ui.sign_out') }}</button></form>
         </div>
     </div>
     <main id="admin-main" class="admin-main"><div class="admin-content {{ request()->routeIs('admin.dashboard', 'admin.billing.*') ? 'admin-overview-content' : '' }}">@yield('content')</div></main>
@@ -347,5 +348,6 @@
 @include('partials.navigation-feedback')
 @if(request()->routeIs('account.settings')) @include('partials.auth-locale-script') @endif
 @stack('scripts')
+    @include('partials.logout-confirmation')
 </body>
 </html>
