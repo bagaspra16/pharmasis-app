@@ -40,7 +40,7 @@ final class SalesControlService
     }
     public static function guestEnabled(): bool
     {
-        return app()->environment('production') ? self::meteringEnabled() : (bool)config('pharmasis_billing.guest_trial_enabled',false);
+        return (bool)config('pharmasis_billing.guest_trial_enabled',false) || (app()->environment('production') && self::meteringEnabled());
     }
 
     public function isEnabled(): bool

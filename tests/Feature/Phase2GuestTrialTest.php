@@ -28,6 +28,32 @@ class Phase2GuestTrialTest extends TestCase
         $user=User::factory()->create();$account=app(CreditLedgerService::class)->bootstrapAccount($user,true);$this->assertSame(5,(int)$account->available_units);
         $this->assertSame(1,app(EntitlementService::class)->evaluate($user,'ai_humanize_drug')['credit_cost']);
     }
+    public function test_production_guest_trial_is_independent_of_paid_sales_and_preserves_safety(): void
+    {
+        $this->app->instance('env','production');
+        config(['app.env'=>'production','pharmasis_billing.guest_trial_enabled'=>true,
+            'pharmasis_billing.enforcement_enabled'=>false,'pharmasis_billing.purchases_enabled'=>false]);
+        $this->assertFalse(app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout());
+        $this->assertFalse(\App\Services\Billing\SalesControlService::meteringEnabled());
+        $token=\Illuminate\Support\Str::random(48);
+        $this->withSession(['pharmasis_guest_trial'=>$token])->getJson(route('billing.trial.status'))->assertOk()->assertJsonPath('remaining',3)->assertJsonPath('enabled',true);
+        $this->get('/')->assertOk()->assertSee('data-home-guest-credit',false)->assertSee('3 / 3');
+        $this->getJson(route('billing.trial.status'))->assertOk()->assertJsonPath('remaining',3);
+        $guard=app(UsageGuardService::class);
+        $guard->execute(null,'ai_simplify',fn()=>['success'=>false],'failed',isSynthetic:true);
+        $this->getJson(route('billing.trial.status'))->assertOk()->assertJsonPath('remaining',3);
+        for($i=1;$i<=3;$i++){
+            $guard->execute(null,'ai_simplify',fn()=>['success'=>true],'guest-report-'.$i,isSynthetic:true);
+            $this->getJson(route('billing.trial.status'))->assertOk()->assertJsonPath('remaining',3-$i);
+        }
+        $called=false;
+        try{$guard->execute(null,'ai_simplify',function()use(&$called){$called=true;return 'unexpected';},'guest-report-four',isSynthetic:true);$this->fail('Guest trial limit expected');}
+        catch(GuestTrialExhaustedException){$this->assertFalse($called);}
+        $this->assertSame('safety guidance',$guard->execute(null,'emergency_triage',fn()=>'safety guidance','guest-safety',isSynthetic:true));
+        $this->get('/')->assertOk()->assertSee('data-credit-state="empty"',false)->assertSee(route('register'));
+        $this->app->instance('env','testing');
+        config(['app.env'=>'testing']);
+    }
     public function test_real_reported_numeric_usage_accumulates_without_prompt_or_cross_request_leak(): void
     {
         config(['pharmasis_billing.shadow_mode_enabled'=>true]);

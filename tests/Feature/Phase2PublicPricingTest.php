@@ -46,8 +46,9 @@ class Phase2PublicPricingTest extends TestCase
             $pricing=substr($html,strpos($html,'id="section-pricing"'),strpos($html,'id="section-cta"')-strpos($html,'id="section-pricing"'));
             $this->assertStringContainsString('Rp 19.000',$pricing);
             $this->assertStringContainsString('Rp 29.000',$pricing);
-            $this->assertStringContainsString('Tarif rencana',$pricing);
-            $this->assertStringContainsString('Rencana: 5 penggunaan AI',$pricing);
+            $this->assertStringContainsString('Paket berbayar',$pricing);
+            $this->assertStringNotContainsString('Tarif rencana',$pricing);
+            $this->assertStringContainsString('Paket Gratis: 5 penggunaan AI',$pricing);
             $this->assertStringNotContainsString('/account/billing/live?plan=',$pricing);
             $this->assertStringNotContainsString('Harga uji Sandbox',$pricing);
             $this->assertStringNotContainsString('Rp 12.345',$pricing);

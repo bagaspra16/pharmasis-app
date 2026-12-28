@@ -37,8 +37,9 @@ final class ProductionReleaseCheck extends Command
             'Payment gateway stub only' => config('pharmasis_billing.payment.mode') === 'stub' && config('pharmasis_billing.payment.midtrans.enabled') === false && config('pharmasis_billing.payment.midtrans.is_production') === false,
         ];
         if ($stageLive) {
-            unset($checks['Payment gateway stub only']);
-            $checks['Production credentials staged; sales and enforcement off'] = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->isLiveConfigured()
+            unset($checks['Payment gateway stub only'], $checks['Guest trial enforcement disabled']);
+            $checks['Guest allowance matches approved three uses'] = (int)config('pharmasis_billing.guest_trial_allowance') === 3;
+            $checks['Production credentials staged; paid sales and account enforcement off'] = app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->isLiveConfigured()
                 && !app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout();
         }
         if ($live) {

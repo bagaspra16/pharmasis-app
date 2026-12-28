@@ -129,7 +129,7 @@
             <article class="ph-price-card ph-price-card--featured" data-pricing-plan="plus">
                 <div class="ph-price-card__heading">
                     <h3 class="ph-price-card__name">Pharmasis Plus</h3>
-                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@elseif($productionPreview)<span class="ph-price-card__badge">{{ __('billing.planned_rate') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
+                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@elseif($productionPreview)<span class="ph-price-card__badge">{{ __('billing.package_rate') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
                 </div>
                 <p class="ph-price-card__price" dir="ltr">{{ $formatPrice($plusPrice) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
@@ -157,7 +157,7 @@
             <article class="ph-price-card ph-price-card--preview" data-pricing-plan="plus_max">
                 <div class="ph-price-card__heading">
                     <h3 class="ph-price-card__name">Pharmasis Plus Max</h3>
-                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@elseif($productionPreview)<span class="ph-price-card__badge">{{ __('billing.planned_rate') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
+                    @if($liveReady)<span class="ph-price-card__badge">{{ __('billing.live_price_badge') }}</span>@elseif($productionPreview)<span class="ph-price-card__badge">{{ __('billing.package_rate') }}</span>@else<span class="ph-price-card__badge" data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_test_price' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Sandbox test price' }}</span>@endif
                 </div>
                 <p class="ph-price-card__price" dir="ltr">{{ $formatPrice($maxPrice) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>

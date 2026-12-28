@@ -178,7 +178,7 @@
                             @if($item['current'])
                                 <span class="pb-badge">{{ __('billing.plan_current') }}</span>
                             @elseif(!$item['is_purchasable'])
-                                <span class="pb-badge preview">{{ __(app()->environment('production')?'billing.planned_rate':'billing.plan_preview_badge') }}</span>
+                                <span class="pb-badge preview">{{ __(app()->environment('production')?'billing.package_rate':'billing.plan_preview_badge') }}</span>
                             @endif
                         </div>
                         @if($item['code']==='free' && !$showCreditMeter)
