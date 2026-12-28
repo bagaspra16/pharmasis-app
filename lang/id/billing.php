@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'Pratinjau',
     'home_trial_short' => 'uji coba',
     'home_no_rollover' => 'Kredit yang tidak terpakai tidak dibawa ke periode berikutnya.',
+    'service_pending_title' => 'Akses gratis',
+    'service_pending_body' => 'Langganan berbayar belum tersedia. Pemotongan kredit belum aktif. Informasi kesehatan dasar dan panduan darurat tetap gratis.',
+    'payment_unavailable' => 'Layanan pembayaran belum aktif.',
 ];

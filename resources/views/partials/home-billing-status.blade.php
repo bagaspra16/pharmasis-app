@@ -1,3 +1,5 @@
+{{-- Production only exposes credit controls when real enforcement is active. --}}
+@if(!app()->environment('production') || (auth()->check() ? config('pharmasis_billing.enforcement_enabled') : config('pharmasis_billing.guest_trial_enabled')))
 @php
     $hbUser=auth()->user();
     $hbSummary=null;
@@ -170,3 +172,5 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&details.open){event.preventDefault();details.open=false;summary?.focus();}});
 })();
 </script>
+
+@endif

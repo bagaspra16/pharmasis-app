@@ -19,3 +19,6 @@ yarn-error.log
 /.idea
 /.vscode
 /docs/
+
+# macOS workstation metadata; never ship as public assets.
+.DS_Store

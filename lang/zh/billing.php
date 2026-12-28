@@ -176,4 +176,7 @@ return [
     'home_preview_short' => '预览',
     'home_trial_short' => '试用',
     'home_no_rollover' => '未使用的积分不会结转到下一个周期。',
+    'service_pending_title' => '免费使用',
+    'service_pending_body' => '付费订阅尚未开放，积分扣减尚未启用。基础健康信息与紧急指导仍然免费。',
+    'payment_unavailable' => '支付服务尚未启用。',
 ];

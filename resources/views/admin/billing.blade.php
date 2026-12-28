@@ -59,7 +59,7 @@
 <div class="admin-analytics-grid billing-analytics" style="border:0;background:transparent;box-shadow:none;padding:0">
     <section class="admin-panel admin-analytics-panel analytics-medium">
         <h2 class="admin-panel-title">{{ __('billing.admin_subscriptions') }}</h2>
-        <p class="admin-panel-subtitle">{{ __('billing.pilot_notice_title') }}</p>
+        <p class="admin-panel-subtitle">{{ app()->environment('production') ? __('billing.mode_'.$snapshot['mode']) : __('billing.pilot_notice_title') }}</p>
         <div class="billing-big" data-billing-sub-total>{{ number_format($subs['total']) }}</div>
         <div class="billing-chart" data-chart="subscriptions">
             @foreach(['free','premium'] as $code)
@@ -86,8 +86,8 @@
         @if(app(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class)->isSandboxConfigured())
 <p class="admin-panel-subtitle">{{ __('billing.sandbox_description') }}</p>
 <a class="admin-inline-link" href="{{ route('account.billing.sandbox') }}">{{ __('billing.sandbox_title') }} →</a>
-@else<p class="admin-panel-subtitle">{{ __('billing.admin_payment_stub_body') }}</p>@endif
-        <div class="text-xs text-slate-700 font-semibold">{{ strtoupper($snapshot['payment_provider']) }} · {{ strtoupper($snapshot['payment_mode']) }}</div>
+@elseif(app()->environment('production'))<p class="admin-panel-subtitle">{{ __('billing.payment_unavailable') }}</p>@else<p class="admin-panel-subtitle">{{ __('billing.admin_payment_stub_body') }}</p>@endif
+        <div class="text-xs text-slate-700 font-semibold">{{ strtoupper($snapshot['payment_provider']) }} · {{ app()->environment('production') ? __('billing.mode_off') : strtoupper($snapshot['payment_mode']) }}</div>
         <div class="billing-mini">
             <div><strong data-billing-orders>{{ number_format(array_sum($snapshot['payment_orders'])) }}</strong><span>{{ __('billing.payment_orders_label') }}</span></div>
             <div><strong data-billing-webhooks>{{ number_format(array_sum($snapshot['webhook_events'])) }}</strong><span>{{ __('billing.payment_notifications_label') }}</span></div>

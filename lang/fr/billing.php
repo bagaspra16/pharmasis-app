@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'Aperçu',
     'home_trial_short' => 'essai',
     'home_no_rollover' => 'Les crédits non utilisés ne sont pas reportés lors du renouvellement.',
+    'service_pending_title' => 'Accès gratuit',
+    'service_pending_body' => 'Les abonnements payants ne sont pas encore disponibles. Les crédits ne sont pas débités. Les informations de santé essentielles et les conseils d’urgence restent gratuits.',
+    'payment_unavailable' => 'Le service de paiement est inactif.',
 ];

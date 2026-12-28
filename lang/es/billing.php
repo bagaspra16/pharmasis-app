@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'Vista previa',
     'home_trial_short' => 'prueba',
     'home_no_rollover' => 'Los créditos sin usar no se acumulan al renovar el periodo.',
+    'service_pending_title' => 'Acceso gratuito',
+    'service_pending_body' => 'Las suscripciones de pago aún no están disponibles. El consumo de créditos no está activo. La información sanitaria básica y la orientación de urgencia siguen siendo gratuitas.',
+    'payment_unavailable' => 'El servicio de pago no está activo.',
 ];

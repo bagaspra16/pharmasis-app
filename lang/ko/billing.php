@@ -176,4 +176,7 @@ return [
     'home_preview_short' => '미리보기',
     'home_trial_short' => '체험',
     'home_no_rollover' => '미사용 크레딧은 다음 이용 기간으로 이월되지 않습니다.',
+    'service_pending_title' => '무료 이용',
+    'service_pending_body' => '유료 구독은 아직 제공되지 않으며 크레딧 차감은 활성화되지 않았습니다. 기본 건강 정보와 응급 안내는 무료입니다.',
+    'payment_unavailable' => '결제 서비스는 아직 활성화되지 않았습니다.',
 ];

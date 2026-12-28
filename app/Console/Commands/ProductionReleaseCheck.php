@@ -26,6 +26,7 @@ final class ProductionReleaseCheck extends Command
             'APP_KEY configured' => trim((string) config('app.key')) !== '',
             'Secure encrypted sessions' => config('session.secure') === true && config('session.encrypt') === true,
             'No trust-all proxies' => !in_array(config('app.trusted_proxies'), ['*', '**'], true),
+            'No local Sanctum domains' => !collect(config('sanctum.stateful',[]))->contains(fn($domain)=>preg_match('/^(localhost|127\.0\.0\.1|\[?::1\]?)(?::\d+)?$/i', (string)$domain)===1),
             'PostgreSQL driver' => config('database.default') === 'pgsql' && extension_loaded('pdo_pgsql'),
             'Billing purchases disabled' => config('pharmasis_billing.purchases_enabled') === false,
             'Billing enforcement disabled' => config('pharmasis_billing.enforcement_enabled') === false,
@@ -49,6 +50,12 @@ final class ProductionReleaseCheck extends Command
                     }
                     if ($checks['Table billing.plans exists']) {
                         $checks['No Sandbox plans in production'] = !DB::table('billing.plans')->where('code','like','sandbox_%')->exists();
+                    }
+                    if ($checks['Table billing.subscriptions exists']) {
+                        $checks['No synthetic subscriptions in production'] = !DB::table('billing.subscriptions')->where('is_synthetic',true)->exists();
+                    }
+                    if ($checks['Table billing.usage_events exists']) {
+                        $checks['No synthetic usage in production'] = !DB::table('billing.usage_events')->where('is_synthetic',true)->exists();
                     }
                     if ($checks['Table billing.payment_orders exists']) {
                         $checks['No test orders in production'] = !DB::table('billing.payment_orders')->where('is_sandbox',true)->orWhere('is_synthetic',true)->exists();

@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'Vorschau',
     'home_trial_short' => 'Test',
     'home_no_rollover' => 'Nicht genutzte Credits werden bei Verlängerung nicht übertragen.',
+    'service_pending_title' => 'Kostenloser Zugang',
+    'service_pending_body' => 'Kostenpflichtige Abos sind noch nicht verfügbar. Guthaben wird nicht abgebucht. Grundlegende Gesundheitsinformationen und Notfallhinweise bleiben kostenlos.',
+    'payment_unavailable' => 'Der Zahlungsdienst ist nicht aktiv.',
 ];

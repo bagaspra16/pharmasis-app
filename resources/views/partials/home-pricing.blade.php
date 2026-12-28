@@ -80,6 +80,8 @@
 
         @php
             $productionPreview = app()->environment('production');
+            $meteringAvailable = !$productionPreview || config('pharmasis_billing.enforcement_enabled');
+            $guestTrialAvailable = !$productionPreview || config('pharmasis_billing.guest_trial_enabled');
             $sandboxReady = app(\App\Services\Billing\Gateways\MidtransSnapSandboxAdapter::class)->isSandboxConfigured();
             $canTestCheckout = $sandboxReady && auth()->check() && !auth()->user()->isSuperAdmin();
             $currentPricingPlan = auth()->check() ? app(\App\Services\Billing\EntitlementService::class)->resolveEffectivePlan(auth()->user())?->code : null;
@@ -109,7 +111,9 @@
                 <p class="ph-price-card__price" dir="ltr">{{ $formatPrice(0) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
                 <ul class="ph-price-card__features">
+                    @if($meteringAvailable)
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>{{ $freeAllowance }}</strong> <span data-i18n="pricing_use_suffix">optional AI uses every 30 days</span></span></li>
+                    @endif
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_essentials">Essential medicine and safety information</span></li>
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_account_features">Personal dashboard and usage tracking</span></li>
                 </ul>
@@ -129,7 +133,9 @@
                 <p class="ph-price-card__price" dir="ltr">{{ $productionPreview ? '—' : $formatPrice($plusPrice) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
                 <ul class="ph-price-card__features">
+                    @if(!$productionPreview)
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>{{ $plusCredits }}</strong> <span data-i18n="pricing_credit_suffix">optional AI credits every 30 days</span></span></li>
+                    @endif
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_essentials">Essential medicine and safety information</span></li>
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_account_features">Personal dashboard and usage tracking</span></li>
                 </ul>
@@ -155,7 +161,9 @@
                 <p class="ph-price-card__price" dir="ltr">{{ $productionPreview ? '—' : $formatPrice($maxPrice) }}</p>
                 <p class="ph-price-card__period" data-i18n="pricing_monthly_allowance">30-day access period</p>
                 <ul class="ph-price-card__features">
+                    @if(!$productionPreview)
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>{{ $maxCredits }}</strong> <span data-i18n="pricing_credit_suffix">optional AI credits every 30 days</span></span></li>
+                    @endif
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_essentials">Essential medicine and safety information</span></li>
                     <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="pricing_account_features">Personal dashboard and usage tracking</span></li>
                 </ul>
@@ -174,10 +182,14 @@
                 </div>
             </article>
         </div>
+        @if($guestTrialAvailable)
         <div class="ph-pricing-guest">
             <span><strong>{{ $guestAllowance }}</strong> <span data-i18n="pricing_guest_suffix">optional AI trial uses without an account. Create a free account to continue.</span></span>
             <a href="#mc-intake-shell" data-i18n="pricing_try">Explore Pharmasis</a>
         </div>
+        @else
+            <div class="ph-pricing-guest"><a href="#mc-intake-shell" data-i18n="pricing_try">Explore Pharmasis</a></div>
+        @endif
         <p class="ph-pricing-note">
             <strong data-i18n="pricing_safety">Essential healthcare and emergency guidance remain free.</strong>
             <span data-i18n="{{ $productionPreview ? 'pricing_not_for_sale' : 'pricing_preview_notice' }}">{{ $productionPreview ? 'Not yet available for purchase' : 'Paid plan pricing is for Sandbox testing only. No real payment or plan activation.' }}</span>

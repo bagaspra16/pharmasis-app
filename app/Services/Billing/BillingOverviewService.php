@@ -73,7 +73,7 @@ class BillingOverviewService
                 'at' => $e->created_at?->toIso8601String(),
             ])->values()->all();
 
-        $recentUsage = UsageEvent::query()
+        $recentUsage = $this->usageQuery()
             ->where('user_id', $user->id)
             ->select(['public_id', 'feature_key', 'units', 'outcome', 'enforcement_mode', 'input_tokens', 'output_tokens', 'total_tokens', 'occurred_at'])
             ->orderByDesc('id')
@@ -132,6 +132,7 @@ class BillingOverviewService
 
         $planRows = DB::table('billing.subscriptions as s')
             ->join('billing.plans as p', 'p.id', '=', 's.plan_id')
+            ->when(app()->environment('production'),fn($q)=>$q->where('s.is_synthetic',false)->where('p.code','not like','sandbox_%'))
             ->selectRaw('p.code, s.status, COUNT(*) AS total')
             ->groupBy('p.code', 's.status')
             ->get();
@@ -155,7 +156,7 @@ class BillingOverviewService
             ->all();
 
         $usageSince = now()->subDays(7);
-        $usageByFeature = UsageEvent::query()
+        $usageByFeature = $this->usageQuery()
             ->where('occurred_at', '>=', $usageSince)
             ->selectRaw('feature_key, COUNT(*) AS events, COALESCE(SUM(units), 0) AS units, SUM(total_tokens) AS tokens')
             ->groupBy('feature_key')
@@ -168,7 +169,7 @@ class BillingOverviewService
                 'tokens' => $r->tokens===null?null:(int)$r->tokens,
             ])->values()->all();
 
-        $usageByOutcome = UsageEvent::query()
+        $usageByOutcome = $this->usageQuery()
             ->where('occurred_at', '>=', $usageSince)
             ->selectRaw('outcome, COUNT(*) AS total')
             ->groupBy('outcome')
@@ -176,7 +177,7 @@ class BillingOverviewService
             ->map(fn ($v) => (int) $v)
             ->all();
 
-        $costAgg = UsageEvent::query()
+        $costAgg = $this->usageQuery()
             ->whereNotNull('estimated_cost_minor')
             ->selectRaw('cost_currency, COUNT(*) AS priced_events, COALESCE(SUM(estimated_cost_minor), 0) AS total_minor')
             ->groupBy('cost_currency')
@@ -204,7 +205,7 @@ class BillingOverviewService
 
         $ledgerTotals=DB::table('billing.credit_ledger_entries')->selectRaw('credit_account_id, SUM(available_delta) AS available, SUM(reserved_delta) AS reserved')->groupBy('credit_account_id');
         $discrepancies=DB::table('billing.credit_accounts as a')->leftJoinSub($ledgerTotals,'l',fn($join)=>$join->on('a.id','=','l.credit_account_id'))->whereRaw('a.available_units <> COALESCE(l.available,0) OR a.reserved_units <> COALESCE(l.reserved,0)')->count();
-        $drafts=Plan::query()->where('is_active',false)->where('is_internal',false)->orderByDesc('id')->limit(10)->get(['code','version','currency','price_minor','monthly_credit_allowance','created_at'])->map(fn($p)=>['code'=>$p->code,'version'=>$p->version,'currency'=>$p->currency,'price_minor'=>$p->price_minor,'allowance'=>$p->monthly_credit_allowance,'created_at'=>$p->created_at?->toIso8601String()])->all();
+        $drafts=Plan::query()->when(app()->environment('production'),fn($q)=>$q->where('code','not like','sandbox_%'))->where('is_active',false)->where('is_internal',false)->orderByDesc('id')->limit(10)->get(['code','version','currency','price_minor','monthly_credit_allowance','created_at'])->map(fn($p)=>['code'=>$p->code,'version'=>$p->version,'currency'=>$p->currency,'price_minor'=>$p->price_minor,'allowance'=>$p->monthly_credit_allowance,'created_at'=>$p->created_at?->toIso8601String()])->all();
         $planMatrix=Plan::query()->where('is_active',true)->where('is_internal',false)->with('entitlements')->orderBy('code')->get()->map(fn($p)=>['code'=>$p->code,'version'=>$p->version,'allowance'=>$p->monthly_credit_allowance,'features'=>$p->entitlements->map(fn($e)=>['key'=>$e->feature_key,'enabled'=>$e->is_enabled,'cost'=>$e->credit_cost,'essential'=>$e->is_essential_free])->all()])->all();
 
         return [
@@ -242,11 +243,16 @@ class BillingOverviewService
             'updated_at' => now()->toIso8601String(),
         ];
     }
+    /** Keep synthetic usage out of all production-facing projections. */
+    private function usageQuery()
+    {
+        return UsageEvent::query()->when(app()->environment('production'),fn($q)=>$q->where('is_synthetic',false));
+    }
     /** Seven UTC calendar days, including zero-event days. No content or identity in the projection. */
     private function dailyUsage(?int $userId = null): array
     {
         $start = now()->utc()->startOfDay()->subDays(6);
-        $query = UsageEvent::query()->where('occurred_at', '>=', $start)
+        $query = $this->usageQuery()->where('occurred_at', '>=', $start)
             ->where('occurred_at', '<', $start->copy()->addDays(7));
         if ($userId !== null) {
             $query->where('user_id', $userId);

@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'Prévia',
     'home_trial_short' => 'teste',
     'home_no_rollover' => 'Créditos não usados não são transferidos à próxima renovação.',
+    'service_pending_title' => 'Acesso gratuito',
+    'service_pending_body' => 'As assinaturas pagas ainda não estão disponíveis. O débito de créditos não está ativo. Informações de saúde essenciais e orientações de emergência permanecem gratuitas.',
+    'payment_unavailable' => 'O serviço de pagamento está inativo.',
 ];

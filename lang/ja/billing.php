@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'プレビュー',
     'home_trial_short' => '試用',
     'home_no_rollover' => '未使用のクレジットは期間更新時に繰り越されません。',
+    'service_pending_title' => '無料アクセス',
+    'service_pending_body' => '有料プランはまだ利用できません。クレジットの消費は無効です。基本的な健康情報と緊急時の案内は無料です。',
+    'payment_unavailable' => '決済サービスはまだ有効ではありません。',
 ];

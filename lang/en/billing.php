@@ -176,4 +176,7 @@ return [
     'home_preview_short' => 'Preview',
     'home_trial_short' => 'trial',
     'home_no_rollover' => 'Unused credits do not roll over when the period renews.',
+    'service_pending_title' => 'Free access',
+    'service_pending_body' => 'Paid subscriptions are not available yet. Credit charges are not active. Essential health information and emergency guidance remain free.',
+    'payment_unavailable' => 'Payment service is not active.',
 ];

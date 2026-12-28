@@ -20,6 +20,26 @@ class Phase2BillingSecurityAndUiTest extends TestCase
         app(PlanCatalogService::class)->syncFromConfig();
     }
 
+    public function test_production_views_and_metrics_exclude_local_test_content(): void
+    {
+        $patient=User::factory()->create(['preferred_locale'=>'id']);
+        $admin=User::factory()->superAdmin()->create(['preferred_locale'=>'id']);
+        foreach ([true,false] as $synthetic) {
+            UsageEvent::query()->create(['user_id'=>$patient->id,'feature_key'=>'medicheck_conclude','units'=>0,'outcome'=>'shadow_recorded','enforcement_mode'=>'shadow','is_synthetic'=>$synthetic]);
+        }
+        $this->app->instance('env','production');
+        config(['app.env'=>'production','pharmasis_billing.enforcement_enabled'=>false,'pharmasis_billing.purchases_enabled'=>false,'pharmasis_billing.guest_trial_enabled'=>false]);
+        try {
+            $this->actingAs($patient)->get('/?lang=id')->assertOk()->assertDontSee('data-home-credit-count',false);
+            $this->get(route('account.billing'))->assertOk()->assertSee(__('billing.service_pending_title'))->assertDontSee('data-pb-ring style=',false)->assertDontSee('Rp19.000')->assertDontSee(__('billing.pilot_notice_title'));
+            $this->assertCount(1,$this->getJson(route('account.billing.data'))->assertOk()->json('usage'));
+            $this->actingAs($admin)->get(route('admin.billing.index'))->assertOk()->assertSee(__('billing.payment_unavailable'))->assertDontSee(__('billing.admin_payment_stub_body'))->assertDontSee(route('account.billing.sandbox'));
+        } finally {
+            $this->app->instance('env','testing');
+            config(['app.env'=>'testing']);
+        }
+    }
+
     public function test_role_access_matrix_and_owner_isolation(): void
     {
         $this->get(route('account.billing'))->assertRedirect(route('login'));

@@ -98,7 +98,8 @@
     $plan = $summary['plan'];
     $credits = $summary['credits'];
     $allowance = max(0, (int) ($credits['period_capacity'] ?? $credits['allowance'] ?? 0));
-    $isPlus = str_starts_with($plan['code'],'sandbox_');
+    $isPlus = !app()->environment('production') && str_starts_with($plan['code'],'sandbox_');
+    $showCreditMeter = !app()->environment('production') || $summary['mode']==='enforced';
     $available = max(0, (int) ($credits['available'] ?? 0));
     $percent = $allowance > 0 ? min(100, (int) round(($available / $allowance) * 100)) : 0;
     $fmtDate = fn (?string $iso) => $iso
@@ -123,10 +124,11 @@
 
     @if($summary['mode']!=='enforced' && !$summary['purchases_enabled'])<aside class="pb-notice" role="note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
-        <div>@if($isPlus)<strong>{{ __($plan['name_key']) }}.</strong> {{ __('billing.sandbox_demo_note') }}@else<strong>{{ __('billing.pilot_notice_title') }}.</strong> {{ __('billing.pilot_notice_body') }}@endif</div>
+        <div>@if(app()->environment('production'))<strong>{{ __('billing.service_pending_title') }}.</strong> {{ __('billing.service_pending_body') }}@elseif($isPlus)<strong>{{ __($plan['name_key']) }}.</strong> {{ __('billing.sandbox_demo_note') }}@else<strong>{{ __('billing.pilot_notice_title') }}.</strong> {{ __('billing.pilot_notice_body') }}@endif</div>
     </aside>@endif
 
     <div class="pb-grid">
+        @if($showCreditMeter)
         <section class="pb-card" aria-labelledby="pb-credits-heading">
             <h2 id="pb-credits-heading">{{ __('billing.credits_remaining') }}</h2>
             <div class="pb-credit-main">
@@ -139,15 +141,16 @@
                     <div class="pb-stat"><strong data-pb-granted>{{ number_format((int) $credits['lifetime_granted']) }}</strong><span>{{ __('billing.credits_granted') }}</span></div>
                 </div>
             </div>
-            <div class="pb-carryover" data-pb-carryover-wrap @if(!$credits['free_carryover']) hidden @endif><strong data-pb-base>{{ number_format($credits['allowance']) }}</strong> {{ __('billing.sandbox_package_credits') }} + <strong data-pb-carryover>{{ number_format($credits['free_carryover']) }}</strong> {{ __('billing.sandbox_free_carryover') }}</div>
+            @if(!app()->environment('production'))<div class="pb-carryover" data-pb-carryover-wrap @if(!$credits['free_carryover']) hidden @endif><strong data-pb-base>{{ number_format($credits['allowance']) }}</strong> {{ __('billing.sandbox_package_credits') }} + <strong data-pb-carryover>{{ number_format($credits['free_carryover']) }}</strong> {{ __('billing.sandbox_free_carryover') }}</div>@endif
         </section>
+        @endif
         <section class="pb-card pb-card--current"  aria-labelledby="pb-plan-heading">
             <h2 id="pb-plan-heading">{{ __('billing.plan_current') }}</h2>
             <div class="pb-current-name">{{ __($plan['name_key']) }}</div>
             @if($isPlus)<span class="pb-badge">SANDBOX · {{ __('billing.plan_status_active') }}</span>@endif
             <dl class="pb-dl">
                 <div><dt>{{ __('billing.plan_status') }}</dt><dd><span class="pb-badge">{{ __('billing.plan_status_'.$plan['status']) }}</span></dd></div>
-                <div><dt>{{ __('billing.period_end') }}</dt><dd data-pb-period-end>{{ $fmtDate($credits['period_end']) }}</dd></div>
+                @if($showCreditMeter)<div><dt>{{ __('billing.period_end') }}</dt><dd data-pb-period-end>{{ $fmtDate($credits['period_end']) }}</dd></div>@endif
                 <div><dt>{{ __('billing.mode_label') }}</dt><dd data-pb-mode>{{ __('billing.mode_'.$summary['mode']) }}</dd></div>
             </dl>
         </section>
@@ -158,7 +161,7 @@
                 @foreach($summary['feature_access'] as $feature)
                     <div class="pb-feature">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">@if($feature['allowed'])<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>@else<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>@endif</svg>
-                        <div><strong>{{ __($feature['label_key']) }}</strong><small>{{ !$feature['allowed'] ? __('billing.feature_unavailable') : ($feature['chargeable'] ? number_format($feature['credit_cost']).' '.__('billing.unit_label') : __('billing.feature_free')) }}</small></div>
+                        <div><strong>{{ __($feature['label_key']) }}</strong><small>{{ !$feature['allowed'] ? __('billing.feature_unavailable') : ($feature['chargeable'] && $showCreditMeter ? number_format($feature['credit_cost']).' '.__('billing.unit_label') : __('billing.feature_free')) }}</small></div>
                     </div>
                 @endforeach
             </div>
@@ -176,7 +179,9 @@
                                 <span class="pb-badge preview">{{ __('billing.plan_preview_badge') }}</span>
                             @endif
                         </div>
-                        @if($item['code']==='free')
+                        @if($item['code']==='free' && !$showCreditMeter)
+                            <p>{{ __('billing.service_pending_body') }}</p>
+                        @elseif($item['code']==='free')
                             <p style="font-size:1.55rem;font-weight:650;color:#235d47">{{ number_format($item['monthly_credit_allowance']) }} <span style="font-size:.85rem;font-weight:500">{{ __('billing.unit_label') }}</span></p>
                             <p>{{ __('billing.plan_allowance_units', ['count' => number_format($item['monthly_credit_allowance'])]) }}</p>
                         @elseif(app()->environment('production'))
@@ -229,6 +234,7 @@
             @endif
         </details></section>
 
+        @if($showCreditMeter)
         <section class="pb-card full" aria-labelledby="pb-ledger-heading"><details class="pb-details">
             <summary id="pb-ledger-heading">{{ __('billing.ledger_history') }}</summary>
             @if(empty($summary['ledger']))
@@ -258,6 +264,7 @@
                 </div>
             @endif
         </details></section>
+        @endif
     </div>
 
     <aside class="pb-safety">{{ __('billing.safety_note') }}</aside>
