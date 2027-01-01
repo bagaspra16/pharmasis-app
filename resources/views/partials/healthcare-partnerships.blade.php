@@ -3,7 +3,11 @@
         ->filter(fn ($entry) => is_array($entry)
             && is_string($entry['name'] ?? null) && trim($entry['name']) !== ''
             && is_string($entry['role_key'] ?? null))
-        ->map(fn ($entry) => ['name' => $entry['name'], 'role_key' => $entry['role_key']]);
+        ->map(fn ($entry) => [
+            'name' => $entry['name'], 'role_key' => $entry['role_key'],
+            'attribution_mark' => $entry['mark'] ?? null,
+            'logo_contains_name' => ($entry['mark_contains_name'] ?? false) === true,
+        ]);
     $contributors = collect(config('healthcare_partners.contributors', []))
         ->filter(fn ($entry) => is_array($entry)
             && is_string($entry['name'] ?? null) && trim($entry['name']) !== ''
@@ -90,7 +94,15 @@
                                 @php
                                     $logoSrc = null;
                                     $logoPath = $entry['logo'] ?? null;
-                                    if (($entry['logo_publication_approved'] ?? false) === true && is_string($logoPath) && preg_match('~^images/partners/[a-zA-Z0-9._-]+\.(png|webp|jpe?g|svg)$~i', $logoPath) && is_file(public_path($logoPath))) {
+                                    $mark = $entry['attribution_mark'] ?? null;
+                                    if (is_string($mark) && in_array($mark, [
+                                        'puskesmas-emblem-monochrome.png', 'groq-official-demo-badge.svg',
+                                        'webmd-official-wordmark.svg', 'openfda-official-wordmark.png',
+                                        'domainesia-official-wordmark.svg',
+                                    ], true) && is_file(resource_path('attribution-marks/'.$mark))) {
+                                        $mime = str_ends_with($mark, '.svg') ? 'image/svg+xml' : 'image/png';
+                                        $logoSrc = 'data:'.$mime.';base64,'.base64_encode(file_get_contents(resource_path('attribution-marks/'.$mark)));
+                                    } elseif (($entry['logo_publication_approved'] ?? false) === true && is_string($logoPath) && preg_match('~^images/partners/[a-zA-Z0-9._-]+\.(png|webp|jpe?g|svg)$~i', $logoPath) && is_file(public_path($logoPath))) {
                                         $logoSrc = asset($logoPath);
                                     }
                                     $hasLogo = $logoSrc !== null;
@@ -101,7 +113,7 @@
                                 @endif
                                 <div class="{{ !$hasLogo ? 'pharma-contributor-type' : '' }}">
                                     @if($hasWordmark)
-                                        <div class="pharma-contributor-wordmark-shell"><img class="pharma-contributor-wordmark" src="{{ $logoSrc }}" alt="{{ $entry['name'] }}" width="132" height="31"></div>
+                                        <div class="pharma-contributor-wordmark-shell {{ $entry['name'] === 'Groq' ? 'pharma-contributor-badge' : '' }}"><img class="pharma-contributor-wordmark" src="{{ $logoSrc }}" alt="{{ $entry['name'] }}" width="132" height="31"></div>
                                     @else
                                         <p class="pharma-contributor-name pharma-contributor-placeholder">{{ $entry['name'] }}</p>
                                     @endif

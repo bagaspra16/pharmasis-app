@@ -37,13 +37,29 @@ final class MedicineReferenceDisplayRenderTest extends TestCase
             $this->assertStringContainsString('class="pharma-contributor-role sr-only"', $html);
             $this->assertStringContainsString('Collaborations &amp; contributors', $html);
             $this->assertStringNotContainsString('data-i18n="partner_supported"', $html);
-            $this->assertStringNotContainsString('pharma-contributor-logo" src=', $html);
+            $this->assertStringContainsString('pharma-contributor-logo" src="data:image/png;base64,', $html);
             $this->assertStringNotContainsString('private-design/contributor-logos', $html);
             $this->assertStringNotContainsString('Unparseable legacy text', $html);
             $document = new \DOMDocument();
             $previous = libxml_use_internal_errors(true);
             try { $document->loadHTML($html); } finally { libxml_clear_errors(); libxml_use_internal_errors($previous); }
             $xpath = new \DOMXPath($document);
+            $primary = '//*[contains(concat(" ", normalize-space(@class), " "), " pharma-partner-group ") and not(@aria-hidden)]';
+            $items = $xpath->query($primary.'//*[contains(concat(" ", normalize-space(@class), " "), " pharma-contributor-item ")]');
+            $this->assertCount(5, $items);
+            foreach (config('healthcare_partners.attributions') as $index => $entry) {
+                $item = $items->item($index);
+                $images = $xpath->query('.//img', $item);
+                $this->assertCount(1, $images);
+                $image = $images->item(0);
+                $asset = resource_path('attribution-marks/'.$entry['mark']);
+                $this->assertFileExists($asset);
+                $this->assertSame(file_get_contents($asset), base64_decode(explode(',', $image->getAttribute('src'), 2)[1], true));
+                $visibleNames = $xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " pharma-contributor-name ")]', $item);
+                $this->assertCount($entry['mark_contains_name'] ? 0 : 1, $visibleNames);
+                $this->assertSame($entry['mark_contains_name'] ? $entry['name'] : '', $image->getAttribute('alt'));
+            }
+            $this->assertCount(1, $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " pharma-partner-group ") and @aria-hidden="true"]'));
             $excerpts = [];
             foreach($xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " med-card__excerpt ")]') as $node) $excerpts[] = trim($node->textContent);
             $this->assertCount(4,$excerpts);
