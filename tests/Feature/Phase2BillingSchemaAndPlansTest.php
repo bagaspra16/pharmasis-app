@@ -10,10 +10,11 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Concerns\UsesSyntheticCatalog;
 
 class Phase2BillingSchemaAndPlansTest extends TestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTransactions, UsesSyntheticCatalog;
 
     public function test_billing_schema_tables_and_catalog_are_intact(): void
     {
@@ -36,9 +37,17 @@ class Phase2BillingSchemaAndPlansTest extends TestCase
             $this->assertContains($expected, $names, "Missing billing.{$expected} table.");
         }
 
-        // Verify 16,052 drug catalog rows remain untouched.
+        // The ordinary integration test retains the exact real catalog baseline.
+        // A fresh isolated QA database uses one rollback-only synthetic row.
+        $expected = 16052;
+        if ($this->usesSyntheticCatalog()) {
+            $fixture = $this->createSyntheticCatalogDrug();
+            $expected = 1;
+            app(PlanCatalogService::class)->syncFromConfig();
+            $this->assertSame($fixture->name, \App\Models\Drug::findOrFail($fixture->id)->name);
+        }
         $count = (int) DB::selectOne('SELECT COUNT(*) AS n FROM masterdata.drugs')->n;
-        $this->assertSame(16052, $count);
+        $this->assertSame($expected, $count);
     }
 
     public function test_server_plan_catalog_defaults_are_safe_preview_placeholders(): void

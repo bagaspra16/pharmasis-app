@@ -167,10 +167,19 @@ class BillingOverviewService
             ->mapWithKeys(fn ($r) => [$r->entry_type => ['entries' => (int) $r->entries, 'units' => (int) $r->total_units]])
             ->all();
 
-        $usageSince = now()->subDays(7);
-        $usageByFeature = $this->usageQuery()
-            ->where('occurred_at', '>=', $usageSince)
-            ->selectRaw('feature_key, COUNT(*) AS events, COALESCE(SUM(units), 0) AS units, SUM(total_tokens) AS tokens')
+        // Admin reports use Indonesia's WIB calendar days (UTC storage), including the current day.
+        $reportingToday = now('Asia/Jakarta')->startOfDay();
+        $usageStart = $reportingToday->copy()->subDays(6);
+        $usageEnd = $reportingToday->copy()->addDay();
+        $usageWindow = fn () => $this->usageQuery()
+            ->where('occurred_at', '>=', $usageStart->copy()->utc())
+            ->where('occurred_at', '<', $usageEnd->copy()->utc());
+        $usageByFeature = $usageWindow()
+            ->selectRaw("feature_key, COUNT(*) AS events, COALESCE(SUM(units), 0) AS units, SUM(total_tokens) AS tokens,
+                COUNT(*) FILTER (WHERE total_tokens IS NOT NULL) AS token_measured_events,
+                COUNT(*) FILTER (WHERE outcome = 'completed') AS completed_events,
+                COUNT(*) FILTER (WHERE outcome IN ('released','failed')) AS released_failed_events,
+                COUNT(*) FILTER (WHERE outcome IN ('allowed','shadow_recorded','bypassed_admin')) AS noncharged_events")
             ->groupBy('feature_key')
             ->orderByDesc('events')
             ->get()
@@ -179,17 +188,20 @@ class BillingOverviewService
                 'events' => (int) $r->events,
                 'units' => (int) $r->units,
                 'tokens' => $r->tokens===null?null:(int)$r->tokens,
+                'token_measured_events' => (int)$r->token_measured_events,
+                'completed_events' => (int)$r->completed_events,
+                'released_failed_events' => (int)$r->released_failed_events,
+                'noncharged_events' => (int)$r->noncharged_events,
             ])->values()->all();
 
-        $usageByOutcome = $this->usageQuery()
-            ->where('occurred_at', '>=', $usageSince)
+        $usageByOutcome = $usageWindow()
             ->selectRaw('outcome, COUNT(*) AS total')
             ->groupBy('outcome')
             ->pluck('total', 'outcome')
             ->map(fn ($v) => (int) $v)
             ->all();
 
-        $costAgg = $this->usageQuery()
+        $costAgg = $usageWindow()
             ->whereNotNull('estimated_cost_minor')
             ->selectRaw('cost_currency, COUNT(*) AS priced_events, COALESCE(SUM(estimated_cost_minor), 0) AS total_minor')
             ->groupBy('cost_currency')
@@ -243,11 +255,15 @@ class BillingOverviewService
             'reconciliation'=>['discrepancies'=>(int)$discrepancies,'checked_at'=>now()->toIso8601String()],
             'drafts'=>$drafts,'plan_matrix'=>$planMatrix,
             'service_health'=>['database'=>'available','enforcement'=>\App\Services\Billing\SalesControlService::meteringEnabled(),'purchases'=> app()->environment('production') ? app(\App\Services\Billing\Gateways\MidtransSnapLiveAdapter::class)->canStartCheckout() : (bool)config('pharmasis_billing.purchases_enabled',false)],
+            'guest_usage' => app(GuestUsageAnalytics::class)->summary(),
             'usage_7d' => [
+                'period_start' => $usageStart->toDateString(),
+                'period_end' => $reportingToday->toDateString(),
+                'period_label' => $usageStart->locale(app()->getLocale())->translatedFormat('d M Y').' / '.$reportingToday->locale(app()->getLocale())->translatedFormat('d M Y').' (WIB)',
                 'by_feature' => $usageByFeature,
                 'by_outcome' => $usageByOutcome,
                 'total_events' => array_sum($usageByOutcome),
-                'daily' => $this->dailyUsage(),
+                'daily' => $this->dailyUsage(null, 'Asia/Jakarta'),
             ],
             'estimated_cost' => $costAgg,
             'payment_orders' => $ordersByStatus,
@@ -260,17 +276,17 @@ class BillingOverviewService
     {
         return UsageEvent::query()->when(app()->environment('production'),fn($q)=>$q->where('is_synthetic',false));
     }
-    /** Seven UTC calendar days, including zero-event days. No content or identity in the projection. */
-    private function dailyUsage(?int $userId = null): array
+    /** Seven calendar days, including zero-event days. No content or identity in the projection. */
+    private function dailyUsage(?int $userId = null, string $timezone = 'UTC'): array
     {
-        $start = now()->utc()->startOfDay()->subDays(6);
-        $query = $this->usageQuery()->where('occurred_at', '>=', $start)
-            ->where('occurred_at', '<', $start->copy()->addDays(7));
+        $start = now($timezone)->startOfDay()->subDays(6);
+        $query = $this->usageQuery()->where('occurred_at', '>=', $start->copy()->utc())
+            ->where('occurred_at', '<', $start->copy()->addDays(7)->utc());
         if ($userId !== null) {
             $query->where('user_id', $userId);
         }
-        $counts = $query->selectRaw('DATE(occurred_at) AS usage_date, COUNT(*) AS total')
-            ->groupByRaw('DATE(occurred_at)')->pluck('total', 'usage_date');
+        $counts = $query->selectRaw("DATE((occurred_at AT TIME ZONE 'UTC') AT TIME ZONE ?) AS usage_date, COUNT(*) AS total", [$timezone])
+            ->groupByRaw('1')->pluck('total', 'usage_date');
         return collect(range(0, 6))->map(function ($offset) use ($start, $counts) {
             $day = $start->copy()->addDays($offset);
             return ['date' => $day->toDateString(), 'label' => $day->locale(app()->getLocale())->translatedFormat('d M'), 'count' => (int) $counts->get($day->toDateString(), 0)];

@@ -32,7 +32,14 @@ class Phase2PublicPricingTest extends TestCase
         foreach (['Rp 0','Rp 19.000','Rp 29.000','Harga uji Sandbox','Belum tersedia untuk dibeli'] as $label) {
             $this->assertStringContainsString($label, $pricing);
         }
-        $this->assertStringContainsString('href="#mc-intake-shell"', $pricing);
+        $this->assertSame(3, substr_count($pricing, 'data-pricing-compare-open'));
+        $this->assertSame(1, substr_count($pricing, '<dialog id="ph-price-compare-dialog"'));
+        $this->assertStringNotContainsString('<dialog open', $pricing);
+        $this->assertStringContainsString('data-pricing-compare-close', $pricing);
+        $this->assertStringContainsString('Bandingkan paket', $pricing);
+        $this->assertStringContainsString('Rp 950', $pricing);
+        $this->assertStringContainsString('Rp 725', $pricing);
+        $this->assertStringContainsString('data-pricing-scroll-top', $pricing);
         $this->assertStringContainsString('href="'.route('register').'"', $pricing);
         $this->assertStringNotContainsString('/account/billing/sandbox', $pricing);
     }
@@ -50,6 +57,8 @@ class Phase2PublicPricingTest extends TestCase
             $this->assertStringNotContainsString('Tarif rencana',$pricing);
             $this->assertStringContainsString('Paket Gratis: 5 penggunaan AI',$pricing);
             $this->assertStringNotContainsString('/account/billing/live?plan=',$pricing);
+            $this->assertStringNotContainsString('Rp 950',$pricing);
+            $this->assertStringNotContainsString('Rp 725',$pricing);
             $this->assertStringNotContainsString('Harga uji Sandbox',$pricing);
             $this->assertStringNotContainsString('Rp 12.345',$pricing);
             $this->assertStringNotContainsString('Rp 67.890',$pricing);

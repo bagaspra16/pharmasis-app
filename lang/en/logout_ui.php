@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'title' => 'Are you sure you want to sign out?',
-    'description' => 'You can sign in again at any time.',
-    'cancel' => 'Cancel',
+    'title' => 'Sign out of your account?',
+    'description' => 'Your current session will end. You can sign in again at any time.',
+    'cancel' => 'Stay signed in',
     'confirm' => 'Sign out',
 ];

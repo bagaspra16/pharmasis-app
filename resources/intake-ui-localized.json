@@ -35,7 +35,7 @@
     "intake_perspective": "Assessment perspective",
     "intake_reaction_optional": "Reaction (optional)",
     "intake_clear_search": "Clear search",
-    "intake_transcribing": "Transcribing audio…"
+    "intake_transcribing": "Turning your recording into text…"
   },
   "id": {
     "intake_patient_for": "Untuk:",
@@ -73,7 +73,7 @@
     "intake_perspective": "Perspektif penilaian",
     "intake_reaction_optional": "Reaksi (opsional)",
     "intake_clear_search": "Hapus pencarian",
-    "intake_transcribing": "Mentranskrip suara…"
+    "intake_transcribing": "Mengubah rekaman menjadi teks…"
   },
   "ja": {
     "intake_patient_for": "対象：",

@@ -13,6 +13,8 @@ use App\Services\Intake\ClinicalInputAnalyzer;
 use App\Services\Intake\IntakeService;
 use App\Services\LanguageDetector;
 use App\Services\MediCoreAiService;
+use App\Services\MedicalInputFeedback;
+use App\Services\MedicalInputFeedbackException;
 use App\Services\MedicalPipelineService;
 use App\Services\Quality\ResponseQuality;
 use App\Services\Quality\MedicationAdviceGuard;
@@ -206,10 +208,24 @@ class MediCheckController extends Controller
                     'openai/gpt-oss-120b'
                 );
             }
+            if ($feedback = MedicalInputFeedback::code($payload)) {
+                return $this->inputFeedbackResponse($request, $feedback, $payload['resolved_lang'] ?? $this->resolveLang($lang, $input, $uiLang), 'route');
+            }
+            if (!in_array($payload['classification'] ?? null, ['medi_facts', 'medi_check', 'medi_combo', 'emergency_alert'], true)) {
+                throw new \RuntimeException('Invalid intent response.');
+            }
+            if (($payload['classification'] ?? null) === 'medi_facts'
+                && (!is_string($payload['medical_facts_payload']['core_explanation'] ?? null)
+                    || trim($payload['medical_facts_payload']['core_explanation']) === '')) {
+                throw new \RuntimeException('No educational report was delivered.');
+            }
             $cachedFacts=!empty($payload['_billing_cached']);
             unset($payload['_billing_cached']);
             // Charge only a fresh completed educational report, not routing, screening, or an emergency.
-            if(($payload['classification']??'')==='medi_facts' && !$cachedFacts && !empty($payload['medical_facts_payload'])){
+            if(($payload['classification']??'')==='medi_facts' && !$cachedFacts
+                && ($payload['success'] ?? true) !== false
+                && is_string($payload['medical_facts_payload']['core_explanation'] ?? null)
+                && trim($payload['medical_facts_payload']['core_explanation']) !== ''){
                 $usageGuard->chargeCompletedReport($request->user(),'medifacts_report',$usageGuard->operationKeyFromRequest($request,'medifacts_report'));
             }
             $payload['input_analysis'] = $this->summarizeAnalysis($preAnalysis);
@@ -377,6 +393,9 @@ class MediCheckController extends Controller
                 return response()->json($body);
             }
 
+            if ($feedback = MedicalInputFeedback::obvious($symptoms)) {
+                return $this->inputFeedbackResponse($request, $feedback, $resolved, 'screen');
+            }
             $adaptive = $this->intake->isActive();
             if ($adaptive) {
                 $questions = $this->intake->plan($symptoms, [], $resolved, $patientContext, $perspective);
@@ -395,6 +414,8 @@ class MediCheckController extends Controller
                         );
                         $extra = array_map(fn ($q) => $q + ['stage' => IntakeService::STAGE_CLINICAL, 'stage_key' => 'clinical'], array_slice($extra, 0, config('intake.max_ai_questions')));
                         $questions = array_merge($questions, $extra);
+                    } catch (MedicalInputFeedbackException $e) {
+                        return $this->inputFeedbackResponse($request, $e->feedbackCode, $resolved, 'screen');
                     } catch (\RuntimeException $e) {
                         Log::warning('MediCheck screen: follow-up questions unavailable', ['message' => $e->getMessage()]);
                     }
@@ -404,6 +425,8 @@ class MediCheckController extends Controller
                 // The safety questions do not depend on the AI service being up.
                 try {
                     $generated = $this->screening->generateQuestions($symptoms, $resolved);
+                } catch (MedicalInputFeedbackException $e) {
+                    return $this->inputFeedbackResponse($request, $e->feedbackCode, $resolved, 'screen');
                 } catch (\RuntimeException $e) {
                     Log::warning('MediCheck screen: follow-up questions unavailable', ['message' => $e->getMessage()]);
                     $generated = [];
@@ -444,6 +467,8 @@ class MediCheckController extends Controller
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->releaseIdempotency($request);
             return response()->json(['error' => $e->errors()], 422);
+        } catch (MedicalInputFeedbackException $e) {
+            return $this->inputFeedbackResponse($request, $e->feedbackCode, $resolved, 'screen');
         } catch (\RuntimeException $e) {
             $this->releaseIdempotency($request);
             Log::error('MediCheck screen error', ['message' => $e->getMessage()]);
@@ -591,6 +616,13 @@ class MediCheckController extends Controller
                 return response()->json($body);
             }
 
+            if (empty(array_filter(array_column($qa, 'answer'), static fn ($answer) =>
+                    is_string($answer) && trim($answer) !== '' && trim($answer) !== '(not answered)'))
+                && !in_array($triage['category'] ?? null, ['emergency', 'urgent'], true)
+                && ($feedback = MedicalInputFeedback::obvious($symptoms))) {
+                return $this->inputFeedbackResponse($request, $feedback, $resolvedLang, 'conclude');
+            }
+
             // Pre-generation evidence is best effort. Never let a provider
             // outage exhaust the time needed to produce the consultation draft.
             $grounding = RequestBudget::within(
@@ -609,6 +641,15 @@ class MediCheckController extends Controller
                 'groq',
                 ScreeningService::MODEL
             );
+            $feedback = MedicalInputFeedback::code($conclusion);
+            if ($feedback !== null) {
+                if (!in_array($triage['category'] ?? null, ['emergency','urgent','unknown','insufficient_information'], true)) {
+                    return $this->inputFeedbackResponse($request, $feedback, $resolvedLang, 'conclude');
+                }
+                // Clinical safety guidance remains visible even when the AI could not
+                // compose a report. The rejected report must never be billed.
+                $conclusion = ['mode' => $role];
+            }
             if ($role === 'patient') {
                 $conclusion = array_intersect_key($conclusion, array_flip(['mode', 'reassurance', 'assumed_condition', 'self_care', 'lifestyle', 'when_to_seek_care', 'which_doctor', 'what_to_ask_doctor', 'disclaimer']));
                 $conclusion['mode'] = 'patient';
@@ -664,7 +705,7 @@ class MediCheckController extends Controller
             // Preserve the complete safety guidance even if optional report credits have run out.
             // Urgent or uncertain triage is never charged/withheld.
             $category=$triage['category']??null;
-            if(!in_array($category,['emergency','urgent','unknown','insufficient_information'],true)){
+            if($feedback === null && !in_array($category,['emergency','urgent','unknown','insufficient_information'],true)){
                 try{
                     $reportKey=$classification==='medi_combo'?'medicombo_report':'medicheck_report';
                     $usageGuard->chargeCompletedReport($request->user(),$reportKey,$usageGuard->operationKeyFromRequest($request,$reportKey));
@@ -753,6 +794,14 @@ class MediCheckController extends Controller
     /**
      * Resolve 'auto' to a known language code using the shared LanguageDetector.
      */
+    private function inputFeedbackResponse(Request $request, string $code, string $lang, string $action)
+    {
+        $this->releaseIdempotency($request);
+        AnalyticsRecorder::medicheck($request, $action, ['success' => false, 'error_code' => $code]);
+        return response()->json(MedicalInputFeedback::payload($code, $lang), 422)
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     private function resolveLang(string $lang, string $text, ?string $uiLang = null): string
     {
         return LanguageDetector::resolve($lang, $text, $uiLang);

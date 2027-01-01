@@ -373,7 +373,9 @@ class MediComboTest extends TestCase
         $triageHtml = view('partials.triage-card', ['expr' => 'mcData?.triage'])->render();
         $this->assertStringNotContainsString('🚨', $heroHtml);
         $this->assertStringNotContainsString('🚨', $triageHtml);
-        $this->assertStringContainsString("phase === 'emergency' ? 'items-start' : 'items-center'", $heroHtml);
+        $this->assertStringContainsString("phase === 'emergency' ? 'items-start'", $heroHtml);
+        $this->assertStringContainsString("phase === 'intake' ? 'items-start mc-intake-phase'", $heroHtml);
+        $this->assertStringContainsString('id="mc-triage-panel"', $heroHtml);
         $this->assertStringContainsString('focusEmergencyPanel(', $scriptsHtml);
         $this->assertStringContainsString('mc-triage-panel', $scriptsHtml);
         $this->assertStringNotContainsString('@click="resetMcPanel()"', $heroHtml);

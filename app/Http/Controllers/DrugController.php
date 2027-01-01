@@ -99,8 +99,16 @@ class DrugController extends Controller
 
     public function searchPage(Request $request)
     {
-        $query = (string)$request->get('q', '');
-        $filters = $request->only(['drug_class', 'alpha', 'translated', 'order']);
+        $data = $request->validate([
+            'q' => 'nullable|string|max:120',
+            'drug_class' => 'nullable|string|max:255',
+            'alpha' => 'nullable|string|max:8',
+            'translated' => 'nullable|boolean',
+            'order' => 'nullable|in:alpha,newest',
+            'page' => 'nullable|integer|min:1|max:10000',
+        ]);
+        $query = trim((string) ($data['q'] ?? ''));
+        $filters = array_intersect_key($data, array_flip(['drug_class','alpha','translated','order']));
         $dbOffline = false;
         $fdaMode = false;
         $results = null;

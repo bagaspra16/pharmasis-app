@@ -31,6 +31,7 @@ class ScreeningService
               . "current medications) to later form a clear conclusion about the patient's problem. "
               . "Ask ONLY what is genuinely useful for THIS specific complaint — do not pad with generic questions. "
               . "For each question, when it makes sense, offer 2-5 quick-choice options the user can tap; always also allow free text. "
+              . "For a complaint clearly unrelated to health, return only input_status=out_of_scope. When no interpretable health issue is present return only input_status=needs_clarification. Never reject an actual symptom only because it lacks detail. "
               . "Do NOT ask whether the user is a doctor or patient — that question is handled separately. "
               . "CRITICAL: Return ONLY valid JSON starting with { and ending with }. No conversational text.\n{$langInstr}"],
             ['role' => 'user', 'content' =>
@@ -50,6 +51,9 @@ class ScreeningService
         ], ['temperature' => 0.4, 'max_tokens' => 2500, 'reasoning_effort' => 'low', 'response_format' => ['type' => 'json_object']]);
 
         $parsed = $this->parseJson($raw, 'screen_questions');
+        if ($feedback = MedicalInputFeedback::code($parsed)) {
+            throw new MedicalInputFeedbackException($feedback);
+        }
         $questions = $parsed['questions'] ?? [];
 
         // Guard: clamp to 3-5 and normalize shape so the frontend never breaks.
@@ -100,6 +104,7 @@ class ScreeningService
               . "attribute another person's symptoms, age, or history to the patient. Preserve negations, uncertainty, "
               . "chronology, and flag contradictions without inventing resolutions. Never treat missing/unanswered "
               . "information (such as allergies or medications) as 'none', and flag unverified medication names as unconfirmed. Do not present an established diagnosis, a prescription or clinician sign-off. Drug and interaction information is illustrative reference only; include only when supported and appropriate, otherwise return empty lists. Do not generate patient-specific dose, frequency, duration, or route instructions. Keep those schema fields empty. Drug names, if genuinely relevant, are provisional reference options only for clinician review. Never invent findings, evidence, or ICD codes. If a code cannot be justified, return an empty string. "
+              . "For a transcript unrelated to health or with no interpretable concern, return only an input_status of out_of_scope or needs_clarification respectively. Do not invent a clinical report. Never apply this to a genuine symptom or safety concern solely because details are missing. "
               . "CRITICAL: Return ONLY valid JSON starting with { and ending with }. No markdown or prose outside JSON.\n{$langInstr}"],
             ['role' => 'user', 'content' =>
                 "Screening transcript:\n{$transcript}\n\n"
@@ -134,6 +139,7 @@ class ScreeningService
               . "CLINICAL INTEGRITY RULES: Address the actual patient (e.g. if a caregiver is asking for a child or parent, "
               . "tailor guidance to that patient). Preserve negations, uncertainty, and timeline. "
               . "Never assume missing allergy or medication info means 'none'. Flag unverified medication names as needing confirmation. "
+              . "For a transcript unrelated to health or with no interpretable concern, return only an input_status of out_of_scope or needs_clarification respectively. Do not invent a clinical report. Never apply this to a genuine symptom or safety concern solely because details are missing. "
               . "CRITICAL: Return ONLY valid JSON starting with { and ending with }. No markdown or prose outside JSON.\n{$langInstr}"],
             ['role' => 'user', 'content' =>
                 "Screening transcript:\n{$transcript}\n\n"
@@ -210,6 +216,9 @@ class ScreeningService
     private function validatedConclusion(?string $raw, string $role): array
     {
         $result = $this->parseJson($raw ?? '', 'conclude_' . $role);
+        if ($feedback = MedicalInputFeedback::code($result)) {
+            return ['success' => false, 'code' => $feedback];
+        }
         if (!$result || isset($result['_error']) || array_is_list($result)) {
             throw new \RuntimeException('Invalid MediCheck conclusion payload');
         }

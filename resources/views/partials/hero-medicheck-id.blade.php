@@ -2,14 +2,8 @@
 <div x-data="mediCheckHeroId()" id="ceksehat-root">
     <style>
         /* Match the default Alpine state before it hydrates. */
-        html:not([data-ui-ready]) #ceksehat-section { align-items: center; }
+        html:not([data-ui-ready]) #ceksehat-section { align-items: flex-start; }
         html:not([data-ui-ready]) .mc-initial-content { padding-top: 6rem; padding-bottom: 3rem; }
-        html:not([data-ui-ready]) .mc-initial-selected {
-            color: #fff;
-            background: linear-gradient(135deg,#0d9488,#0f766e);
-            box-shadow: 0 4px 12px rgba(13,148,136,.4);
-        }
-        html:not([data-ui-ready]) .mc-initial-inactive { color: #64748b; }
         html:not([data-ui-ready]) .mc-grid-highlight { mask-image: radial-gradient(350px circle at -1000px -1000px, black, transparent); }
         @media (max-width: 767px) {
             /* An expanding intake form must not recenter the heading on mobile. */
@@ -17,6 +11,202 @@
         }
         @media (min-width: 768px) {
             html:not([data-ui-ready]) .mc-initial-content { padding-top: 7rem; padding-bottom: 4rem; }
+        }
+
+        /* One shared, in-flow stage for Type, Voice and Search. Keeping a
+           common footprint prevents the hero heading and controls jumping
+           between tabs, while expanded forms and recordings can grow. */
+        #mc-intake-shell {
+            max-width: 36rem;
+            width: 100%;
+            min-width: 0;
+            /* Extra breathing room below the headline; boot and all modes share this offset. */
+            padding-block-start: .75rem;
+        }
+        @media (min-width: 768px) {
+            #mc-intake-shell { padding-block-start: 1.125rem; }
+        }
+        .mc-intake-tabbar { max-width: 100%; }
+        .mc-intake-tabbar button {
+            min-height: 40px;
+            justify-content: center;
+            position: relative;
+            isolation: isolate;
+            color: #64748b;
+            background-color: transparent;
+        }
+        /* Animate the visual selection without changing the button dimensions. */
+        .mc-intake-tabbar button::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            z-index: -1;
+            pointer-events: none;
+            background: linear-gradient(135deg,#0d9488,#0f766e);
+            box-shadow: 0 3px 10px rgba(13,148,136,.22);
+            opacity: 0;
+            transform: scale(.96);
+        }
+        .mc-intake-tabbar button[aria-pressed="true"] { color: #fff; }
+        .mc-intake-tabbar button[aria-pressed="true"]::before {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .mc-intake-tabbar button[aria-pressed="false"]:hover {
+            color: #334155;
+            background-color: rgba(255,255,255,.6);
+        }
+        .mc-intake-tabbar button:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+        @media (prefers-reduced-motion: no-preference) {
+            .mc-intake-tabbar button {
+                transition: color 160ms ease, background-color 160ms ease;
+            }
+            .mc-intake-tabbar button::before {
+                transition: opacity 180ms ease, transform 180ms cubic-bezier(.2,.7,.3,1);
+            }
+            /* x-show hides the old panel immediately. Only the newly visible
+               panel animates, so rapid switching never leaves two live inputs. */
+            .mc-intake-tabpanel {
+                animation: mcIntakePanelEnter 200ms cubic-bezier(.2,.7,.3,1);
+            }
+            @keyframes mcIntakePanelEnter {
+                from { opacity: .35; transform: translateY(4px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        }
+        .mc-intake-stage {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-items: start;
+            min-block-size: 16.5rem;
+            width: 100%;
+        }
+        .mc-intake-tabpanel {
+            grid-area: 1 / 1;
+            position: relative;
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .mc-intake-voice { padding-block: 1rem; }
+        /* Tactile recording control: restrained depth, consistent silhouette. */
+        .mc-voice-button {
+            --voice-top: #3eb1b3;
+            --voice-mid: #258c91;
+            --voice-bottom: #196970;
+            --voice-edge: #195d64;
+            position: relative;
+            isolation: isolate;
+            border: 1px solid rgba(23,99,106,.36);
+            background: radial-gradient(ellipse at 30% 15%,rgba(255,255,255,.20),transparent 58%),
+                linear-gradient(155deg,var(--voice-top),var(--voice-mid) 53%,var(--voice-bottom));
+            box-shadow: inset 0 2px 3px rgba(255,255,255,.38), inset 0 -6px 10px rgba(12,61,66,.20),
+                0 5px 0 var(--voice-edge), 0 10px 14px rgba(23,94,100,.22), 0 17px 19px -11px rgba(17,72,76,.24);
+            color: #fff;
+            cursor: pointer;
+            flex: none;
+        }
+        .mc-voice-button::before {
+            content: "";
+            position: absolute;
+            border-radius: inherit;
+            pointer-events: none;
+        }
+        .mc-voice-button::before {
+            inset: 4px;
+            border: 1px solid rgba(255,255,255,.14);
+            border-block-start-color: rgba(255,255,255,.34);
+            background: linear-gradient(165deg,rgba(255,255,255,.09),transparent 42%);
+            z-index: -1;
+        }
+        .mc-voice-button--recording {
+            --voice-top: #d06d73;
+            --voice-mid: #bd494f;
+            --voice-bottom: #94343d;
+            --voice-edge: #84313a;
+            border-color: rgba(132,49,58,.44);
+        }
+        .mc-voice-button--busy {
+            --voice-top: #719d9e;
+            --voice-mid: #477b7e;
+            --voice-bottom: #355f64;
+            --voice-edge: #31575b;
+        }
+        .mc-voice-button svg { position: relative; z-index: 1; }
+        .mc-voice-button:focus-visible { outline: 2px solid #0f766e; outline-offset: 4px; }
+        .mc-voice-button:disabled { cursor: not-allowed; opacity: .88; }
+        .mc-voice-button--busy:disabled { cursor: wait; }
+        @media (prefers-reduced-motion: no-preference) {
+            .mc-voice-button { transition: transform 150ms ease-out, box-shadow 150ms ease-out; }
+            @media (hover: hover) {
+                .mc-voice-button:not(:disabled):hover {
+                    transform: translateY(-1px);
+                    box-shadow: inset 0 2px 3px rgba(255,255,255,.36), inset 0 -5px 8px rgba(12,61,66,.15),
+                        0 6px 0 var(--voice-edge), 0 12px 18px rgba(23,94,100,.24);
+                }
+            }
+            .mc-voice-button:not(:disabled):active {
+                transform: translateY(2px);
+                box-shadow: inset 0 1px 3px rgba(255,255,255,.22), inset 0 -3px 6px rgba(12,61,66,.15),
+                    0 2px 0 var(--voice-edge), 0 5px 12px rgba(23,94,100,.17);
+            }
+            .mc-voice-spinner { animation: mcVoiceSpin .9s linear infinite; }
+            @keyframes mcVoiceSpin { to { transform: rotate(360deg); } }
+        }
+        /* Reserve the explanation footprint even before a toast or block.
+           The partner strip remains anchored when the explanation is revealed. */
+        .mc-security-slot {
+            width: 100%;
+            max-width: 36rem;
+            min-width: 0;
+            margin: 0 auto 1.25rem;
+            box-sizing: border-box;
+        }
+        .mc-security-slot--intake,
+        html:not([data-ui-ready]) .mc-security-slot {
+            min-block-size: 2.75rem;
+            margin-block: -.75rem .25rem;
+        }
+        .mc-security-context {
+            width: 100%;
+            padding-inline: .25rem;
+            text-align: start;
+            font: 500 .82rem/1.5 'Geist', system-ui, sans-serif;
+            color: #536971;
+            overflow-wrap: anywhere;
+        }
+        @media (max-width: 640px) {
+            .mc-security-slot--intake,
+            html:not([data-ui-ready]) .mc-security-slot { min-block-size: 3.75rem; }
+        }
+        @media (max-width: 360px) {
+            .mc-security-slot--intake,
+            html:not([data-ui-ready]) .mc-security-slot { min-block-size: 5rem; }
+        }
+        .mc-security-context p { margin: 0; }
+        .mc-security-context-enter,
+        .mc-security-context-leave { transition: opacity 180ms ease, transform 180ms ease; }
+        .mc-security-context-hidden { opacity: 0; transform: translateY(4px); }
+        .mc-security-context-shown { opacity: 1; transform: translateY(0); }
+        @media (prefers-reduced-motion: reduce) {
+            .mc-security-context-enter, .mc-security-context-leave { transition: none; }
+            .mc-security-context-hidden, .mc-security-context-shown { transform: none; }
+        }
+
+        /* The shared hero may also render on a route without a preload guard. */
+        .mc-home-skeleton { display: none; }
+        @media (min-width: 768px) {
+            #ceksehat-section.mc-intake-phase .mc-initial-content,
+            html:not([data-ui-ready]) #ceksehat-section .mc-initial-content {
+                padding-top: max(7rem, min(15vh, 10rem));
+            }
+        }
+        @media (max-width: 480px) {
+            .mc-intake-tabbar { gap: .25rem; }
+            .mc-intake-tabbar button { padding-inline: .75rem; min-height: 44px; }
+            .mc-intake-search-input { padding-inline: .65rem; min-width: 0; }
+            .mc-intake-search-button { padding-inline: 1rem; }
         }
 
         @keyframes mcIndeterminate {
@@ -35,7 +225,7 @@
     </style>
 
     <section class="relative min-h-screen flex justify-center overflow-x-clip bg-slate-50"
-        :class="phase === 'emergency' ? 'items-start' : 'items-center'"
+        :class="phase === 'emergency' ? 'items-start' : (phase === 'intake' ? 'items-start mc-intake-phase' : 'items-center')"
         id="ceksehat-section" x-data="socialGrid()" @mousemove="handleMouseMove" x-ref="container">
 
         {{-- Infinite Grid Layer 1 --}}
@@ -126,36 +316,52 @@
             {{-- ══════════════ INTAKE: first prompt (text / voice / search) ══════════════ --}}
             <div id="mc-intake-shell" x-show="phase === 'intake' && !screening" x-transition:enter="transition ease-out duration-300"
                 x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
-                class="w-full max-w-2xl mx-auto flex flex-col items-center mt-2 mb-6 relative z-20">
+                class="w-full mx-auto flex flex-col items-center mt-2 mb-6 relative z-20">
 
-                {{-- Only visible while the home intake initializes. Decorative, never a fake form. --}}
+                {{-- Static mode-matched loading silhouettes; no controls or patient content. --}}
                 <div class="mc-home-skeleton" role="status" aria-live="polite">
                     <span class="sr-only" data-i18n="loading_navigating">Loading…</span>
-                    <div class="mc-home-skeleton-tabs" aria-hidden="true"><span></span><span></span><span></span></div>
-                    <div class="mc-home-skeleton-card" aria-hidden="true">
-                        <div class="mc-home-skeleton-row"><span></span><span></span><span></span></div>
-                        <div class="mc-home-skeleton-lines"><span></span><span></span></div>
-                        <div class="mc-home-skeleton-end"></div>
+                    <div class="mc-home-skeleton-tabs" aria-hidden="true">
+                        @foreach(['text'=>'hero_tab_type','voice'=>'hero_tab_voice','search'=>'hero_tab_search'] as $mode=>$label)
+                            <span class="mc-home-skeleton-tab" data-mode="{{ $mode }}">
+                                <span class="mc-home-skeleton-tab-icon"></span>
+                                <span class="mc-home-skeleton-tab-label" data-i18n="{{ $label }}">{{ app(\App\Services\UiTranslationService::class)->get($label) }}</span>
+                            </span>
+                        @endforeach
+                    </div>
+                    <div class="mc-home-skeleton-stage" aria-hidden="true">
+                        <div class="mc-home-skeleton-panel mc-home-skeleton-text" data-mode="text">
+                            <div class="mc-home-skeleton-row"><span></span><span></span><span></span><span></span></div>
+                            <div class="mc-home-skeleton-lines"><span></span><span></span><span></span></div>
+                            <div class="mc-home-skeleton-footer"><span></span><span class="mc-home-skeleton-end"></span></div>
+                        </div>
+                        <div class="mc-home-skeleton-panel mc-home-skeleton-voice" data-mode="voice">
+                            <span class="mc-home-skeleton-mic"></span>
+                            <div class="mc-home-skeleton-voice-caption"><span></span><span></span></div>
+                        </div>
+                        <div class="mc-home-skeleton-panel mc-home-skeleton-search" data-mode="search">
+                            <div class="mc-home-skeleton-searchbar">
+                                <span class="mc-home-skeleton-search-icon"></span>
+                                <span class="mc-home-skeleton-search-label"></span>
+                                <span class="mc-home-skeleton-search-action"></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 {{-- Tabs --}}
-                <div class="inline-flex flex-wrap justify-center p-1.5 rounded-3xl md:rounded-full mb-4"
+                <div x-cloak class="mc-intake-tabbar inline-flex flex-wrap justify-center p-1.5 rounded-3xl md:rounded-full mb-4"
                     style="background: rgba(255,255,255,0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 4px 20px rgba(62,174,177,0.12), 0 1px 0 rgba(255,255,255,0.9) inset;">
-                    <button @click="activeTab = 'text'"
-                        :class="activeTab === 'text' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
-                        :style="activeTab === 'text' ? 'background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 12px rgba(13,148,136,0.4);' : ''"
-                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 mc-initial-selected">
+                    <button type="button" @click="selectInputMode('text')" :aria-pressed="(activeTab === 'text').toString()"
+                        class="px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                         </svg>
                         <span data-i18n="hero_tab_type">Type</span>
                     </button>
-                    <button @click="activeTab = 'voice'"
-                        :class="activeTab === 'voice' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
-                        :style="activeTab === 'voice' ? 'background: linear-gradient(135deg,#3EAEB1,#2d8a8d); box-shadow: 0 4px 12px rgba(62,174,177,0.4);' : ''"
-                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 mc-initial-inactive">
+                    <button type="button" @click="selectInputMode('voice')" :aria-pressed="(activeTab === 'voice').toString()"
+                        class="px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
@@ -164,10 +370,8 @@
                         </svg>
                         <span data-i18n="hero_tab_voice">Voice</span>
                     </button>
-                    <button @click="activeTab = 'search'"
-                        :class="activeTab === 'search' ? 'text-white shadow-lg' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'"
-                        :style="activeTab === 'search' ? 'background: linear-gradient(135deg,#3EAEB1,#61BACA); box-shadow: 0 4px 12px rgba(62,174,177,0.4);' : ''"
-                        class="px-5 py-2 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 mc-initial-inactive">
+                    <button type="button" @click="selectInputMode('search')" :aria-pressed="(activeTab === 'search').toString()"
+                        class="px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -177,25 +381,18 @@
                 </div>
 
                 {{-- Input Area --}}
-                <div class="relative w-full min-h-[14rem] flex justify-center">
+                <div class="mc-intake-stage relative">
 
                     {{-- 1. Voice --}}
-                    <div x-show="activeTab === 'voice'" x-cloak x-transition:enter="transition ease-out duration-300 delay-100"
-                        x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
-                        x-transition:leave="transition ease-in duration-200"
-                        x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
-                        class="absolute inset-0 flex flex-col items-center justify-start">
+                    <div x-show="activeTab === 'voice'" x-cloak
+                        class="mc-intake-tabpanel mc-intake-voice flex flex-col items-center">
 
-                        <button @click="toggleRecording()" :disabled="transcribing || screening"
-                            :class="recording ? 'bg-red-500 shadow-red-400/40 scale-110' : 'bg-primary shadow-primary/40 hover:scale-105'"
-                            class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full text-white shadow-xl transition-all duration-300 flex items-center justify-center group focus:outline-none disabled:opacity-75">
-                            <template x-if="recording">
-                                <div>
-                                    <span class="absolute inset-0 rounded-full bg-red-400/30 animate-ping"></span>
-                                    <span class="absolute -inset-3 rounded-full bg-red-400/15 animate-pulse"></span>
-                                </div>
-                            </template>
-                            <svg x-show="!recording && !transcribing" class="w-10 h-10 sm:w-12 sm:h-12 drop-shadow-md"
+                        <button type="button" @click="toggleRecording()" :disabled="transcribing || screening || securityChecking || _voiceStarting || _voiceStopping"
+                            :aria-busy="(transcribing || securityChecking || _voiceStarting || _voiceStopping).toString()"
+                            :aria-label="transcribing ? intakeLabel('intake_transcribing') : ((securityChecking || _voiceStarting || _voiceStopping) ? intakeLabel('loading_submitting', 'Processing…') : (recording ? intakeLabel('voice_recording_tap_stop', 'Recording. Tap again when done.') : intakeLabel('voice_tap_to_speak', 'Tap the microphone and tell us how you feel. Review the text before sending.')))"
+                            :class="{ 'mc-voice-button--recording': recording && !(transcribing || securityChecking || _voiceStarting || _voiceStopping), 'mc-voice-button--busy': transcribing || securityChecking || _voiceStarting || _voiceStopping }"
+                            class="mc-voice-button w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center">
+                            <svg x-show="!recording && !(transcribing || securityChecking || _voiceStarting || _voiceStopping)" aria-hidden="true" class="w-10 h-10 sm:w-12 sm:h-12"
                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                     d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
@@ -204,11 +401,11 @@
                                 <line x1="12" y1="19" x2="12" y2="23" stroke-width="1.8" stroke-linecap="round" />
                                 <line x1="8" y1="23" x2="16" y2="23" stroke-width="1.8" stroke-linecap="round" />
                             </svg>
-                            <svg x-show="recording" x-cloak class="w-10 h-10 sm:w-12 sm:h-12 drop-shadow-md"
+                            <svg x-show="recording && !(transcribing || securityChecking || _voiceStarting || _voiceStopping)" x-cloak aria-hidden="true" class="w-10 h-10 sm:w-12 sm:h-12"
                                 fill="currentColor" viewBox="0 0 24 24">
                                 <rect x="6" y="6" width="12" height="12" rx="2" />
                             </svg>
-                            <svg x-show="transcribing" x-cloak class="w-10 h-10 sm:w-12 sm:h-12 animate-spin"
+                            <svg x-show="transcribing || securityChecking || _voiceStarting || _voiceStopping" x-cloak aria-hidden="true" class="mc-voice-spinner w-10 h-10 sm:w-12 sm:h-12"
                                 fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
                                     stroke-width="4" />
@@ -217,7 +414,7 @@
                             </svg>
                         </button>
                         <p class="text-xs text-slate-500 mt-4 font-medium"
-                            x-text="recording ? intakeLabel('voice_recording_tap_stop', 'Recording: tap to stop') : (transcribing ? intakeLabel('intake_transcribing') : intakeLabel('voice_tap_to_speak', 'Tap to speak (any language)'))">
+                            x-text="transcribing ? intakeLabel('intake_transcribing') : ((securityChecking || _voiceStarting || _voiceStopping) ? intakeLabel('loading_submitting', 'Processing…') : (recording ? intakeLabel('voice_recording_tap_stop', 'Recording. Tap again when done.') : intakeLabel('voice_tap_to_speak', 'Tap the microphone and tell us how you feel. Review the text before sending.')))">
                         </p>
 
                         <div x-show="recording" x-cloak class="mt-4 mx-auto w-full max-w-sm">
@@ -230,7 +427,7 @@
                                             data-i18n="voice_recording_badge">Recording</span>
                                     </span>
                                     <span class="text-[10px] text-slate-400"
-                                        data-i18n="voice_active_transcription">Voice transcription active</span>
+                                        data-i18n="voice_active_transcription">Speak naturally</span>
                                 </div>
                                 <canvas x-ref="waveCanvas" width="320" height="48"
                                     class="w-full h-12 rounded-lg bg-slate-50/60"></canvas>
@@ -239,14 +436,8 @@
                     </div>
 
                     {{-- 2. Text --}}
-                    <div x-show="activeTab === 'text'"
-                        x-transition:enter="transition ease-out duration-300 delay-100"
-                        x-transition:enter-start="opacity-0 translate-y-4"
-                        x-transition:enter-end="opacity-100 translate-y-0"
-                        x-transition:leave="transition ease-in duration-200"
-                        x-transition:leave-start="opacity-100 translate-y-0"
-                        x-transition:leave-end="opacity-0 translate-y-4"
-                        class="relative flex flex-col items-center px-2 sm:px-4 w-full max-w-2xl mx-auto">
+                    <div x-show="activeTab === 'text'" x-cloak
+                        class="mc-intake-tabpanel flex flex-col items-center">
 
                         {{-- Voice Transcription Review Gate Banner --}}
                         <div x-show="voiceReviewPending" x-cloak
@@ -255,12 +446,12 @@
                                 <div>
                                     <p class="text-xs font-bold text-teal-900 uppercase tracking-wider"
                                         data-i18n="voice_review_title">
-                                        Review Voice Transcript Before Screening
+                                        Review what we heard
                                     </p>
                                     <p class="text-xs text-teal-800 mt-0.5 leading-relaxed"
                                         data-i18n="voice_review_desc">
-                                        Check and edit any misheard symptoms, medicines, doses, or who the patient is
-                                        before we analyze.
+                                        Check that the symptoms, medicines, doses, and person experiencing them are correct.
+                                        Edit the text if needed before continuing.
                                     </p>
                                 </div>
                                 <button type="button" @click="rerecordVoice()"
@@ -273,8 +464,7 @@
                                 <div class="mt-2.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2">
                                     <p class="text-[11px] font-bold text-amber-900"
                                         data-i18n="voice_review_urgent_warn">
-                                        Urgent wording detected in the transcript. Please confirm that it accurately reflects
-                                        current symptoms:
+                                        Some words may indicate an emergency. Check that they reflect the symptoms happening now:
                                     </p>
                                     <p class="text-xs text-amber-800 mt-0.5 font-medium"
                                         x-text="voicePreview.red_flag_phrases.join(', ')"></p>
@@ -477,7 +667,7 @@
 
                                 <textarea x-ref="symptomTextarea" x-model="symptoms"
                                     :disabled="screening || transcribing || securityChecking" @keydown.enter="handleTextareaEnter($event)"
-                                    @input="autoResizeTextarea(); persistDraft()"
+                                    @input="clearInputFeedback(); clearGenericFeedbackOnEdit(); autoResizeTextarea(); persistDraft()"
                                     data-i18n-placeholder="hero_placeholder"
                                     placeholder="Describe your symptoms in detail... Example: I've had a dry cough and a 38°C fever since two days ago, along with a headache and fatigue."
                                     class="flex-1 bg-transparent text-slate-900 placeholder-slate-400/80 font-medium text-base px-5 py-4 rounded-3xl focus:outline-none focus:ring-0 resize-none border-none min-h-[120px] max-h-[280px] disabled:opacity-60 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-white/10 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/60 [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-white/85 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/90"
@@ -487,7 +677,7 @@
                                     <div class="ph-intake-credit flex items-center gap-2 flex-1 min-w-0 text-left">
                                         @include('partials.home-billing-status')
                                         <span class="text-xs text-slate-500" x-show="voiceReviewPending" x-cloak
-                                            x-text="intakeLabel('voice_review_hint', 'Review your transcript above, then click Confirm & Start.')"></span>
+                                            x-text="intakeLabel('voice_review_hint', 'Check the text above before continuing.')"></span>
                                     </div>
                                     <button x-show="questions.length > 0 && !voiceReviewPending" x-cloak type="button"
                                         @click="resumeQuestions()"
@@ -504,17 +694,17 @@
                                     <div data-botguard-inline x-ref="botguardInline"></div>
 
                                     <button x-show="voiceReviewPending" x-cloak type="button" @click="confirmVoiceAndStart()"
-                                        :disabled="screening || transcribing || securityChecking || !symptoms.trim()"
+                                        :disabled="screening || transcribing || securityChecking || securityCooldownSeconds > 0 || !symptoms.trim()"
                                         class="ml-auto px-5 py-2.5 rounded-full text-xs font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105 flex items-center gap-2"
                                         style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
-                                        <span data-i18n="voice_confirm_start">Confirm Transcript & Start</span>
+                                        <span data-i18n="voice_confirm_start">Confirm and continue</span>
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                                                 d="M5 12h14M12 5l7 7-7 7" />
                                         </svg>
                                     </button>
                                     <button x-show="!voiceReviewPending" @click="startScreening()"
-                                        :disabled="screening || transcribing || securityChecking || !symptoms.trim()"
+                                        :disabled="screening || transcribing || securityChecking || securityCooldownSeconds > 0 || !symptoms.trim()"
                                         aria-label="Start screening" :aria-label="intakeLabel('intake_start')"
                                         class="flex-shrink-0 ml-auto text-white font-bold h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105"
                                         style="background: linear-gradient(135deg,#0d9488,#0f766e); box-shadow: 0 4px 16px rgba(13,148,136,0.35);">
@@ -531,17 +721,11 @@
 
                     {{-- 3. Search --}}
                     <div x-show="activeTab === 'search'" x-cloak
-                        x-transition:enter="transition ease-out duration-300 delay-100"
-                        x-transition:enter-start="opacity-0 translate-y-4"
-                        x-transition:enter-end="opacity-100 translate-y-0"
-                        x-transition:leave="transition ease-in duration-200"
-                        x-transition:leave-start="opacity-100 translate-y-0"
-                        x-transition:leave-end="opacity-0 translate-y-4"
-                        class="absolute inset-x-0 top-0 flex flex-col items-center px-4 w-full max-w-lg mx-auto"
+                        class="mc-intake-tabpanel flex flex-col items-center"
                         x-data="heroSearchId()">
-                        <div class="w-full max-w-2xl rounded-full p-2 relative z-30 flex items-center gap-2"
+                        <div class="w-full rounded-full p-2 relative z-30 flex items-center gap-2"
                             style="background: rgba(255,255,255,0.82); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 4px 24px rgba(62,174,177,0.12), 0 1px 0 rgba(255,255,255,0.9) inset;">
-                            <div class="flex-1 flex items-center px-4" @keydown.escape="open=false; results=[]"
+                            <div class="mc-intake-search-input min-w-0 flex-1 flex items-center px-4" @keydown.escape="open=false; results=[]"
                                 @click.outside="open=false">
                                 <svg class="w-5 h-5 text-slate-400 mr-2 flex-shrink-0" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
@@ -557,7 +741,7 @@
                                     autocomplete="off" />
                             </div>
                             <a :href="`/search?q=${encodeURIComponent(query)}`" data-i18n="search_button"
-                                class="flex-shrink-0 text-white font-bold text-sm px-6 py-3 rounded-full transition-all flex items-center justify-center"
+                                class="mc-intake-search-button flex-shrink-0 text-white font-bold text-sm px-6 py-3 rounded-full transition-all flex items-center justify-center"
                                 style="background: linear-gradient(135deg,#3EAEB1,#2d8a8d); box-shadow: 0 4px 16px rgba(62,174,177,0.35);">Search</a>
                             <div x-show="open && results.length > 0" x-cloak
                                 class="absolute left-0 right-0 top-[110%] bg-white rounded-2xl shadow-xl border border-slate-100 overflow-y-auto max-h-72 z-50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
@@ -585,6 +769,21 @@
 
                 </div>
             </div>{{-- /intake --}}
+
+            {{-- Stable explanation slot outside the form and before the partner marquee.
+                 The content appears only after the security toast has fully dismissed. --}}
+            <div class="mc-security-slot"
+                x-show="(phase === 'intake' && !screening) || (securityContextVisible && phase !== 'emergency' && phase !== 'result')"
+                :class="phase === 'intake' && !screening ? 'mc-security-slot--intake' : ''">
+                <div x-show="securityContextVisible && phase !== 'emergency' && phase !== 'result'"
+                    x-transition:enter="mc-security-context-enter"
+                    x-transition:enter-start="mc-security-context-hidden" x-transition:enter-end="mc-security-context-shown"
+                    x-transition:leave="mc-security-context-leave"
+                    x-transition:leave-start="mc-security-context-shown" x-transition:leave-end="mc-security-context-hidden"
+                    x-cloak role="note" class="mc-security-context">
+                    <p x-text="securityContextText()"></p>
+                </div>
+            </div>
 
             @include('partials.healthcare-partnerships')
 
@@ -861,19 +1060,10 @@
 
 
 
-            {{-- Error with explicit Retry option --}}
-            <div x-show="error && phase !== 'result'" x-cloak role="alert" class="mt-4 bg-white border border-slate-200 text-slate-700 text-sm px-4 py-4 rounded-xl max-w-lg mx-auto text-left">
-                <div class="flex items-start gap-3">
-                    <svg aria-hidden="true" class="w-5 h-5 shrink-0 mt-0.5 text-teal-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="1.7" d="M12 11v5m0-8h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <div class="min-w-0 flex-1">
-                        <p class="font-semibold text-slate-800" data-i18n="fallback_title">Unable to continue</p>
-                        <p x-text="error" class="mt-1 leading-relaxed break-words"></p>
-                        <button x-show="lastRetryFn" type="button" @click="retryLastAction()"
-                            class="min-h-[44px] mt-1 rounded-lg text-teal-800 hover:underline font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700" data-i18n="fallback_retry">Try again</button>
-                    </div>
-                </div>
-            </div>
+            {{-- Explicit AI usage outcome, separate from clinical validation and network errors. --}}
+            @include('partials.ai-quota-notice', ['quotaPlacement' => 'intake'])
 
+            @include('partials.generic-feedback-notice')
 
             {{-- ══════════════ SCREENING PANEL: questions + concluding ══════════════ --}}
             <div id="screening-panel" x-show="phase === 'questions' || phase === 'concluding'" x-cloak
@@ -1744,7 +1934,7 @@
             </div>
             <p x-show="perspectiveSwitching" x-cloak aria-live="polite" class="mc-report-error"
                 x-text="reportLabel('report_perspective_switching', 'Preparing the other report view…')"></p>
-            <p x-show="reportPerspectiveError" x-cloak role="alert" class="mc-report-error" x-text="reportPerspectiveError"></p>
+            @include('partials.ai-quota-notice', ['quotaPlacement' => 'report'])
 
             <article id="medicheck-report-document" class="mc-report-paper" :class="{'mc-report-clinical': isDoctor, 'mc-facts-paper': dossierClassification === 'medi_facts'}" :aria-busy="perspectiveSwitching.toString()">
                 <header class="mc-report-heading">
@@ -1761,7 +1951,17 @@
                     </div>
                 </header>
 
-                <div x-show="result?.billing_notice" x-cloak class="my-3 p-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-900" role="status"><span x-text="result?.billing_notice"></span> <a href="{{ route('account.billing') }}" class="font-semibold underline" x-show="result?.billing_next_url" :href="result?.billing_next_url">{{ __('billing.home_upgrade') }}</a></div>
+                <section x-show="result?.billing_notice && !quotaNotice && !inputFeedback && !perspectiveSwitching" x-cloak class="mc-quota-notice" role="status">
+                    <header class="mc-quota-notice__head"><h3>{{ __('billing.outcome_denied_quota') }}</h3></header>
+                    <div class="mc-quota-notice__body">
+                        <p class="mc-quota-notice__message" x-text="result?.billing_notice"></p>
+                        @auth
+                            <a href="{{ route('account.billing') }}" class="mc-quota-notice__action">{{ __('billing.strip_cta') }}</a>
+                        @else
+                            <a href="{{ route('register') }}" class="mc-quota-notice__action">{{ __('billing.home_register') }}</a>
+                        @endauth
+                    </div>
+                </section>
                 <aside role="note" class="mc-report-notice">
                     <p x-text="dossierClassification === 'medi_facts' ? reportLabel('facts_educational_notice','AI-assisted educational information, not a diagnosis or prescription.') : reportLabel('report_document_notice', 'AI-assisted pre-consultation information, not a diagnosis, prescription, or validated medical record. Confirm the findings with a licensed healthcare professional.')"></p>
                     <p x-show="isDoctor" x-text="reportLabel('report_clinician_notice', 'Professional review is required. Verify findings, drug selection, dosing, allergies and contraindications independently before acting.')"></p>

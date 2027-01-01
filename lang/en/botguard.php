@@ -21,6 +21,11 @@ return [
     'widget_prompt' => 'Complete the security verification below.',
     'widget_unavailable' => 'Verification is unavailable. Close this message and try again.',
     'widget_expired' => 'Verification expired. Close this message and try again.',
+    'preflight_limit_title' => 'Temporary request limit',
+    'preflight_limit_wait' => 'Wait :seconds seconds before submitting again.',
+    'preflight_title' => 'Verification incomplete',
+    'preflight_summary' => 'Verification incomplete, resubmit after verification.',
+    'preflight_safety' => 'Emergency: contact local emergency services now.',
     'preflight_failed' => 'Verification was not completed. Your symptoms have not been processed. Try submitting again. In an emergency, contact local emergency services without waiting for verification.',
     'cancel' => 'Cancel',
 ];

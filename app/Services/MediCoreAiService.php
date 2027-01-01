@@ -42,16 +42,9 @@ class MediCoreAiService
      */
     public function process(string $input, string $lang = 'auto', ?string $uiLang = null, bool $allowClinical = false, ?callable $beforeFreshFacts = null): array
     {
-        $input        = trim(substr(strip_tags($input), 0, 2000));
+        $input        = trim(mb_substr(strip_tags($input), 0, 2000));
         $resolvedLang = LanguageDetector::resolve($lang, $input, $uiLang);
         $langInstr    = $this->langInstruction($resolvedLang);
-
-        if (empty($input)) {
-            $emptyMsg = $resolvedLang === 'id'
-                ? 'Input kosong. Tolong ketik gejala atau pertanyaan medis kamu.'
-                : 'Empty input. Please enter your symptoms or medical question.';
-            return $this->errorPayload($emptyMsg, $resolvedLang);
-        }
 
         // Rule-based warning signs first: instant, and works if the AI service is down.
         // Analyze patient attribution so third-party historical mentions do not false-trigger.
@@ -59,6 +52,10 @@ class MediCoreAiService
         $activeText = $analysis['active_patient_text'] !== '' ? $analysis['active_patient_text'] : $input;
         if ($alert = $this->triage->emergencyFromText($activeText, $resolvedLang)) {
             return $this->buildEmergencyPayload(['emergency_message' => $alert['meaning']], $resolvedLang, $alert);
+        }
+
+        if ($feedback = MedicalInputFeedback::obvious($input)) {
+            return MedicalInputFeedback::payload($feedback, $resolvedLang);
         }
 
         try {
@@ -74,9 +71,18 @@ class MediCoreAiService
             // Invalid/ambiguous classifier responses must not silently start clinical intake.
             $clinical = $classifyResult['requires_clinical_assessment'] ?? null;
             $education = $classifyResult['requests_general_information'] ?? null;
-            if (($classifyResult['is_emergency'] ?? null) !== false
-                || !is_bool($clinical) || !is_bool($education) || (!$clinical && !$education)) {
+            if (($classifyResult['is_emergency'] ?? null) !== false) {
                 throw new \RuntimeException('Intent classification unavailable or ambiguous.');
+            }
+            $feedback = MedicalInputFeedback::code($classifyResult);
+            if ($feedback !== null && $clinical !== true && $education !== true) {
+                return MedicalInputFeedback::payload($feedback, $resolvedLang);
+            }
+            if (!is_bool($clinical) || !is_bool($education) || $feedback !== null) {
+                throw new \RuntimeException('Intent classification unavailable or contradictory.');
+            }
+            if (!$clinical && !$education) {
+                return MedicalInputFeedback::payload(MedicalInputFeedback::CLARIFICATION, $resolvedLang);
             }
             $classification = $clinical
                 ? ($education ? 'medi_combo' : 'medi_check')
@@ -100,7 +106,7 @@ class MediCoreAiService
             }
 
             // Phase 2: Branch-specific factual knowledge processing (medi_facts & medi_combo)
-            $cacheKey = 'medicore_facts_v6_' . ($allowClinical ? 'clinical_' : 'patient_') . md5($input . '_' . $resolvedLang) . ($this->quality->isActive() ? '_q1' : '');
+            $cacheKey = 'medicore_facts_v7_' . ($allowClinical ? 'clinical_' : 'patient_') . md5($input . '_' . $resolvedLang) . ($this->quality->isActive() ? '_q1' : '');
 
             if ($classification === 'medi_facts' && Cache::has($cacheKey)) {
                 return array_replace((array)Cache::get($cacheKey),['_billing_cached'=>true]);
@@ -116,7 +122,16 @@ class MediCoreAiService
             // For medi_combo, screening questions and personalized triage conclusions are handled authoritatively
             // by /medicheck/screen and /medicheck/conclude (never generated twice here).
             $factsPayload = $this->generateFactsPayload($input, $grounded);
+            if ($feedback = MedicalInputFeedback::code($factsPayload)) {
+                return MedicalInputFeedback::payload($feedback, $resolvedLang);
+            }
+            if (!is_string($factsPayload['core_explanation'] ?? null) || trim($factsPayload['core_explanation']) === '' || ($factsPayload['success'] ?? true) === false) {
+                throw new \RuntimeException('MediFacts generated no educational answer.');
+            }
             $conclusions  = $this->generateFactsConclusions($input, $grounded, $allowClinical);
+            if ($feedback = MedicalInputFeedback::code($conclusions)) {
+                return MedicalInputFeedback::payload($feedback, $resolvedLang);
+            }
             $guard = new \App\Services\Quality\MedicationAdviceGuard();
             [$factsPayload, $withheldFacts] = $guard->apply($factsPayload, 'patient');
             [$patient, $withheldPatient] = $guard->apply(is_array($conclusions['patient_mode'] ?? null) ? $conclusions['patient_mode'] : [], 'patient');
@@ -204,6 +219,8 @@ class MediCoreAiService
               . "Return two independent JSON booleans (not strings):\n"
               . "1. requires_clinical_assessment: true when the text describes an actual current patient problem, including short symptom reports without a pronoun, or requests personalized diagnosis, treatment, dosing or assessment for a real person. Never infer an actual patient from a general question, hypothetical example, a symptom named as a topic, a denied symptom, a family-history mention, or a first-person expression of curiosity. If plausibly an active complaint with incomplete details, select clinical assessment rather than assume it is safe.\n"
               . "2. requests_general_information: true when the user explicitly wants an educational explanation, definition, mechanism, causes, general prevention, medication information or medical fact that can be answered without assessing a particular person. A request solely to explain, diagnose or treat their own current complaint is clinical, not automatically an independent factual query.\n"
+              . "First assess whether the request is about health, medicine, human biology, prevention, mental health, or an actual health concern. General education about how the human body works is in scope even without medical keywords. A recognizable medicine name or brief symptom report is valid and should not be rejected solely for length.\n"
+              . "If clearly unrelated (coding, sports results, business, travel, politics, entertainment) set input_status=out_of_scope and both booleans=false. If only greetings, filler, unclear referents or missing health context, set input_status=needs_clarification and both booleans=false. Never invent a health concern to answer these. If medical intent is identifiable, set input_status=medical.\n"
               . "Routes: clinical=false + education=true -> medi_facts (no clinical intake); clinical=true + education=false -> medi_check; both=true -> medi_combo (independent factual explanation AND clinical assessment). If neither is evident, return both false instead of inventing symptoms. Emergency overrides all.\n"
               . "Examples of medi_facts: 'Apa penyebab demam?', 'Mengapa tubuh kita berkeringat?', 'Saya ingin tahu apa itu diabetes', 'Apa gejala stroke?', 'Kenapa orang bisa sesak napas?', 'What causes chest pain?', 'Why do we blink?', 'What does insulin do?', 'Can children get asthma?', '¿Qué causa la fiebre?', '糖尿病とは何ですか？', 'ما وظيفة جهاز المناعة؟'. These are NOT reports of symptoms.\n"
               . "Examples of medi_check: 'Pusing sejak tadi pagi', 'Anak saya demam', 'My stomach hurts', 'I have a fever, what should I do?', 'Kenapa kepala saya sakit sejak kemarin?', 'Can I take this medication given my pregnancy?'. These seek assessment of an actual person, not necessarily an independent factual topic.\n"
@@ -224,7 +241,7 @@ class MediCoreAiService
             ['role' => 'user', 'content' =>
                 "User input: \"{$input}\"\n\n"
               . "Analyze intent and return JSON with EXACTLY this structure:\n"
-              . '{"classification":"medi_facts|medi_check|medi_combo",'
+              . '{"classification":"medi_facts|medi_check|medi_combo|needs_clarification|out_of_scope","input_status":"medical|needs_clarification|out_of_scope",'
               . '"requires_clinical_assessment":false,"requests_general_information":true,'
               . '"confidence_score":0.95,'
               . '"intent_reasoning":"Precise 1-sentence explanation of why this input maps to the selected classification based on ownership and intent.",'
@@ -247,6 +264,7 @@ class MediCoreAiService
                 "You are a clinical pharmacologist & medical reference editor. Answer the exact question first in clear, concise, everyday language, "
               . "then provide one to four genuinely relevant facts with short descriptive headings. Do not add unrelated points to fill a quota. "
               . "Explain essential medical terminology simply, distinguish established knowledge from uncertainty, and avoid repetition, sensationalism, or clinical claims unsupported by provided sources. "
+              . "If the question is actually unrelated to health or cannot be understood, return only {\"input_status\":\"out_of_scope\"} or {\"input_status\":\"needs_clarification\"}; do not fabricate an educational answer. "
               . "Never give a personalized diagnosis, medication choice, administration, dosage, or treatment regimen. Mention safety context only as relevant. "
               . "Do not invent citations or URLs. CRITICAL: Return ONLY valid JSON.\n{$langInstr}",
             ],
@@ -274,6 +292,7 @@ class MediCoreAiService
                 "You are MediCore AI generating clinical dual-mode reference briefs. Avoid chatty openings or filler; "
               . "present only genuinely relevant supplemental information for patients (plain, objective terms) and clinicians "
               . "(technical context when relevant). Do not repeat the core answer or invent a clinical scenario, differential, workup or regimen for a general factual question. "
+              . "If the question is actually unrelated to health or cannot be understood, return only {\"input_status\":\"out_of_scope\"} or {\"input_status\":\"needs_clarification\"}. "
               . "Leave irrelevant fields empty. Never prescribe or give individualized medication instructions. CRITICAL: Return ONLY valid JSON.\n{$langInstr}"
               . ($allowClinical ? "" : "\nReturn only patient_mode. Never include a clinician_mode or professional-only assessment."),
             ],

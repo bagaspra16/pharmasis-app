@@ -1,113 +1,113 @@
-<div x-data="medicheckHistory()" @medicheck-history-updated.window="loadHistory()" @cookie-consent-changed.window="onConsentChange($event)" x-init="loadHistory()"
-    class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full"
-    style="border-top: 1px solid rgba(62,174,177,0.12); margin-top: 3rem;"
-    x-show="history.length > 0 && (window.cookieConsentAccepted ? window.cookieConsentAccepted() : false)" x-cloak>
-
-    <div class="flex items-center justify-between mb-8 flex-wrap gap-4">
+<style>
+    .mc-history{margin-top:2.5rem;padding-block:2.25rem;border-top:1px solid #dce9e3;color:#173d32}
+    .mc-history__heading{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.4rem}
+    .mc-history__title{font:italic 400 clamp(2rem,3.6vw,2.8rem)/1.1 'Instrument Serif',Georgia,serif;letter-spacing:-.025em;margin:0}.mc-history__title span{font-style:italic}
+    .mc-history__brand{color:#0f766e;font-style:italic}
+    .mc-history__desc{font-size:.85rem;line-height:1.6;color:#526b64;margin:.5rem 0 0;max-width:42rem}
+    .mc-history__clear{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.55rem .85rem;border:1px solid #d7e4de;border-radius:9px;background:rgba(255,255,255,.76);color:#765353;font-size:.8rem;font-weight:600;cursor:pointer}
+    .mc-history__clear:hover{background:#f9efef;border-color:#dfb8b8}
+    .mc-history__clear svg,.mc-history-card__open svg{width:1rem;height:1rem;flex:none}
+    .mc-history__list{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 2.5rem)/3);gap:1.25rem;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:inline proximity;padding:.2rem .1rem .8rem;scrollbar-width:thin;scrollbar-color:rgba(100,116,122,.08) transparent}
+    .mc-history__list::-webkit-scrollbar{height:5px;background:transparent}
+    .mc-history__list::-webkit-scrollbar-track,.mc-history__list::-webkit-scrollbar-corner{background:transparent}
+    .mc-history__list::-webkit-scrollbar-thumb{background:rgba(100,116,122,.08);border-radius:999px}
+    .mc-history__list:hover,.mc-history__list:focus-within{scrollbar-color:rgba(100,116,122,.22) transparent}
+    .mc-history__list:hover::-webkit-scrollbar-thumb,.mc-history__list:focus-within::-webkit-scrollbar-thumb{background:rgba(100,116,122,.22)}
+    /* Only real consultation/history content scrollers, never the global page. */
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto){scrollbar-width:thin;scrollbar-color:rgba(100,116,122,.08) transparent}
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto)::-webkit-scrollbar{width:5px;height:5px;background:transparent}
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto)::-webkit-scrollbar-track,
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto)::-webkit-scrollbar-corner{background:transparent}
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto)::-webkit-scrollbar-thumb{background:rgba(100,116,122,.08);border-radius:999px}
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto):is(:hover,:focus-within){scrollbar-color:rgba(100,116,122,.22) transparent}
+    :is(.mc-history-card,.mc-history-card__body,.mc-history-card__copy,.mc-history-dialog,#medicheck-output-page .mc-facts-share-modal,#medicheck-output-page [role="dialog"].overflow-y-auto,#medicheck-output-page .overflow-x-auto,#medicheck-output-page .overflow-y-auto):is(:hover,:focus-within)::-webkit-scrollbar-thumb{background:rgba(100,116,122,.22)}
+    .mc-history-card{display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:13rem;padding:1.2rem 1.3rem;scroll-snap-align:start;text-align:start;color:#173d32;border:1px solid #d5e7e3;border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.93),rgba(242,250,247,.68));box-shadow:0 10px 27px rgba(28,91,80,.06),inset 0 1px 0 #ffffffbd;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
+    .mc-history-card:hover{border-color:#9dc4bb;background:#f8fdf9}
+    .mc-history-card__meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-size:.75rem;color:#526b64}
+    .mc-history-card__type{color:#286a5c;font-size:.72rem;font-weight:650;letter-spacing:.01em}
+    .mc-history-card__body{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center;gap:.75rem;padding:.8rem 0}
+    .mc-history-card__copy{min-width:0}
+    .mc-history-card__art{display:block;width:76px;height:76px;align-self:center;justify-self:end;flex:none;filter:drop-shadow(0 5px 7px rgba(13,102,93,.14));pointer-events:none}
+    .mc-history-card__title{display:block;font-size:1.05rem;font-weight:620;line-height:1.35;letter-spacing:-.015em;margin:0 0 .5rem;overflow-wrap:anywhere}
+    .mc-history-card__preview{display:block;font-size:.83rem;line-height:1.55;color:#526b64;margin:0 0 .65rem;overflow-wrap:anywhere}
+    .mc-history-card__count{display:block;font-size:.75rem;color:#526b64;line-height:1.45;margin:0}
+    .mc-history-card__open{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid #dce9e3;padding-top:.7rem;margin-top:auto;color:#276c57;font-size:.8rem;font-weight:650}
+    [dir="rtl"] .mc-history-card__open svg{transform:scaleX(-1)}
+    .mc-history__empty{border:1px solid #dce9e3;border-radius:16px;padding:1.35rem;text-align:start;background:rgba(255,255,255,.66)}
+    .mc-history__empty h3{font-size:.95rem;font-weight:630;margin:0 0 .3rem}
+    .mc-history__empty p{font-size:.82rem;line-height:1.5;color:#526b64;margin:0}
+    .mc-history__clear:focus-visible,.mc-history-card:focus-visible,.mc-history-dialog button:focus-visible{outline:2px solid #276c57;outline-offset:3px}
+    .mc-history-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,410px);height:fit-content;max-height:calc(100dvh - 28px);box-sizing:border-box;overflow:auto;padding:26px;border:1px solid #d6e2db;border-radius:16px;background:#fff;color:#173d32;box-shadow:0 18px 56px #122e2826;font:inherit;text-align:start}
+    .mc-history-dialog:not([open]){display:none}
+    .mc-history-dialog::backdrop{background:#17332c73}
+    .mc-history-dialog h3{font-size:1.14rem;line-height:1.35;font-weight:650;margin:0 0 .65rem}
+    .mc-history-dialog p{font-size:.86rem;line-height:1.55;color:#526b64;margin:0}
+    .mc-history-dialog__actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.6rem;margin-top:1.35rem}
+    .mc-history-dialog button{min-height:44px;padding:.6rem .9rem;border:1px solid #cbded2;border-radius:8px;background:#fff;color:#234b3e;cursor:pointer;font-size:.84rem;font-weight:620}
+    .mc-history-dialog button[data-history-confirm]{background:#963f44;border-color:#963f44;color:#fff}
+    .mc-history-dialog button:hover{background:#f1f7f3}
+    .mc-history-dialog button[data-history-confirm]:hover{background:#7e3338}
+    @media(max-width:900px){.mc-history__list{grid-auto-columns:calc((100% - 1.25rem)/2)}}
+    @media(max-width:600px){.mc-history{padding-block:1.8rem}.mc-history__list{grid-auto-columns:min(88%,330px);gap:.8rem}.mc-history-card{padding:1rem}.mc-history__heading{align-items:flex-start}.mc-history__clear{align-self:flex-start}}
+    @media(prefers-reduced-motion:no-preference){.mc-history-card,.mc-history__clear{transition:background-color .18s,border-color .18s}.mc-history-dialog[open]{animation:mc-history-dialog-enter 160ms ease-out}@keyframes mc-history-dialog-enter{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
+</style>
+<section x-data="medicheckHistory()" @medicheck-history-updated.window="loadHistory()" @cookie-consent-changed.window="onConsentChange($event)" x-init="loadHistory()"
+    class="mc-history max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full"
+    aria-labelledby="mc-history-title" x-show="historyConsentGranted" x-cloak>
+    <header class="mc-history__heading ph-section-heading">
         <div>
-            <div class="flex items-center gap-2 mb-2">
-                <span class="w-1 h-4 rounded-full" style="background: linear-gradient(to bottom,#3EAEB1,#61BACA);"></span>
-                <p class="text-[11px] font-semibold text-primary uppercase tracking-[0.18em]">History</p>
-            </div>
-            <h2 class="font-display text-3xl md:text-4xl text-ink-900 leading-tight tracking-tight">
-                MediCheck <span class="italic text-primary">consultation</span> history
-            </h2>
-            <p class="text-sm text-ink-400 mt-2 ml-0">Past consultations are stored locally on your device. Clear history when using a shared computer or phone.</p>
+            @php
+                $historyTitleText = app(\App\Services\UiTranslationService::class)->get('history_title', null, 'MediCore consultation history');
+                $historyTitleParts = array_pad(explode('MediCore', $historyTitleText, 2), 2, '');
+            @endphp
+            <div class="ph-section-kicker" data-i18n="history_kicker">History</div>
+            <h2 id="mc-history-title" x-ref="historyTitle" tabindex="-1" class="mc-history__title ph-section-title"><span x-text="historyTitleParts()[0]">{{ $historyTitleParts[0] }}</span><span class="mc-history__brand ph-section-accent">MediCore</span><span x-text="historyTitleParts()[1]">{{ $historyTitleParts[1] }}</span></h2>
+            <p class="mc-history__desc ph-section-deck" data-i18n="history_desc">Consultations saved on this device. Clear your history when using a shared device.</p>
         </div>
-        <button @click="showClearConfirm = true"
-            class="text-xs font-medium px-4 py-2 rounded-full transition-all"
-            style="color:#ef4444; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.15);"
-            onmouseover="this.style.background='rgba(239,68,68,0.12)'"
-            onmouseout="this.style.background='rgba(239,68,68,0.06)'">
-            Clear History
+        <button type="button" x-show="history.length > 0" x-ref="historyClear" @click="openClearDialog()" class="mc-history__clear" aria-haspopup="dialog" aria-controls="mc-history-clear-dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-10-4h4l1 4m-9 0 1 14h10l1-14M10 11v6m4-6v6"/></svg>
+            <span data-i18n="history_clear">Clear history</span>
         </button>
-    </div>
-
-    {{-- Horizontal Scrollable List --}}
-    <div class="flex overflow-x-auto pb-4 gap-4 snap-x hide-scrollbar">
+    </header>
+    {{-- Metadata only: never display verbatim health details or questionnaire answers in a public home preview. --}}
+    <div class="mc-history__list" x-show="history.length > 0">
         <template x-for="item in history" :key="item.id">
-            <div @click="restoreSession(item)"
-                class="snap-start flex-shrink-0 w-72 rounded-2xl p-4 cursor-pointer group glass-card glass-hover">
-                <div class="flex items-center justify-between mb-3 gap-2">
-                    <span class="text-[10px] font-medium px-2.5 py-1 rounded-full uppercase tracking-wider"
-                        style="background:rgba(62,174,177,0.1); color:#2d8a8d; border:1px solid rgba(62,174,177,0.15);"
-                        x-text="formatDate(item.date)"></span>
-                    <div class="flex items-center gap-1">
-                        <span class="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase"
-                            :class="(item.classification || item.result?.classification) === 'medi_facts' ? 'bg-teal-100 text-teal-800' : ((item.classification || item.result?.classification) === 'medi_combo' ? 'bg-violet-100 text-violet-800' : 'bg-sky-100 text-sky-800')"
-                            x-text="(item.classification || item.result?.classification) === 'medi_facts' ? 'MediFacts' : ((item.classification || item.result?.classification) === 'medi_combo' ? 'MediCombo' : 'MediCheck')"></span>
-                        <span class="text-slate-300 group-hover:text-primary transition-colors">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                            </svg>
-                        </span>
-                    </div>
-                </div>
-                <p class="display-italic text-sm text-ink-500 mb-3 line-clamp-2" x-text="`&ldquo;${item.preview}&rdquo;`"></p>
-                <div class="space-y-1.5">
-                    <template x-for="cond in item.conditions" :key="cond">
-                        <div class="flex items-center gap-1.5">
-                            <span class="w-1.5 h-1.5 rounded-full bg-primary/50"></span>
-                            <span class="text-xs font-medium text-ink-700 truncate tracking-tight" x-text="cond"></span>
-                        </div>
-                    </template>
-                </div>
-            </div>
+            <button type="button" @click="restoreSession(item)" class="mc-history-card">
+                <span class="mc-history-card__meta">
+                    <span class="mc-history-card__type" x-text="historyProduct(item)"></span>
+                    <time :datetime="item.date || null" x-text="formatDate(item.date)"></time>
+                </span>
+                <span class="mc-history-card__body">
+                    <span class="mc-history-card__copy">
+                        <span class="mc-history-card__title" x-text="historyLabel('history_'+historyKind(item)+'_title')"></span>
+                        <span class="mc-history-card__preview" x-text="historyLabel('history_'+historyKind(item)+'_preview')"></span>
+                        <span class="mc-history-card__count" x-show="historyAnswerCount(item)>0" x-text="historyLabel('history_answer_count').replace(':count', String(historyAnswerCount(item)))"></span>
+                    </span>
+                    <svg class="mc-history-card__art" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
+                        <use :href="'#mc-art-' + historyArtwork(item)"></use>
+                    </svg>
+                </span>
+                <span class="mc-history-card__open">
+                    <span x-text="historyLabel('history_open')">Open consultation</span>
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg>
+                </span>
+            </button>
         </template>
     </div>
-
-    {{-- Clear History Confirmation Modal --}}
-    <div x-show="showClearConfirm" x-cloak class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
-        aria-modal="true">
-        {{-- Backdrop --}}
-        <div x-show="showClearConfirm" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-200"
-            x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="showClearConfirm = false"
-            class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"></div>
-
-        {{-- Modal Content --}}
-        <div x-show="showClearConfirm" x-transition:enter="ease-out duration-300"
-            x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100" x-transition:leave="ease-in duration-200"
-            x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-            x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            class="relative w-full max-w-sm rounded-2xl overflow-hidden"
-            style="background:rgba(255,255,255,0.97); backdrop-filter:blur(32px); border:1px solid rgba(255,255,255,0.9); box-shadow:0 24px 80px rgba(220,38,38,0.15), 0 1px 0 rgba(255,255,255,0.9) inset;">
-
-            {{-- Header --}}
-            <div class="px-5 py-4 flex items-center gap-3 border-b border-slate-100">
-                <svg class="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                <h3 class="text-base font-bold text-slate-800">Clear History</h3>
-            </div>
-
-            {{-- Body --}}
-            <div class="p-5">
-                <p class="text-sm text-slate-700 mb-3">
-                    Delete all <span class="font-semibold" x-text="history.length"></span> consultation(s)?
-                </p>
-                <p class="text-xs text-slate-500">
-                    This can't be undone
-                </p>
-            </div>
-
-            {{-- Footer --}}
-            <div class="px-5 py-4 flex items-center justify-end gap-2 border-t border-slate-100">
-                <button @click="showClearConfirm = false"
-                    class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
-                    Cancel
-                </button>
-                <button @click="confirmClearHistory()"
-                    class="px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors">
-                    Delete
-                </button>
-            </div>
-        </div>
+    <div class="mc-history__empty" x-show="history.length === 0">
+        <h3 data-i18n="history_empty_title">No saved consultations</h3>
+        <p data-i18n="history_empty_desc">Your completed consultations will appear here.</p>
     </div>
-
-
-</div>
+    <dialog id="mc-history-clear-dialog" x-ref="historyClearDialog" class="mc-history-dialog" aria-labelledby="mc-history-clear-title" aria-describedby="mc-history-clear-desc"
+        @close="finishClearDialog()" @keydown.escape="if (showClearConfirm && typeof $refs.historyClearDialog.close !== 'function') { $event.preventDefault(); closeClearDialog(); }">
+        <h3 id="mc-history-clear-title" data-i18n="history_clear_title">Clear consultation history?</h3>
+        <p id="mc-history-clear-desc" data-i18n="history_clear_desc">This removes saved consultations and current consultation drafts from this device. This cannot be undone.</p>
+        <div class="mc-history-dialog__actions">
+            <button type="button" x-ref="historyClearCancel" @click="closeClearDialog()" autofocus data-i18n="history_clear_cancel">Cancel</button>
+            <button type="button" @click="confirmClearHistory()" data-history-confirm data-i18n="history_clear_confirm">Clear history</button>
+        </div>
+    </dialog>
+</section>
 
 <script>
     document.addEventListener('alpine:init', () => {
@@ -116,9 +116,60 @@
             selected: null,
             copyFeedback: '',
             showClearConfirm: false,
-
+            historyConsentGranted: false,
+            historyLocale: window.PharmasisI18n?.getLanguage?.() || 'en',
+            historyLanguageListener: null,
+            historyLabel(key) {
+                return window.PharmasisI18n?.translations?.[this.historyLocale]?.[key]
+                    || window.PharmasisI18n?.translations?.en?.[key]
+                    || window.PharmasisI18n?.t?.(key, '') || '';
+            },
+            historyTitleParts() {
+                const title = this.historyLabel('history_title') || 'MediCore consultation history';
+                const at = title.indexOf('MediCore');
+                return at === -1 ? ['', ' '+title] : [title.slice(0, at), title.slice(at + 'MediCore'.length)];
+            },
+            historyKind(item) {
+                const type = item?.classification || item?.result?.classification;
+                return type === 'medi_facts' ? 'facts' : (type === 'medi_combo' ? 'combo' : 'check');
+            },
+            historyArtwork(item) {
+                const type = item?.classification || item?.result?.classification;
+                return ({ medi_facts: 'info', medi_check: 'consult', medi_combo: 'compare' })[type] || 'sheet';
+            },
+            historyProduct(item) {
+                return { facts: 'MediFacts', check: 'MediCheck', combo: 'MediCombo' }[this.historyKind(item)];
+            },
+            historyAnswerCount(item) {
+                const answers = item?.answers;
+                return answers && typeof answers === 'object' ? Object.values(answers).filter(value => value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0)).length : 0;
+            },
+            openClearDialog() {
+                if (!this.historyConsentGranted || this.history.length === 0) return;
+                const dialog = this.$refs.historyClearDialog;
+                if (!dialog || dialog.hasAttribute('open')) return;
+                this.showClearConfirm = true;
+                if (typeof dialog.showModal === 'function') dialog.showModal();
+                else dialog.setAttribute('open', '');
+                this.$refs.historyClearCancel?.focus({ preventScroll: true });
+            },
+            closeClearDialog() {
+                const dialog = this.$refs.historyClearDialog;
+                if (dialog?.hasAttribute('open')) {
+                    if (typeof dialog.close === 'function') dialog.close();
+                    else { dialog.removeAttribute('open'); this.finishClearDialog(); }
+                } else this.finishClearDialog();
+            },
+            finishClearDialog() {
+                this.showClearConfirm = false;
+                this.$nextTick(() => {
+                    if (this.historyConsentGranted) (this.history.length ? this.$refs.historyClear : this.$refs.historyTitle)?.focus({ preventScroll: true });
+                });
+            },
             loadHistory() {
-                if (window.cookieConsentAccepted && !window.cookieConsentAccepted()) {
+                try { this.historyConsentGranted = window.cookieConsentAccepted?.() === true; }
+                catch (_) { this.historyConsentGranted = false; }
+                if (!this.historyConsentGranted) {
                     this.history = [];
                     return;
                 }
@@ -140,7 +191,9 @@
             onConsentChange(event) {
                 const status = event?.detail?.status;
                 if (status === 'denied') {
+                    this.historyConsentGranted = false;
                     this.history = [];
+                    if (this.showClearConfirm) this.closeClearDialog();
                 } else if (status === 'accepted') {
                     this.loadHistory();
                 }
@@ -153,7 +206,7 @@
                 localStorage.removeItem((window.pharmasisReportStorageKey?.('ceksehatCurrentResult') || 'ceksehatCurrentResult'));
                 sessionStorage.removeItem((window.pharmasisReportStorageKey?.('medicheckActiveDraft') || 'medicheckActiveDraft'));
                 this.history = [];
-                this.showClearConfirm = false;
+                this.closeClearDialog();
             },
 
             restoreSession(item) {
@@ -177,12 +230,12 @@
             },
 
             formatDate(isoString) {
-                if (!isoString) return '';
-                const d = new Date(isoString);
-                return d.toLocaleDateString('id-ID', {
+                const d = new Date(isoString || NaN);
+                if (Number.isNaN(d.getTime())) return this.historyLabel('history_date_unknown');
+                return new Intl.DateTimeFormat(this.historyLocale || 'en', {
                     day: 'numeric', month: 'short', year: 'numeric',
                     hour: '2-digit', minute: '2-digit'
-                });
+                }).format(d);
             },
 
             /* ── Build plain-text report from history item ── */
@@ -544,6 +597,8 @@
             },
 
             init() {
+                this.historyLanguageListener = () => { this.historyLocale = window.PharmasisI18n?.getLanguage?.() || 'en'; };
+                window.addEventListener('pharmasis:languageChanged', this.historyLanguageListener);
                 this.$watch('selected', value => {
                     if (!value) document.body.style.overflow = '';
                 });
@@ -554,6 +609,9 @@
                         document.body.style.overflow = '';
                     }
                 });
+            },
+            destroy() {
+                if (this.historyLanguageListener) window.removeEventListener('pharmasis:languageChanged', this.historyLanguageListener);
             }
         }));
     });
@@ -562,10 +620,4 @@
 <style>
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .custom-scrollbar::-webkit-scrollbar { width: 5px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: linear-gradient(to bottom, #3EAEB1, #9FD8E1);
-        border-radius: 10px;
-    }
 </style>

@@ -509,6 +509,15 @@
             }
         }
 
+        /* The full navigation needs room for the localized links and search.
+           Keep tablet widths in the already-functional compact menu. */
+        .nav-desktop-search { min-width:0; }
+        @media (max-width: 1099px) {
+            .nav-shell .nav-desktop-search,.nav-shell .nav-desktop-links { display:none!important; }
+            .nav-shell .nav-mobile-actions { display:flex!important; }
+            .nav-shell .nav-mobile-menu { display:block;max-height:calc(100dvh - 82px);overflow-y:auto;overscroll-behavior:contain; }
+            .nav-shell.is-floating .nav-bar { border-radius:1.25rem;max-width:100%; }
+        }
         /* Nav link with refined underline */
         .nav-link-modern {
             position: relative;
@@ -675,7 +684,7 @@
                 </a>
 
                 {{-- Nav Search --}}
-                <div class="flex-1 max-w-xl relative hidden md:block group"
+                <div class="nav-desktop-search flex-1 max-w-xl relative hidden md:block group"
                     @keydown.escape="open = false; query = ''; results = []">
                     <div class="relative">
                         <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-slate-400 group-focus-within:text-primary transition-colors duration-200 pointer-events-none z-10"
@@ -750,7 +759,7 @@
                 </div>
 
                 {{-- Desktop Nav Links & Language Switcher --}}
-                <div class="hidden sm:flex items-center gap-2 text-sm font-medium">
+                <div class="nav-desktop-links hidden sm:flex items-center gap-2 text-sm font-medium">
                     {{-- Language Selector Dropdown (Desktop - In Home Position) --}}
                     <div class="relative" x-data="{
                         langOpen: false,
@@ -851,7 +860,7 @@
                 </div>
 
                 {{-- Mobile: Hamburger & Lang Capsule --}}
-                <div class="sm:hidden flex items-center gap-2">
+                <div class="nav-mobile-actions sm:hidden flex items-center gap-2">
                     {{-- Mobile Language Selector --}}
                     <div class="relative" x-data="{
                         mOpen: false,
@@ -920,7 +929,7 @@
             </div>
 
             {{-- Mobile Dropdown Menu --}}
-            <div x-show="mobileOpen" x-cloak x-collapse class="sm:hidden">
+            <div x-show="mobileOpen" x-cloak x-collapse class="nav-mobile-menu sm:hidden">
                 {{-- Mobile Search --}}
                 <div class="px-1 pt-3 pb-2 relative" @keydown.escape="open = false; query = ''; results = []">
                     <div class="relative">
@@ -1176,37 +1185,85 @@
             update();
         });
 
-        /* ── Nav search Alpine ── */
-        function navSearch() {
-            return {
-                query: '',
-                results: [],
-                open: false,
-                loading: false,
-                focusedIdx: -1,
-                async fetchInstant() {
-                    if (this.query.length < 2) { this.results = []; this.open = false; return; }
-                    this.loading = true;
-                    try {
-                        const res = await fetch(`/api/v1/search/instant?q=${encodeURIComponent(this.query)}`);
-                        const data = await res.json();
-                        this.results = data.data || [];
-                        this.open = true;
-                        this.focusedIdx = -1;
-                    } catch (e) { this.results = []; }
-                    this.loading = false;
-                },
-                focusNext() { this.focusedIdx = Math.min(this.focusedIdx + 1, this.results.length - 1); },
-                focusPrev() { this.focusedIdx = Math.max(this.focusedIdx - 1, -1); },
-                selectFocused() {
-                    if (this.focusedIdx >= 0 && this.results[this.focusedIdx]) {
-                        const d = this.results[this.focusedIdx];
-                        window.location.href = d.is_fda ? `/drugs/fda/${d.slug}` : `/drugs/${d.id}`;
-                    } else if (this.query) {
-                        window.location.href = `/search?q=${encodeURIComponent(this.query)}`;
-                    }
+        /* ── Shared read-only drug lookup (hero, navigation and medication pickers) ── */
+        window.PharmasisDrugLookup = (() => {
+            let retryUntil = 0;
+            const waitSeconds = () => Math.max(0, Math.ceil((retryUntil - Date.now()) / 1000));
+            const valid = term => typeof term === 'string' && Array.from(term.trim()).length >= 2
+                && Array.from(term.trim()).length <= 120 && /[\p{L}\p{N}]/u.test(term);
+            async function request(term, signal) {
+                term = (term || '').trim();
+                if (!valid(term) || waitSeconds() > 0 || signal?.aborted) return [];
+                const res = await fetch('/api/v1/search/instant?q=' + encodeURIComponent(term), {
+                    headers: {'Accept':'application/json'}, signal,
+                });
+                if (signal?.aborted) return [];
+                if (res.status === 429) {
+                    const header = res.headers?.get('Retry-After');
+                    const value = header && (/^\d+$/.test(header.trim()) ? Number(header) * 1000 : Date.parse(header) - Date.now());
+                    if (Number.isFinite(value) && value > 0) retryUntil = Math.max(retryUntil, Date.now() + value);
+                    window.dispatchEvent(new CustomEvent('pharmasis:lookup-limited', {detail:{seconds:waitSeconds()}}));
+                    return [];
                 }
-            };
+                if (!res.ok) return [];
+                const data = await res.json();
+                return signal?.aborted ? [] : (Array.isArray(data.data) ? data.data : []);
+            }
+            function createTypeahead() {
+                return {
+                    query:'',results:[],open:false,loading:false,focusedIdx:-1,_lookupAbort:null,
+                    init() {
+                        this.$watch('query', () => this.invalidateLookup());
+                    },
+                    destroy() { this.invalidateLookup(); },
+                    invalidateLookup() {
+                        this._lookupAbort?.abort();
+                        this._lookupAbort = null;
+                        this.results = [];
+                        this.focusedIdx = -1;
+                        this.open = false;
+                        this.loading = false;
+                    },
+                    async fetchInstant() {
+                        const term = this.query.trim();
+                        this.invalidateLookup();
+                        if (!valid(term) || waitSeconds() > 0) return;
+                        this._lookupAbort = new AbortController();
+                        const signal = this._lookupAbort.signal;
+                        this.loading = true;
+                        try {
+                            const results = await request(term, signal);
+                            if (signal.aborted || this._lookupAbort?.signal !== signal || this.query.trim() !== term) return;
+                            this.results = results;
+                            this.open = results.length > 0;
+                        } catch (_) {
+                            if (!signal.aborted && this._lookupAbort?.signal === signal && this.query.trim() === term) this.results = [];
+                        } finally {
+                            if (this._lookupAbort?.signal === signal) {
+                                this._lookupAbort = null;
+                                this.loading = false;
+                            }
+                        }
+                    },
+                    fetch() { return this.fetchInstant(); },
+                    focusNext() { this.focusedIdx = Math.min(this.focusedIdx + 1, this.results.length - 1); },
+                    focusPrev() { this.focusedIdx = Math.max(this.focusedIdx - 1, -1); },
+                    selectFocused() {
+                        if (this.focusedIdx >= 0 && this.results[this.focusedIdx]) {
+                            const d = this.results[this.focusedIdx];
+                            window.location.href = d.is_fda ? '/drugs/fda/' + encodeURIComponent(d.slug) : '/drugs/' + encodeURIComponent(d.id);
+                        } else {
+                            const term = this.query.trim();
+                            if (term && Array.from(term).length <= 120) window.location.href = '/search?q=' + encodeURIComponent(term);
+                        }
+                    },
+                    go() { this.selectFocused(); },
+                };
+            }
+            return {request, createTypeahead, valid, waitSeconds};
+        })();
+        function navSearch() {
+            return window.PharmasisDrugLookup.createTypeahead();
         }
     </script>
 

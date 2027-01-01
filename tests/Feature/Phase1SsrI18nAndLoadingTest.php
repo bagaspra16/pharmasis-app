@@ -7,7 +7,7 @@ use Tests\TestCase;
 
 class Phase1SsrI18nAndLoadingTest extends TestCase
 {
-    public function test_homepage_uses_precompiled_assets_and_the_default_intake_before_hydration(): void
+    public function test_homepage_uses_precompiled_assets_and_preferred_intake_before_hydration(): void
     {
         $html = $this->get('/?lang=id')->assertOk()->getContent();
         $this->assertStringContainsString('css/pharmasis-ui.css', $html);
@@ -15,8 +15,15 @@ class Phase1SsrI18nAndLoadingTest extends TestCase
         $this->assertStringNotContainsString('cdn.tailwindcss.com', $html);
         $this->assertStringNotContainsString('cdn.jsdelivr.net/npm/alpinejs', $html);
         $this->assertMatchesRegularExpression('/x-show="activeTab === \'voice\'" x-cloak/', $html);
-        $this->assertDoesNotMatchRegularExpression('/x-show="activeTab === \'text\'" x-cloak/', $html);
-        $this->assertStringContainsString('mc-initial-selected', $html);
+        $this->assertMatchesRegularExpression('/x-show="activeTab === \'text\'" x-cloak/', $html);
+        $this->assertMatchesRegularExpression('/x-show="activeTab === \'search\'" x-cloak/', $html);
+        $this->assertStringContainsString('data-home-input-mode', $html);
+        $this->assertStringContainsString('pharmasis.preferredInputMode', $html);
+        foreach (['text','voice','search'] as $mode) {
+            $this->assertStringContainsString("selectInputMode('".$mode."')", $html);
+            $this->assertStringContainsString('mc-home-skeleton-panel mc-home-skeleton-'.$mode.'" data-mode="'.$mode.'"', $html);
+        }
+        $this->assertStringNotContainsString('mc-initial-selected', $html);
         $this->assertStringContainsString('mc-home-skeleton', $html);
         $this->assertStringContainsString('data-home-booting', $html);
         $this->assertStringContainsString('setTimeout(release, 3000)', $html);

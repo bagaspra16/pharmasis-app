@@ -27,6 +27,8 @@ return [
     'guest_trial_allowance' => 3,
     'guest_trial_enabled' => (bool) env('PHARMASIS_BILLING_GUEST_TRIAL_ENABLED', false),
     'guest_trial_retention_days' => 90,
+    // Existing guest trial quotas are unchanged. New sign-in/usage analytics require separate privacy approval.
+    'guest_analytics_enabled' => (bool) env('PHARMASIS_BILLING_GUEST_ANALYTICS_ENABLED', false),
     'default_plan_code' => 'free',
     'default_currency' => 'IDR',
     'period_days' => 30,

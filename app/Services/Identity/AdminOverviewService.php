@@ -81,6 +81,7 @@ class AdminOverviewService
             ])->values();
 
         return [
+            'guest_usage' => app(\App\Services\Billing\GuestUsageAnalytics::class)->summary(),
             'total' => (int) $roles->sum(),
             'active' => (int) ($statuses['active'] ?? 0),
             'suspended' => (int) ($statuses['suspended'] ?? 0),

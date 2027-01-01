@@ -42,21 +42,7 @@
 
     /* ══════════════ Hero drug search ══════════════ */
     function heroSearchId() {
-        return {
-            query: '', results: [], open: false, loading: false, focusedIdx: -1,
-            async fetch() {
-                if (this.query.length < 2) { this.results = []; this.open = false; return; }
-                this.loading = true;
-                try { const r = await window.fetch(`/api/v1/search/instant?q=${encodeURIComponent(this.query)}`); const d = await r.json(); this.results = d.data || []; this.open = true; this.focusedIdx = -1; } catch (e) { this.results = []; }
-                this.loading = false;
-            },
-            focusNext() { this.focusedIdx = Math.min(this.focusedIdx + 1, this.results.length - 1); },
-            focusPrev() { this.focusedIdx = Math.max(this.focusedIdx - 1, -1); },
-            go() {
-                if (this.focusedIdx >= 0 && this.results[this.focusedIdx]) { const d = this.results[this.focusedIdx]; window.location.href = d.is_fda ? `/drugs/fda/${d.slug}` : `/drugs/${d.id}`; }
-                else if (this.query) { window.location.href = `/search?q=${encodeURIComponent(this.query)}`; }
-            }
-        };
+        return window.PharmasisDrugLookup.createTypeahead();
     }
 
     /* ══════════════ Concluding steps (real lifecycle milestones) ══════════════ */
@@ -67,15 +53,61 @@
     ];
 
     /* ══════════════ Main component ══════════════ */
+    // A UI-only preference: never store a query, recording, patient data or account identifier.
+    const INPUT_MODE_KEY = 'pharmasis.preferredInputMode';
+    const isInputMode = mode => ['text', 'voice', 'search'].includes(mode);
+    function preferredInputMode() {
+        try {
+            const mode = localStorage.getItem(INPUT_MODE_KEY);
+            return isInputMode(mode) ? mode : 'text';
+        } catch (_) { return 'text'; }
+    }
+
     function mediCheckHeroId() {
         return {
             /* ── Input tabs / first prompt ── */
-            activeTab: 'text',
+            activeTab: preferredInputMode(),
+            selectInputMode(mode) {
+                if (!isInputMode(mode)) return;
+                this.activeTab = mode;
+                try { localStorage.setItem(INPUT_MODE_KEY, mode); } catch (_) { /* storage may be blocked */ }
+            },
             symptoms: '',
             firstPrompt: '',
             recording: false,
-            error: '',
-            reportPerspectiveError: '',
+            _genericError: '',
+            genericFeedbackVisible: false,
+            genericFeedbackSource: null,
+            genericFeedbackTitle: '',
+            _genericFeedbackTimer: null,
+            securitySafetyNotice: '',
+            securityBlockReason: '',
+            securityBlockKind: null,
+            securityContextVisible: false,
+            securityDisplayReason: '',
+            securityDisplaySafety: '',
+            securityDisplaySeconds: 0,
+            _securityDisplayClearTimer: null,
+            securityToastMessage: '',
+            _securityRevealTimer: null,
+            _securityNoticeGeneration: 0,
+            securityCooldownSeconds: 0,
+            _securityCooldownTimer: null,
+            get error() { return this._genericError; },
+            set error(value) {
+                this._genericError = typeof value === 'string' ? value : '';
+                this.updateGenericFeedback('intake', this._genericError);
+            },
+            quotaNotice: null,
+            inputFeedback: null,
+            inputFeedbackVisible: false,
+            _inputFeedbackTimer: null,
+            _reportPerspectiveError: '',
+            get reportPerspectiveError() { return this._reportPerspectiveError; },
+            set reportPerspectiveError(value) {
+                this._reportPerspectiveError = typeof value === 'string' ? value : '';
+                this.updateGenericFeedback('report', this._reportPerspectiveError);
+            },
             reportExportError: '',
 
             /* ── Screening flow ──
@@ -162,6 +194,7 @@
             },
             medDraft: { name: '', dose: '', status: 'current' },
             medSuggestions: [],
+            _medSuggestionAbort: null,
             allergyDraft: { name: '', reaction: '' },
             preEmergencyState: null,
             lastRetryFn: null,
@@ -535,8 +568,226 @@
                 }
                 return null;
             },
+            // One transient request notice, independent of the clinical/emergency
+            // and usage-limit states. Pausing for hover/focus keeps retry accessible.
+            pauseGenericFeedbackDismissal() {
+                if (this._genericFeedbackTimer !== null) clearTimeout(this._genericFeedbackTimer);
+                this._genericFeedbackTimer = null;
+            },
+            scheduleGenericFeedbackDismissal() {
+                this.pauseGenericFeedbackDismissal();
+                if (!this.genericFeedbackVisible) return;
+                const generation = this._securityNoticeGeneration;
+                const security = this.genericFeedbackSource === 'security';
+                this._genericFeedbackTimer = setTimeout(() => {
+                    this.genericFeedbackVisible = false;
+                    this._genericFeedbackTimer = null;
+                    if (security && generation === this._securityNoticeGeneration && this.securityBlockReason) {
+                        // Let the floating toast finish its 160ms exit before revealing inline context.
+                        this._securityRevealTimer = setTimeout(() => {
+                            this._securityRevealTimer = null;
+                            if (generation === this._securityNoticeGeneration && this.securityBlockReason && !this.genericFeedbackVisible) {
+                                this.securityDisplayReason = this.securityBlockReason;
+                                this.securityDisplaySafety = this.securitySafetyNotice;
+                                this.securityDisplaySeconds = this.securityCooldownSeconds;
+                                this.securityContextVisible = true;
+                            }
+                        }, 180);
+                    }
+                }, 5000);
+            },
+            updateGenericFeedback(source, message) {
+                if (!message) {
+                    if (this.genericFeedbackSource === source) {
+                        this.pauseGenericFeedbackDismissal();
+                        this.genericFeedbackVisible = false;
+                        this.genericFeedbackSource = null;
+                        this.genericFeedbackTitle = '';
+                    }
+                    return;
+                }
+                if (source !== 'security' && this.genericFeedbackSource === 'security') this.clearSecurityContext();
+                this.genericFeedbackSource = source;
+                this.genericFeedbackTitle = '';
+                this.genericFeedbackVisible = true;
+                this.scheduleGenericFeedbackDismissal();
+            },
+            clearGenericFeedbackOnEdit() {
+                this.clearSecurityContext();
+                this.error = '';
+                this.lastRetryFn = null;
+            },
+            syncSecurityCooldown() {
+                if (this._securityCooldownTimer !== null) clearInterval(this._securityCooldownTimer);
+                this._securityCooldownTimer = null;
+                const tick = () => {
+                    this.securityCooldownSeconds = window.PharmasisBotGuard?.cooldownSeconds?.() || 0;
+                    if (this.securityCooldownSeconds <= 0 && this.securityBlockKind === 'rate_limit') this.clearSecurityContext();
+                    else if (this.securityContextVisible) this.securityDisplaySeconds = this.securityCooldownSeconds;
+                    if (this.securityCooldownSeconds <= 0 && this._securityCooldownTimer !== null) {
+                        clearInterval(this._securityCooldownTimer);
+                        this._securityCooldownTimer = null;
+                    }
+                };
+                tick();
+                if (this.securityCooldownSeconds > 0) this._securityCooldownTimer = setInterval(tick, 1000);
+            },
+            securityContextText() {
+                // One flowing inline explanation, using the presentation snapshot
+                // so the same localized statement can fade out after logical reset.
+                const reason = this.securityDisplayReason?.trim() || '';
+                const wait = this.securityDisplaySeconds > 0
+                    ? this.intakeLabel('fallback_rate_limit_wait', 'Try again in :seconds s.').replace(':seconds', String(this.securityDisplaySeconds))
+                    : '';
+                const safety = this.securityDisplaySafety?.trim() || '';
+                const parts = [reason, wait, safety].filter(Boolean).map(text => text.replace(/[.!?。！？؟]+$/, ''));
+                return parts.length ? parts.join('; ') + '.' : '';
+            },
+            clearSecurityContext() {
+                this._securityNoticeGeneration++;
+                if (this._securityRevealTimer !== null) clearTimeout(this._securityRevealTimer);
+                this._securityRevealTimer = null;
+                const wasVisible = this.securityContextVisible;
+                this.securityContextVisible = false;
+                // Keep only the presentation snapshot during its exit; all functional state clears immediately.
+                if (this._securityDisplayClearTimer !== null) clearTimeout(this._securityDisplayClearTimer);
+                const clearDisplay = () => {
+                    this._securityDisplayClearTimer = null;
+                    if (!this.securityContextVisible) {
+                        this.securityDisplayReason = '';
+                        this.securityDisplaySafety = '';
+                        this.securityDisplaySeconds = 0;
+                    }
+                };
+                if (wasVisible || this.securityDisplayReason) this._securityDisplayClearTimer = setTimeout(clearDisplay, 180);
+                else clearDisplay();
+                this.securityToastMessage = '';
+                if (this.genericFeedbackSource === 'security') this.updateGenericFeedback('security', '');
+                this.securityBlockReason = '';
+                this.securitySafetyNotice = '';
+                this.securityBlockKind = null;
+            },
+            showVerificationFailure(data = {}, status = 0) {
+                const guard = window.PharmasisBotGuard;
+                this.syncSecurityCooldown();
+                const notice = guard?.notice?.();
+                const rateLimited = (status === 429 && !data.bot_challenge) || this.securityCooldownSeconds > 0 || notice?.kind === 'rate_limit';
+                if (!rateLimited && !data.bot_challenge && notice?.security === false) {
+                    this.clearSecurityContext();
+                    this.error = notice.message || this.requestError({}, 0, 'route');
+                    return;
+                }
+                this.clearSecurityContext();
+                this.clearInputFeedback();
+                this.error = '';
+                this.securityBlockKind = rateLimited ? 'rate_limit' : 'verification';
+                this.securityBlockReason = rateLimited
+                    ? (notice?.kind === 'rate_limit' ? notice.title : data.error || data.message || this.intakeLabel('fallback_rate_limit_title', 'Requests temporarily limited'))
+                    : notice?.message || data.error || data.message || guard?.fallback?.() || this.intakeLabel('fallback_security_title', 'Verification incomplete');
+                this.securitySafetyNotice = notice?.safety || this.intakeLabel('fallback_security_safety','If this is an emergency, contact local emergency services without waiting for verification.');
+                this.securityToastMessage = rateLimited && notice?.kind === 'rate_limit' ? notice.message || this.securityBlockReason : this.securityBlockReason;
+                this.updateGenericFeedback('security', this.securityToastMessage);
+                this.genericFeedbackTitle = notice?.title || this.intakeLabel('fallback_security_title','Verification incomplete');
+            },
+            captureSecuritySafety(data = {}, status = 0) {
+                if (data.bot_challenge || data.emergency || status === 429) {
+                    this.showVerificationFailure(data, status);
+                    return true;
+                }
+                return false;
+            },
             // Server request failures are displayed in the best known report/intake language.
             // Never convert a bot challenge or server rejection into an apparent clinical success.
+            // A payment-required response is a terminal outcome for the current
+            // operation. Do not present it as a validation error or offer a retry
+            // that simply repeats the same exhausted request.
+            handleQuotaDenial(data, status, stage) {
+                if (status !== 402 || !['guest_trial_exhausted', 'quota_exhausted'].includes(data?.code)) return false;
+                this.error = '';
+                this.clearInputFeedback();
+                this.reportPerspectiveError = '';
+                this.lastRetryFn = null;
+                this.stopProcessingTimer();
+                this.screening = false;
+                this.screeningStep = 0;
+                this.screeningStageText = '';
+                this.analyzing = false;
+                this.replanning = false;
+                this.transcribing = false;
+                this.perspectiveSwitching = false;
+                this.securityChecking = false;
+                if (stage === 'route') {
+                    this.phase = 'intake';
+                    this._screeningAbort = null;
+                } else if (stage === 'screen' && this.phase !== 'medicore') {
+                    this.phase = 'intake';
+                } else if (stage === 'conclude' || stage === 'replan') {
+                    this.phase = 'questions';
+                    this.persistDraft();
+                }
+                this.quotaNotice = {
+                    guest: data.code === 'guest_trial_exhausted',
+                    message: typeof data.error === 'string' ? data.error : '',
+                    required: Number.isFinite(data.required_units) ? data.required_units : null,
+                    available: Number.isFinite(data.available_units) ? data.available_units : null,
+                };
+                window.dispatchEvent(new Event('pharmasis:usage-updated'));
+                this.$nextTick(() => {
+                    const panel = document.getElementById?.(this.phase === 'result' ? 'mc-report-quota-notice' : 'mc-intake-quota-notice');
+                    panel?.focus?.({preventScroll: true});
+                    panel?.scrollIntoView?.({block: 'nearest'});
+                });
+                return true;
+            },
+            pauseInputFeedbackDismissal() {
+                if (this._inputFeedbackTimer !== null) clearTimeout(this._inputFeedbackTimer);
+                this._inputFeedbackTimer = null;
+            },
+            scheduleInputFeedbackDismissal() {
+                this.pauseInputFeedbackDismissal();
+                if (!this.inputFeedbackVisible) return;
+                this._inputFeedbackTimer = setTimeout(() => {
+                    this.inputFeedbackVisible = false;
+                    this._inputFeedbackTimer = null;
+                }, 5000);
+            },
+            clearInputFeedback() {
+                this.pauseInputFeedbackDismissal();
+                this.inputFeedbackVisible = false;
+                this.inputFeedback = null;
+            },
+            // Scope clarification is an expected, uncharged outcome; it never
+            // creates a report, retries automatically, or replaces a safety alert.
+            handleInputFeedback(data, status, stage) {
+                if (status !== 422 || !['input_clarification_required', 'input_out_of_scope'].includes(data?.code)) return false;
+                this.error = '';
+                this.clearSecurityContext();
+                this.quotaNotice = null;
+                this.reportPerspectiveError = '';
+                this.lastRetryFn = null;
+                this.stopProcessingTimer();
+                this.screening = false;
+                this.screeningStep = 0;
+                this.screeningStageText = '';
+                this.analyzing = false;
+                this.replanning = false;
+                this.perspectiveSwitching = false;
+                this.securityChecking = false;
+                if (stage === 'route') {
+                    this.phase = 'intake';
+                    this._screeningAbort = null;
+                } else if (stage === 'screen' && this.phase !== 'medicore') {
+                    this.phase = 'intake';
+                } else if (stage === 'conclude' || stage === 'replan') {
+                    this.phase = 'questions';
+                    this.persistDraft();
+                }
+                this.clearInputFeedback();
+                this.inputFeedback = {title:data.feedback_title, message:data.error, action:data.feedback_action};
+                this.inputFeedbackVisible = true;
+                this.scheduleInputFeedbackDismissal();
+                return true;
+            },
             requestError(data = {}, status = 0, stage = 'screen') {
                 const dictionary = window.PharmasisI18n?.translations || {};
                 const locale = [data?.resolved_lang, data?.lang, this.conversationLang, this.intakeLocale, window.PharmasisI18n?.getLanguage()]
@@ -545,7 +796,10 @@
                 const L = (key, fallback) => dictionary[locale]?.[key] || dictionary.en?.[key] || fallback;
                 const raw = typeof data.error === 'string' ? data.error : typeof data.message === 'string' ? data.message : '';
                 // BotGuard sends localized emergency instructions and can include an explicit challenge.
-                if ((status === 419 || status === 429 || data.bot_challenge) && raw) return raw;
+                if ((status === 419 || status === 429 || data.bot_challenge) && raw) {
+                    if (this.captureSecuritySafety(data, status)) return '';
+                    return raw;
+                }
                 if (stage === 'replan') return L('report_error_replan','Could not refresh follow-up questions. Continuing with the current list.');
                 if (status === 503 || data.error_code === 'ai_unavailable' || /AI service is temporarily unavailable/i.test(raw))
                     return L('report_error_ai_unavailable','The AI service is temporarily unavailable. Your information is preserved. Please try again shortly.');
@@ -619,8 +873,11 @@
             },
             clearReportErrors() {
                 this.error = '';
+                this.quotaNotice = null;
+                this.clearInputFeedback();
                 this.reportPerspectiveError = '';
                 this.reportExportError = '';
+                this.clearSecurityContext();
                 this.lastRetryFn = null;
             },
             get patientRelationOptions() {
@@ -650,6 +907,13 @@
             /* ── Voice ── */
             mediaRecorder: null,
             audioChunks: [],
+            _voiceStarting: false,
+            _voiceStopping: false,
+            _voiceGeneration: 0,
+            _voiceBytes: 0,
+            _voiceTooLarge: false,
+            _voiceSubmissionId: null,
+            _voiceUploadAbort: null,
 
 
 
@@ -951,7 +1215,9 @@
                         const draft = JSON.parse(draftRaw);
                         const draftAge = Date.now() - (draft.savedAtMs || 0);
                         if (draftAge < 2 * 60 * 60 * 1000 && draft.role !== 'doctor' && draft.perspective !== 'doctor' && !this.canViewClinical) {
-                            this.activeTab = draft.activeTab || 'text';
+                            // Explicit UI mode preference wins on idle intake, except an unfinished
+                            // transcript requires its existing editable review before any clinical request.
+                            this.activeTab = draft.voiceReviewPending ? 'text' : preferredInputMode();
                             this.symptoms = draft.symptoms || '';
                             this.firstPrompt = draft.firstPrompt || '';
                             this.voiceReviewPending = !!draft.voiceReviewPending;
@@ -1004,6 +1270,21 @@
                     }
                 } catch (e) { /* ignore restore errors */ }
                 this.initPlaceholder();
+
+                window.addEventListener('pharmasis:lookup-limited', (event) => {
+                    if (this.phase === 'result' || this.phase === 'emergency' || this.quotaNotice || this.screening || this.analyzing || this.transcribing || this.securityChecking) return;
+                    const seconds = Number(event.detail?.seconds) || 0;
+                    this.lastRetryFn = null;
+                    this.error = seconds > 0
+                        ? this.intakeLabel('fallback_rate_limit_wait', 'Try again in :seconds s.').replace(':seconds', String(seconds))
+                        : this.intakeLabel('report_error_prepare', 'Please try again shortly.');
+                    this.genericFeedbackTitle = this.intakeLabel('search_button', 'Search');
+                });
+                this.$watch?.('medDraft.name', () => {
+                    this._medSuggestionAbort?.abort();
+                    this._medSuggestionAbort = null;
+                    this.medSuggestions = [];
+                });
 
                 // Non-destructive history restoration from consultation history cards (no page reload)
                 window.addEventListener('medicheck-restore-result', (ev) => {
@@ -1156,8 +1437,13 @@
             },
 
             retryLastAction() {
-                if (typeof this.lastRetryFn === 'function') {
+                if (!this.quotaNotice && !this.inputFeedback && typeof this.lastRetryFn === 'function') {
+                    if ((window.PharmasisBotGuard?.cooldownSeconds?.() || 0) > 0) {
+                        this.showVerificationFailure();
+                        return;
+                    }
                     const fn = this.lastRetryFn;
+                    this.clearSecurityContext();
                     this.error = '';
                     fn();
                 }
@@ -1230,12 +1516,21 @@
 
             async searchMedSuggestions() {
                 const q = (this.medDraft.name || '').trim();
-                if (q.length < 2) { this.medSuggestions = []; return; }
+                this._medSuggestionAbort?.abort();
+                this._medSuggestionAbort = null;
+                this.medSuggestions = [];
+                const lookup = window.PharmasisDrugLookup;
+                if (!lookup?.valid(q) || lookup.waitSeconds() > 0) return;
+                this._medSuggestionAbort = new AbortController();
+                const signal = this._medSuggestionAbort.signal;
                 try {
-                    const r = await window.fetch(`/api/v1/search/instant?q=${encodeURIComponent(q)}`);
-                    const d = await r.json();
-                    this.medSuggestions = Array.isArray(d.data) ? d.data.slice(0, 6) : [];
-                } catch (e) { this.medSuggestions = []; }
+                    const data = await lookup.request(q, signal);
+                    if (!signal.aborted && this._medSuggestionAbort?.signal === signal && (this.medDraft.name || '').trim() === q) this.medSuggestions = data.slice(0, 6);
+                } catch (_) {
+                    if (!signal.aborted && this._medSuggestionAbort?.signal === signal) this.medSuggestions = [];
+                } finally {
+                    if (this._medSuggestionAbort?.signal === signal) this._medSuggestionAbort = null;
+                }
             },
 
             selectCatalogMed(drug) {
@@ -1546,7 +1841,10 @@
 
             async startScreening(submissionId = null) {
                 const prompt = (this.symptoms || '').trim();
-                if (!prompt || this.screening || this.securityChecking) return;
+                if (!prompt || this.screening || this.securityChecking || this.transcribing) return;
+                this.clearSecurityContext();
+                this.quotaNotice = null;
+                this.clearInputFeedback();
                 // Do not send any clinical form content before the risk preflight finishes.
                 if (window.PharmasisBotGuard) {
                     this.securityChecking = true;
@@ -1554,9 +1852,11 @@
                     const allowed = await window.PharmasisBotGuard.preflight(this.$refs.botguardInline);
                     this.securityChecking = false;
                     if (!allowed) {
-                        this.error = window.PharmasisBotGuard.fallback();
+                        this.showVerificationFailure();
+                        this.lastRetryFn = () => this.startScreening();
                         return;
                     }
+                    this.clearSecurityContext();
                     if ((this.symptoms || '').trim() !== prompt || this.phase !== 'intake' || this.activeTab !== 'text') return;
                 }
                 const subId = submissionId || this.newSubmissionId();
@@ -1631,7 +1931,12 @@
                     }
                     if (routeRes.status === 429 || routeRes.status === 419) {
                         const errJson = await routeRes.json().catch(() => ({}));
+                        if (routeRes.status === 429 && !errJson.bot_challenge) {
+                            window.PharmasisBotGuard?.observeRateLimit?.(routeRes);
+                            this.syncSecurityCooldown();
+                        }
                         this.error = errJson.error || errJson.message || 'Please complete verification or refresh the page and retry.';
+                        this.captureSecuritySafety(errJson, routeRes.status);
                         this.stopProcessingTimer();
                         this.screening = false;
                         this.screeningStageText = '';
@@ -1642,23 +1947,30 @@
                             await this.$nextTick();
                             const verified = await window.PharmasisBotGuard.verifyInline(errJson.bot_challenge, this.$refs.botguardInline);
                             this.securityChecking = false;
-                            this.error = verified ? (this.intakeLocale === 'id' ? 'Verifikasi berhasil. Tekan kirim kembali untuk melanjutkan.' : 'Verification successful. Submit again to continue.') : window.PharmasisBotGuard.fallback();
+                            if (verified) {
+                                this.error = this.intakeLabel('fallback_security_verified_message','Verification successful. Submit again to continue.');
+                                this.genericFeedbackTitle = this.intakeLabel('fallback_security_verified_title','Verification successful');
+                                this.clearSecurityContext();
+                            } else {
+                                this.showVerificationFailure();
+                            }
                         }
                         return;
                     }
                     const routeJson = await routeRes.json().catch(() => ({}));
                     if (signal.aborted || this._screeningAbort?.signal !== signal) return;
+                    if (this.handleQuotaDenial(routeJson, routeRes.status, 'route') || this.handleInputFeedback(routeJson, routeRes.status, 'route')) return;
                     const routeData = routeJson.data || routeJson;
                     if (routeData.resolved_lang) this.conversationLang = routeData.resolved_lang;
                     if (!routeRes.ok || routeJson.success === false || !['medi_facts', 'medi_check', 'medi_combo', 'emergency_alert'].includes(routeData.classification)) {
-                        this.error = routeRes.status===402 && routeJson.error ? routeJson.error : this.requestError(routeJson, routeRes.ok ? 503 : routeRes.status, 'route');
-                    if(routeRes.status===402)window.dispatchEvent(new Event('pharmasis:usage-updated'));
+                        this.error = this.requestError(routeJson, routeRes.ok ? 503 : routeRes.status, 'route');
                         this.stopProcessingTimer();
                         this.screening = false;
                         this.screeningStageText = '';
                         return;
                     }
                     classification = routeData.classification;
+                    this.clearSecurityContext();
                     this.mcData = routeData;
                     window.dispatchEvent(new Event('pharmasis:usage-updated'));
                     if (routeData.input_analysis) this.inputAnalysis = routeData.input_analysis;
@@ -1770,6 +2082,7 @@
                     if (res.status === 409) return;
                     const data = await res.json().catch(() => ({}));
                     if (signal.aborted || this._screeningAbort?.signal !== signal) return;
+                    if (this.handleQuotaDenial(data, res.status, 'screen') || this.handleInputFeedback(data, res.status, 'screen')) return;
                     if (data.resolved_lang) {
                         this.conversationLang = data.resolved_lang;
                     }
@@ -1846,6 +2159,8 @@
             returnFromEmergency(fromPopstate = false) {
                 const target = this.preEmergencyState;
                 this.error = '';
+                this.quotaNotice = null;
+                this.clearInputFeedback();
                 if (target && target.phase === 'questions' && this.questions.length > 0) {
                     this.phase = 'questions';
                     this.currentQ = Math.max(0, Math.min(target.currentQ || 0, this.questions.length - 1));
@@ -1942,7 +2257,7 @@
                 this.firstPrompt = '';
                 this.error = '';
                 this.lastRetryFn = null;
-                this.activeTab = 'text';
+                this.activeTab = preferredInputMode();
                 this.perspective = 'patient';
                 this.role = 'patient';
                 this.showProfilePanel = false;
@@ -2095,6 +2410,7 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (replanSignal.aborted) return false;
+                    if (this.handleQuotaDenial(data, res.status, 'replan') || this.handleInputFeedback(data, res.status, 'replan')) return false;
                     if (!res.ok || !data.success) {
                         this.error = this.requestError(data, res.status, 'replan');
                         return true;
@@ -2126,6 +2442,8 @@
             async nextQ() {
                 if (this.replanning || this.analyzing) return;
                 this.error = '';
+                this.quotaNotice = null;
+                this.clearInputFeedback();
                 // If any red-flags question in this step has selections, require confirmation first
                 if (this.selectedRedFlags().length > 0) {
                     this.confirmRedFlagEmergency();
@@ -2209,6 +2527,7 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (perspSignal.aborted) return;
+                    if (this.handleQuotaDenial(data, res.status, 'perspective') || this.handleInputFeedback(data, res.status, 'perspective')) return;
                     if (data.data?.conclusion?.triage?.category === 'emergency') {
                         this.showEmergency(data.data.conclusion.triage, 'result');
                         return;
@@ -2268,6 +2587,8 @@
 
             async runConclude(submissionId = null) {
                 if (this.analyzing) return;
+                this.quotaNotice = null;
+                this.clearInputFeedback();
                 const subId = submissionId || this.newSubmissionId();
                 const targetRole = this.canViewClinical && (this.role || this.perspective) === 'doctor' ? 'doctor' : 'patient';
                 this.role = targetRole;
@@ -2331,6 +2652,7 @@
                     if (concludeSignal.aborted || this._concludeAbort?.signal !== concludeSignal) return;
                     this.stopProcessingTimer();
 
+                    if (this.handleQuotaDenial(data, res.status, 'conclude') || this.handleInputFeedback(data, res.status, 'conclude')) return;
                     if (data.data?.conclusion?.triage?.category === 'emergency') {
                         this.showEmergency(data.data.conclusion.triage, 'questions');
                         return;
@@ -2393,42 +2715,90 @@
 
             /* ══════════════ Voice recording (feeds first prompt) ══════════════ */
             async toggleRecording() {
-                if (this.screening) return;
+                if (this.screening || this.transcribing || this.securityChecking || this._voiceStarting || this._voiceStopping) return;
                 if (this.recording) this.stopRecording(); else await this.startRecording();
             },
             async startRecording() {
+                if (this.recording || this._voiceStarting || this._voiceStopping || this.transcribing || this.screening) return;
+                this._voiceStarting = true;
+                const generation = ++this._voiceGeneration;
                 this.error = '';
+                this.clearInputFeedback();
+                let stream = null;
                 try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    // Local microphone capture only. Verification is deferred until a recording
+                    // is actually uploaded, so clicking Record does not itself invoke BotGuard.
+                    stream = await navigator.mediaDevices.getUserMedia({audio:true});
+                    if (generation !== this._voiceGeneration) {
+                        stream.getTracks().forEach(t=>t.stop());
+                        return;
+                    }
                     this.audioChunks = [];
+                    this._voiceBytes = 0;
+                    this._voiceTooLarge = false;
+                    this._voiceSubmissionId = this.newSubmissionId();
                     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
                         : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
-                    this.mediaRecorder = new MediaRecorder(stream, { mimeType });
-                    this.mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.audioChunks.push(e.data); };
-                    this.mediaRecorder.onstop = () => {
-                        stream.getTracks().forEach(t => t.stop());
+                    const recorder = new MediaRecorder(stream, {mimeType});
+                    this.mediaRecorder = recorder;
+                    recorder.ondataavailable = e => {
+                        if (generation !== this._voiceGeneration || this._voiceTooLarge || !e.data.size) return;
+                        if (this._voiceBytes + e.data.size > 20 * 1024 * 1024) {
+                            this._voiceTooLarge = true;
+                            this.stopRecording();
+                            return;
+                        }
+                        this._voiceBytes += e.data.size;
+                        this.audioChunks.push(e.data);
+                    };
+                    recorder.onstop = () => {
+                        stream.getTracks().forEach(t=>t.stop());
+                        if (generation !== this._voiceGeneration) return;
+                        this._voiceStopping = false;
+                        this.recording = false;
                         this.stopWaveform();
+                        if (this._voiceTooLarge) {
+                            this.audioChunks = [];
+                            this.error = this.intakeLabel('voice_recording_size_error','Recording is too large. Record a shorter description or type your symptoms.');
+                            return;
+                        }
                         this.transcribeAudio();
                     };
-                    this.mediaRecorder.start(200);
+                    recorder.start(200);
                     this.recording = true;
                     this.startWaveform(stream);
                 } catch (e) {
-                    this.error = 'Microphone access denied. Please allow the microphone or type your symptoms below.';
+                    stream?.getTracks().forEach(t=>t.stop());
+                    if (generation === this._voiceGeneration) this.error = this.intakeLabel('voice_microphone_denied','Microphone unavailable. Allow microphone access or type your symptoms.');
+                } finally {
+                    if (generation === this._voiceGeneration) this._voiceStarting = false;
                 }
             },
             stopRecording() {
-                if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') this.mediaRecorder.stop();
+                if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+                    this._voiceStopping = true;
+                    this.mediaRecorder.stop();
+                }
                 this.recording = false;
             },
             abortRecordingCleanly() {
+                this._voiceGeneration++;
+                this._voiceUploadAbort?.abort();
+                this._voiceUploadAbort = null;
+                this._voiceStarting = false;
+                this._voiceStopping = false;
+                this._voiceBytes = 0;
+                this._voiceTooLarge = false;
+                this._voiceSubmissionId = null;
+                this.transcribing = false;
+                this.securityChecking = false;
                 if (this.mediaRecorder) {
                     try { this.mediaRecorder.onstop = null; } catch (e) {}
                     try {
                         if (this.mediaRecorder.state !== 'inactive') this.mediaRecorder.stop();
                     } catch (e) {}
                     try {
-                        this.mediaRecorder.stream?.getTracks().forEach(t => t.stop());
+                        this.mediaRecorder.stream?.getTracks().forEach(t=>t.stop());
                     } catch (e) {}
                 }
                 this.stopWaveform();
@@ -2441,42 +2811,111 @@
                 if (mime.includes('mp4')) return 'mp4';
                 return 'webm';
             },
-            /* Voice → text via Whisper (POST /medicheck/transcribe), ALWAYS requiring user review & edit before screening. */
+            /* Voice → text via Whisper. Verify before uploading any audio, and
+               return the transcript for confirmation rather than auto-submitting it. */
             async transcribeAudio() {
-                if (this.audioChunks.length === 0) return;
+                if (this.audioChunks.length === 0 || this.transcribing || this.screening || this.securityChecking) return;
+                const generation = this._voiceGeneration;
+                this.clearSecurityContext();
+                this.quotaNotice = null;
+                this.clearInputFeedback();
                 this.transcribing = true;
                 this.error = '';
+                this.lastRetryFn = null;
+                this._voiceUploadAbort = new AbortController();
+                const signal = this._voiceUploadAbort.signal;
+                const isCurrent = () => generation === this._voiceGeneration && !signal.aborted;
                 const blob = new Blob(this.audioChunks, { type: this.mediaRecorder?.mimeType || 'audio/webm' });
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
                 try {
+                    if (!blob.size || blob.size > 20 * 1024 * 1024) {
+                        this.error = this.intakeLabel('voice_recording_size_error','Record a shorter description or type your symptoms.');
+                        return;
+                    }
+                    if (window.PharmasisBotGuard) {
+                        this.securityChecking = true;
+                        // Voice tab does not share the visible inline mount from text intake.
+                        // Use the application's accessible modal only when the preflight requests it.
+                        const allowed = await window.PharmasisBotGuard.preflight(null);
+                        if (!isCurrent()) return;
+                        this.securityChecking = false;
+                        if (!allowed) {
+                            this.showVerificationFailure();
+                            this.lastRetryFn = () => this.transcribeAudio();
+                            return;
+                        }
+                    }
+                    this.clearSecurityContext();
+                    this._voiceSubmissionId ||= this.newSubmissionId();
                     const body = new FormData();
-                    body.append('audio', blob, `recording.${this.getAudioExt()}`);
+                    body.append('audio', blob, 'recording.' + this.getAudioExt());
                     body.append('lang', 'auto');
                     const res = await fetch('/medicheck/transcribe', {
-                        method: 'POST',
-                        headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                        body
+                        method:'POST',
+                        headers:{
+                            'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content,
+                            'Accept':'application/json',
+                            'X-Idempotency-Key':'voice_' + this._voiceSubmissionId,
+                        },
+                        body, signal,
                     });
-                    const data = await res.json();
-                    if (res.ok && data.text) {
+                    const data = await res.json().catch(()=>({}));
+                    if (!isCurrent()) return;
+                    if (this.handleQuotaDenial(data, res.status, 'transcribe') || this.handleInputFeedback(data, res.status, 'transcribe')) return;
+                    if (res.status === 429 || res.status === 419) {
+                        if (res.status === 429 && !data.bot_challenge) {
+                            window.PharmasisBotGuard?.observeRateLimit?.(res);
+                            this.syncSecurityCooldown();
+                        }
+                        this.captureSecuritySafety(data, res.status);
+                        if (data.bot_challenge && window.PharmasisBotGuard) {
+                            this.securityChecking = true;
+                            const verified = await window.PharmasisBotGuard.verifyInline(data.bot_challenge, null);
+                            if (!isCurrent()) return;
+                            this.securityChecking = false;
+                            if (verified) {
+                                this.error = this.intakeLabel('fallback_security_verified_message','Verification successful. Submit again to continue.');
+                                this.genericFeedbackTitle = this.intakeLabel('fallback_security_verified_title','Verification successful');
+                                this.clearSecurityContext();
+                            } else {
+                                this.showVerificationFailure();
+                            }
+                        } else if (!this.securityBlockReason) {
+                            this.error = this.requestError(data, res.status, 'route');
+                        }
+                        // The audio is not uploaded again automatically after verification.
+                        this.lastRetryFn = () => this.transcribeAudio();
+                        return;
+                    }
+                    if (res.ok && data.success === true && data.review_required === true && typeof data.text === 'string' && data.text.trim()) {
                         this.symptoms = data.text;
                         this.voiceRawTranscript = data.text;
                         this.voicePreview = data.preview || null;
                         this.voiceReviewPending = true;
                         this.activeTab = 'text';
+                        this.audioChunks = [];
+                        this._voiceBytes = 0;
+                        this._voiceSubmissionId = null;
+                        this.clearSecurityContext();
+                        window.dispatchEvent(new Event('pharmasis:usage-updated'));
                         this.persistDraft();
                         this.$nextTick(() => {
                             this.autoResizeTextarea();
                             this.$refs.symptomTextarea?.focus();
                         });
-                        return;
                     } else {
-                        this.error = (typeof data.error === 'string' ? data.error : 'Failed to transcribe audio. Please type your symptoms instead.');
+                        this.error = typeof data.error === 'string' ? data.error : this.intakeLabel('voice_transcription_error','Unable to transcribe the recording. Please type your symptoms or try again.');
+                        this.lastRetryFn = () => this.transcribeAudio();
                     }
                 } catch (e) {
-                    this.error = 'Failed to transcribe audio. Please type your symptoms instead.';
+                    if (e.name === 'AbortError' || !isCurrent()) return;
+                    this.error = this.intakeLabel('voice_transcription_error','Unable to transcribe the recording. Please type your symptoms or try again.');
+                    this.lastRetryFn = () => this.transcribeAudio();
                 } finally {
-                    this.transcribing = false;
+                    if (isCurrent()) {
+                        this._voiceUploadAbort = null;
+                        this.transcribing = false;
+                        this.securityChecking = false;
+                    }
                 }
             },
             startWaveform(stream) {

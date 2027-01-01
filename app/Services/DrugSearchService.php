@@ -16,12 +16,13 @@ class DrugSearchService
         $q = Drug::query();
 
         $term = trim($query);
+        $literal = addcslashes($term, '\\%_');
 
         if ($term !== '') {
-            $q->where(function ($sub) use ($term) {
-                $sub->whereRaw('name ILIKE ?', ["%{$term}%"])
-                    ->orWhereRaw('generic_name ILIKE ?', ["%{$term}%"])
-                    ->orWhereRaw('drug_class ILIKE ?', ["%{$term}%"]);
+            $q->where(function ($sub) use ($literal) {
+                $sub->whereRaw('name ILIKE ?', ["%{$literal}%"])
+                    ->orWhereRaw('generic_name ILIKE ?', ["%{$literal}%"])
+                    ->orWhereRaw('drug_class ILIKE ?', ["%{$literal}%"]);
             });
 
             // Rank: exact/prefix matches first, then partial, then default alpha
@@ -33,7 +34,7 @@ class DrugSearchService
                     ELSE 3
                 END,
                 name ASC
-            ", [$term, "{$term}%", "{$term}%"]);
+            ", [$term, "{$literal}%", "{$literal}%"]);
         }
         else {
             $q->orderBy('name');
@@ -74,14 +75,15 @@ class DrugSearchService
     public function instant(string $query): array
     {
         $term = trim($query);
-        if (strlen($term) < 2)
+        $literal = addcslashes($term, '\\%_');
+        if (mb_strlen($term) < 2 || !preg_match('/[\p{L}\p{N}]/u', $term))
             return [];
 
         return Drug::select(['id', 'name', 'generic_name', 'drug_class', 'alpha_index'])
-            ->where(function ($sub) use ($term) {
-            $sub->whereRaw('name ILIKE ?', ["%{$term}%"])
-                ->orWhereRaw('generic_name ILIKE ?', ["%{$term}%"])
-                ->orWhereRaw('drug_class ILIKE ?', ["%{$term}%"]);
+            ->where(function ($sub) use ($literal) {
+            $sub->whereRaw('name ILIKE ?', ["%{$literal}%"])
+                ->orWhereRaw('generic_name ILIKE ?', ["%{$literal}%"])
+                ->orWhereRaw('drug_class ILIKE ?', ["%{$literal}%"]);
         })
             ->orderByRaw("
                 CASE
@@ -89,7 +91,7 @@ class DrugSearchService
                     WHEN name ILIKE ? THEN 1
                     ELSE 2
                 END, name ASC
-            ", [$term, "{$term}%"])
+            ", [$term, "{$literal}%"])
             ->limit(8)
             ->get()
             ->map(fn($d) => [

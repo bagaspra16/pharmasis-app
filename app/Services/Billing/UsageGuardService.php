@@ -54,6 +54,9 @@ class UsageGuardService
     {
         $mode=$this->modeForUser($user);
         $guestTrial=$user===null && app(GuestTrialService::class)->enabled();
+        if ($user === null && !$guestTrial && $mode !== 'enforced') {
+            app(GuestUsageAnalytics::class)->recordSuccessfulUnmeteredAction(request());
+        }
         if($mode==='off' && !$guestTrial)return;
         if($mode!=='enforced' && !$guestTrial){
             $this->recordUsageSafely($user,null,$featureKey,'local',null,0,$user?->isSuperAdmin()?'bypassed_admin':'shadow_recorded',$mode,null,false);
@@ -61,6 +64,17 @@ class UsageGuardService
         }
         if($user && CreditLedgerEntry::query()->where('user_id',$user->id)->where('feature_key',$featureKey)->where('operation_key',$operationKey)->where('entry_type',CreditLedgerEntry::TYPE_CONSUME)->exists())return;
         $this->execute($user,$featureKey,fn()=>['success'=>true],$operationKey,'local',null,null,$user ? $this->ledger->demoSandboxAllowed($user) : false);
+    }
+
+    /** A reservation is consumed only for a delivered, non-cached result. */
+    private function isBillableResult(mixed $result): bool
+    {
+        if ($result === null || $result === false || (is_string($result) && trim($result) === '') || $result === []) return false;
+        if (!is_array($result)) return true;
+        return ($result['cached'] ?? false) !== true
+            && ($result['cache_hit'] ?? false) !== true
+            && ($result['success'] ?? true) !== false
+            && \App\Services\MedicalInputFeedback::code($result) === null;
     }
 
     /** Fresh educational report preflight; cached responses and safety classification stay free. */
@@ -157,7 +171,7 @@ class UsageGuardService
             $hash=$trial->identity(request());$op=$trial->reserve($hash,$operationKey??$this->ledger->generateOperationKey($featureKey),$featureKey);
             try {
                 $result=$invoke();
-                $success=$result!==null && !(is_array($result)&&(($result['cached']??false)===true||($result['success']??true)===false));
+                $success=$this->isBillableResult($result);
                 $trial->finish($hash,$op,$success);
                 $this->recordUsageSafely(null,null,$featureKey,$provider,$modelId,$success?1:0,$success?'completed':'released','enforced',$tokens($result),$isSynthetic);
                 return $result;
@@ -168,6 +182,10 @@ class UsageGuardService
         if ($mode !== 'enforced' || $user === null || empty($decision['chargeable'])) {
             try {
                 $result = $invoke();
+                if ($user === null && !empty($decision['chargeable']) && !$trial->enabled()
+                    && $this->isBillableResult($result)) {
+                    app(GuestUsageAnalytics::class)->recordSuccessfulUnmeteredAction(request());
+                }
                 if ($mode !== 'off') {
                     $outcome = $user === null ? 'allowed' : 'shadow_recorded';
                     $this->recordUsageSafely(
@@ -214,7 +232,7 @@ class UsageGuardService
 
         try {
             $result = $invoke();
-            if ($result===null || (is_array($result) && (($result['cached']??false)===true || ($result['cache_hit']??false)===true || (array_key_exists('success',$result)&&$result['success']===false)))) {
+            if (!$this->isBillableResult($result)) {
                 $releaseEntry=$this->ledger->release($reservation, 'no_billable_result');
                 $this->recordUsageSafely($user,$releaseEntry?->id,$featureKey,$provider,$modelId,0,'released',$mode,$tokens($result),$isSynthetic);
                 return $result;

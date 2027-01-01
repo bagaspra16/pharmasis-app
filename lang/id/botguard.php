@@ -21,6 +21,11 @@ return [
     'widget_prompt' => 'Selesaikan verifikasi keamanan di bawah ini.',
     'widget_unavailable' => 'Verifikasi belum tersedia. Tutup pesan ini dan coba kembali.',
     'widget_expired' => 'Verifikasi kedaluwarsa. Tutup pesan ini dan coba kembali.',
+    'preflight_limit_title' => 'Batas permintaan sementara',
+    'preflight_limit_wait' => 'Tunggu :seconds detik sebelum mengirim kembali.',
+    'preflight_title' => 'Verifikasi keamanan belum selesai',
+    'preflight_summary' => 'Verifikasi belum selesai, kirim ulang setelah verifikasi.',
+    'preflight_safety' => 'Darurat: segera hubungi layanan darurat.',
     'preflight_failed' => 'Verifikasi belum selesai. Keluhan Anda belum diproses. Coba kirim kembali. Jika darurat, hubungi layanan darurat setempat dan jangan menunggu verifikasi.',
     'cancel' => 'Batal',
 ];

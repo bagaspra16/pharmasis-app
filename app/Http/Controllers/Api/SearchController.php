@@ -19,9 +19,18 @@ class SearchController extends Controller
 
     public function search(Request $request): JsonResponse
     {
-        $query = (string)$request->get('q', '');
-        $filters = $request->only(['drug_class', 'alpha', 'translated', 'order']);
-        $perPage = min((int)$request->get('per_page', 15), 50);
+        $data = $request->validate([
+            'q' => 'nullable|string|max:120',
+            'drug_class' => 'nullable|string|max:255',
+            'alpha' => 'nullable|string|max:8',
+            'translated' => 'nullable|boolean',
+            'order' => 'nullable|in:alpha,newest',
+            'page' => 'nullable|integer|min:1|max:10000',
+            'per_page' => 'nullable|integer|min:1|max:1000',
+        ]);
+        $query = trim((string) ($data['q'] ?? ''));
+        $filters = array_intersect_key($data, array_flip(['drug_class','alpha','translated','order']));
+        $perPage = min((int)($data['per_page'] ?? 15), 50);
 
         try {
             $results = $this->searchService->search($query, $filters, $perPage);
@@ -67,7 +76,12 @@ class SearchController extends Controller
 
     public function instant(Request $request): JsonResponse
     {
-        $query = (string)$request->get('q', '');
+        $data = $request->validate(['q' => 'nullable|string|max:120']);
+        $query = trim((string) ($data['q'] ?? ''));
+        // No local/remote lookup for an incomplete or punctuation-only prefix.
+        if (mb_strlen($query) < 2 || !preg_match('/[\p{L}\p{N}]/u', $query)) {
+            return response()->json(['success' => true, 'source' => 'db', 'data' => []]);
+        }
 
         try {
             $results = $this->searchService->instant($query);

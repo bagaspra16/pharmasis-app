@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'title' => 'Apakah Anda yakin ingin keluar?',
-    'description' => 'Anda dapat masuk kembali kapan saja.',
-    'cancel' => 'Batal',
+    'title' => 'Keluar dari akun?',
+    'description' => 'Sesi ini akan berakhir. Anda dapat masuk kembali kapan saja.',
+    'cancel' => 'Tetap masuk',
     'confirm' => 'Keluar',
 ];

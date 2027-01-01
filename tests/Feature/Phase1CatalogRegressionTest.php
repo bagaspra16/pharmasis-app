@@ -3,20 +3,27 @@
 namespace Tests\Feature;
 
 use App\Models\Drug;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\UsesSyntheticCatalog;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class Phase1CatalogRegressionTest extends TestCase
 {
+    use DatabaseTransactions, UsesSyntheticCatalog;
     public function test_masterdata_catalog_preserved_and_qualified(): void
     {
         $this->assertSame('masterdata.drugs', (new Drug())->getTable());
 
+        $expected = 16052;
+        if ($this->usesSyntheticCatalog()) {
+            $this->createSyntheticCatalogDrug();
+            $expected = 1;
+        }
         $count = DB::connection()->selectOne('SELECT COUNT(*) AS n FROM masterdata.drugs')->n;
-        $this->assertSame(16052, (int) $count);
-
-        $activeCount = Drug::query()->count();
-        $this->assertSame(16052, $activeCount);
+        $this->assertSame($expected, (int) $count);
+        $this->assertSame($expected, Drug::query()->count());
 
         // Verify Drug model reads masterdata.drugs even when search_path is identity,public
         $originalPath = DB::connection()->selectOne('SHOW search_path')->search_path;
@@ -32,6 +39,10 @@ class Phase1CatalogRegressionTest extends TestCase
 
     public function test_public_catalog_routes_work_without_authentication(): void
     {
+        if ($this->usesSyntheticCatalog()) {
+            Http::preventStrayRequests();
+            $this->createSyntheticCatalogDrug();
+        }
         $sample = Drug::query()->select('id')->firstOrFail();
 
         $this->get('/')->assertOk();

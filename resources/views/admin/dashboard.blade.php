@@ -1,5 +1,10 @@
 @extends('layouts.admin')
 @section('title', __('auth_ui.dashboard_title'))
+@push('head')
+<style>
+@media(min-width:768px){.admin-guest-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.admin-guest-kpis .admin-kpi{padding-inline:12px}}
+</style>
+@endpush
 @section('content')
 <div class="admin-overview-heading flex flex-wrap items-start justify-between gap-2">
     <div>
@@ -16,13 +21,19 @@
     <span>{{ __('auth_ui.dashboard_updated') }}: <time id="admin-updated" datetime="{{ $snapshot['updated_at'] }}">{{ \Illuminate\Support\Carbon::parse($snapshot['updated_at'])->format('d M Y, H:i:s T') }}</time></span>
     <span class="admin-feature-note">{{ __('auth_ui.dashboard_feature_note') }}</span>
 </div>
-<dl class="admin-kpis">
+<dl class="admin-kpis admin-guest-kpis">
     @foreach(['total'=>'dashboard_total','active'=>'dashboard_active','verified'=>'dashboard_verified','pending'=>'dashboard_pending'] as $key=>$label)
         <div class="admin-kpi {{ $key === 'pending' ? 'admin-kpi-urgent' : '' }}">
             <dt>{{ __('auth_ui.'.$label) }}</dt>
             <dd data-dashboard-number="{{ $key }}">{{ number_format($snapshot[$key]) }}</dd>
         </div>
     @endforeach
+    <div class="admin-kpi">
+        <dt><a href="{{ route('admin.users.index') }}#guest-browsers" style="color:inherit;text-decoration:underline;text-underline-offset:3px">{{ __('admin_analytics.guest_no_sign_in') }}</a></dt>
+        <dd data-guest-count="no_sign_in">{{ $snapshot['guest_usage']['available'] ? number_format($snapshot['guest_usage']['no_sign_in']) : '—' }}</dd>
+        <span style="font-size:.65rem;color:#e6f4ed">{{ __('admin_analytics.guest_scope_short') }}</span>
+        @unless($snapshot['guest_usage']['tracking_enabled'])<span style="font-size:.65rem;color:#e6f4ed">{{ __('admin_analytics.guest_tracking_disabled') }}</span>@endunless
+    </div>
 </dl>
 
 <div class="admin-analytics-grid admin-dense-grid">
@@ -208,6 +219,7 @@
     }
     function paint(data) {
         document.querySelectorAll('[data-dashboard-number]').forEach(el=>el.textContent=format(data[el.dataset.dashboardNumber]));
+        document.querySelectorAll('[data-guest-count]').forEach(el => el.textContent = data.guest_usage?.available ? format(data.guest_usage[el.dataset.guestCount]) : '—');
         document.querySelectorAll('[data-role-count]').forEach(el=>el.textContent=format(data.roles?.[el.dataset.roleCount]));
         const ring=document.getElementById('admin-role-ring'), total=Number(data.total||0);
         ring.dataset.empty=String(total===0);

@@ -16,6 +16,7 @@ return [
         'medicheck/route', 'medicheck/screen', 'medicheck/next', 'medicheck/conclude',
         'medicheck/analyze', 'medicheck/transcribe', 'api/v1/ai/*',
         'api/v1/interactions/check', 'bot/verify', 'bot/preflight',
+        'search', 'drugs/*', 'api/v1/search', 'api/v1/search/instant',
     ],
 
     /*
@@ -25,14 +26,30 @@ return [
      */
     // The hourly ai limit allows a shared kiosk or clinic tablet.
     'classes' => [
+        // Audio uploads cost more bandwidth and provider time than text.
+        'voice' => [
+            'paths' => ['medicheck/transcribe'],
+            'client' => [[6, 60], [60, 3600]],
+            'address' => [[30, 60], [300, 3600]],
+            'burst' => [3, 10],
+        ],
         'ai' => [
-            'paths'   => ['medicheck/route', 'medicheck/screen', 'medicheck/conclude', 'medicheck/analyze', 'medicheck/transcribe', 'api/v1/ai/*', 'api/v1/interactions/check'],
+            'paths'   => ['medicheck/route', 'medicheck/screen', 'medicheck/conclude', 'medicheck/analyze', 'api/v1/ai/*', 'api/v1/interactions/check'],
             'client'  => [[20, 60], [300, 3600]],
             'address' => [[100, 60], [1000, 3600]],
             'burst'   => [8, 10],
         ],
+        // Read-only medicine reference access stays available without a CAPTCHA.
+        // Enforce generous per-client/address ceilings in adaptive/enforce mode.
+        'drug_lookup' => [
+            'paths' => ['search', 'drugs/*', 'api/v1/search', 'api/v1/search/instant'],
+            'client' => [[120, 60], [1500, 3600]],
+            'address' => [[600, 60], [8000, 3600]],
+            'burst' => [40, 10],
+            'no_challenge' => true,
+        ],
         'lookup' => [
-            'paths'   => ['medicheck/next', 'medicheck/history', 'medicheck/history/*', 'facilities/search', 'facilities/geocode', 'facilities/locate', 'facilities/photos', 'api/v1/search', 'api/v1/search/*'],
+            'paths'   => ['medicheck/next', 'medicheck/history', 'medicheck/history/*', 'facilities/search', 'facilities/geocode', 'facilities/locate', 'facilities/photos'],
             'client'  => [[120, 60], [1500, 3600]],
             'address' => [[600, 60], [8000, 3600]],
             'burst'   => [40, 10],

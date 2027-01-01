@@ -128,6 +128,7 @@ class AdminVerificationController extends Controller
         return view('admin.users.index', [
             'users' => $query->paginate(6)->withQueryString(),
             'snapshot' => $snapshot,
+            'guestDirectory' => app(\App\Services\Billing\GuestUsageAnalytics::class)->anonymousDirectory(),
             'roleCounts' => $snapshot['roles'],
             'search' => $search,
             'roleFilter' => $role,

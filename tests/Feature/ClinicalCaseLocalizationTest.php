@@ -21,17 +21,24 @@ class ClinicalCaseLocalizationTest extends TestCase
             ->assertSee('data-case-field="symptom"', false)
             ->assertSee('pharmasisSelectCase(this)', false)
             ->assertSee('pharmasis:languageChanged', false)
-            ->assertSee('Pilih kasus', false)
+            ->assertSee('Jelajahi skenario gejala', false)
             ->assertDontSee('INTERNAL MOCKUP', false);
     }
 
     public function test_partnership_preview_does_not_claim_support_without_approval(): void
     {
-        config(['healthcare_partners.supporters' => [
-            ['name' => 'Unapproved Example Facility', 'publication_approved' => false],
-        ]]);
+        config([
+            'healthcare_partners.contributors' => [
+                ['name' => 'Unapproved Preview Contributor', 'role_key' => 'contributor_puskesmas', 'publication_approved' => false, 'local_preview' => true],
+            ],
+            'healthcare_partners.supporters' => [
+                ['name' => 'Unapproved Example Facility', 'publication_approved' => false],
+            ],
+        ]);
         $html = view('partials.healthcare-partnerships')->render();
-        $this->assertStringContainsString('No partners announced', $html);
+        $this->assertStringNotContainsString('Unapproved Preview Contributor', $html);
+        $this->assertStringNotContainsString('data-i18n="contributor_title"', $html);
+        $this->assertStringNotContainsString('No partners announced', $html);
         $this->assertStringNotContainsString('Unapproved Example Facility', $html);
         $this->assertStringNotContainsString('Supported by', $html);
 
@@ -44,6 +51,19 @@ class ClinicalCaseLocalizationTest extends TestCase
         $this->assertStringContainsString('Approved Example Facility', $html);
         $this->assertStringNotContainsString('Pending Example Facility', $html);
         $this->assertStringNotContainsString('No partners announced', $html);
+        config(['healthcare_partners.contributors' => [
+            ['name' => 'Approved Example Contributor', 'role_key' => 'contributor_puskesmas', 'publication_approved' => true],
+            ['name' => 'Unapproved Preview Contributor', 'role_key' => 'contributor_puskesmas', 'publication_approved' => false, 'local_preview' => true],
+        ]]);
+        $this->app->instance('env', 'production');
+        try {
+            $public = view('partials.healthcare-partnerships')->render();
+            $this->assertStringContainsString('Approved Example Contributor', $public);
+            $this->assertStringNotContainsString('Unapproved Preview Contributor', $public);
+            $this->assertStringContainsString('Approved Example Facility', $public);
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
     }
 
     public function test_all_supported_languages_have_complete_case_fields(): void

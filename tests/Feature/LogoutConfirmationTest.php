@@ -44,7 +44,7 @@ class LogoutConfirmationTest extends TestCase
                 ->assertSee('name="_token"', false)
                 ->assertSee('id="pharmasis-logout-dialog"', false)
                 ->assertSee('aria-labelledby="pharmasis-logout-title"', false)
-                ->assertSee('Apakah Anda yakin ingin keluar?')
+                ->assertSee('Keluar dari akun?')
                 ->assertSee('data-logout-cancel', false)
                 ->assertSee('data-logout-accept', false);
         }

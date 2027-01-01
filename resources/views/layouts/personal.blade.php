@@ -9,7 +9,7 @@
         ['route'=>$dash,'label'=>__('auth_ui.dashboard_overview'),'icon'=>'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
         ['route'=>'home','label'=>__('auth_ui.back_home'),'icon'=>'M3 10l9-8 9 8v10h-6v-6H9v6H3z'],
         ['route'=>'account.billing','label'=>__('billing.nav_label'),'icon'=>'M3 7h18v10H3z M3 11h18 M7 15h4'],
-        ['route'=>'account.settings','label'=>__('auth_ui.dashboard_settings'),'icon'=>'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M4 12h2m12 0h2M12 4v2m0 12v2M6 6l1.4 1.4m9.2 9.2L18 18m0-12-1.4 1.4m-9.2 9.2L6 18'],
+        ['route'=>'account.settings','label'=>__('auth_ui.dashboard_settings'),'icon'=>'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.542-.94 3.31.827 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.542-.827 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.542.94-3.31-.827-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.542.827-3.31 2.37-2.37a1.724 1.724 0 0 0 2.572-1.065Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'],
     ];
 @endphp
 <html lang="{{ $locale }}" dir="{{ $rtl?'rtl':'ltr' }}">
@@ -50,7 +50,7 @@ body{margin:0;font-family:Geist,Inter,system-ui,sans-serif;color:var(--personal-
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important}}
 </style>
 @include('partials.logout-confirmation-style')
-@stack('head')
+    @stack('head')
 </head>
 <body>
 <div class="personal-shell {{ $clinical?'is-clinician':'is-patient' }}">

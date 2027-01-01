@@ -17,7 +17,7 @@ for (const source of ['resources/intake-ui-localized.json','resources/report-ui-
 const blade = read('resources/views/partials/hero-medicheck-id-scripts.blade.php');
 const js = blade.slice(blade.indexOf('<script>') + 8, blade.lastIndexOf('</script>')).replace(/\{\{[^{}]*\}\}/g,'5');
 
-function setup(clinical = true) {
+function setup(clinical = true, fakeTimers = null, preferenceStorage = null) {
     const calls = [], clipboard = [], shares = [], pdf = [];
     const mockWindow = {
         PharmasisReportAccess: { clinical, owner: clinical ? "synthetic-admin" : "guest" },
@@ -39,14 +39,14 @@ function setup(clinical = true) {
     let response = {ok:false,json:async()=>({error:'mock failure'})};
     const storage = {getItem:()=>null,setItem(){},removeItem(){}};
     const context = vm.createContext({
-        localStorage:storage,sessionStorage:storage,
+        localStorage:preferenceStorage || storage,sessionStorage:storage,
         window:mockWindow,navigator,document:{addEventListener(){},querySelector(){return {content:'synthetic'};}},
-        setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},URL,URLSearchParams,AbortController,FormData,Event,
+        setTimeout:fakeTimers?.set || (()=>0),clearTimeout:fakeTimers?.clear || (()=>{}),setInterval:fakeTimers?.interval || (()=>0),clearInterval:fakeTimers?.clearInterval || (()=>{}),URL,URLSearchParams,AbortController,FormData,Blob,Event,
         fetch: async (url,opts) => {
             calls.push([url,opts]);
             if (url === '/facilities/search') return {ok:true,json:async()=>({success:true,results:[]})};
             if (url === '/facilities/locate') return {ok:true,json:async()=>({success:true,location:{lat:0.4,lon:10.4,accuracy_km:25}})};
-            return response;
+            return typeof response === "function" ? response(url,opts) : response;
         },
     });
     vm.runInContext(js,context);
@@ -226,7 +226,8 @@ test('Indonesian AI unavailable error is localized during real synthetic intake 
     assert.equal(model.phase,'questions');
     assert.equal(model.result,null);
     assert.equal(model.analyzing,false);
-    assert.equal(model.requestError({error:'Pesan keamanan sintetis',bot_challenge:{mock:true}},429,'screen'),'Pesan keamanan sintetis');
+    assert.equal(model.requestError({error:'Pesan keamanan sintetis',bot_challenge:{mock:true}},429,'screen'),'');
+    assert.equal(model.securityBlockReason,'Pesan keamanan sintetis');
     assert.equal(model.requestError({},0,'screen'),translations.id.report_error_network);
 });
 
@@ -626,4 +627,499 @@ test('patient cannot select, switch, restore, or export a clinician report', asy
     assert.equal(model.result.role, 'patient');
     model.result.role = 'doctor';
     assert.equal(model.reportDocument(), null);
+});
+
+
+function quotaResponse(code='quota_exhausted') {
+    return {ok:false,status:402,json:async()=>({code,error:'Synthetic exhausted allowance. Essential safety guidance remains available.',required_units:1,available_units:0})};
+}
+test('MediFacts quota denial halts loading, updates balance once, and disables generic retry', async () => {
+    for (const code of ['guest_trial_exhausted','quota_exhausted']) {
+        const {model,calls,setResponse}=setup(false);
+        model.phase='intake'; model.symptoms='Fictional educational question';
+        model.prefetchNearbyFacilities=()=>{throw new Error('No location for denied facts request');};
+        setResponse(quotaResponse(code));
+        await model.startScreening();
+        assert.equal(model.phase,'intake');
+        assert.equal(model.symptoms,'Fictional educational question');
+        assert.equal(model.screening,false);
+        assert.equal(model.screeningStageText,'');
+        assert.equal(model.screeningStep,0);
+        assert.equal(model._screeningAbort,null);
+        assert.equal(model.error,'');
+        assert.equal(model.quotaNotice.guest,code==='guest_trial_exhausted');
+        assert.equal(model.quotaNotice.available,0);
+        assert.equal(model.lastRetryFn,null);
+        model.retryLastAction();
+        assert.equal(calls.filter(([url])=>url==='/medicheck/route').length,1);
+        assert.equal(calls.filter(([type])=>type==='pharmasis:usage-updated').length,1);
+        assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
+        // A new explicitly requested operation can still reach the backend for
+        // cached facts or payment-independent emergency guidance.
+        setResponse({ok:true,status:200,json:async()=>({success:true,data:{classification:'medi_facts',resolved_lang:'en',medical_facts_payload:{core_explanation:'Fictional cached answer'}}})});
+        await model.startScreening();
+        assert.equal(model.quotaNotice,null);
+        assert.equal(model.phase,'result');
+    }
+});
+test('MediCheck and MediCombo screen denial retain editable input without a generic error or repeated loader',async()=>{
+    for(const classification of ['medi_check','medi_combo']) {
+        const {model,calls,setResponse}=setup();
+        model.phase='intake';model.symptoms='Fictional assessment';
+        model.prefetchNearbyFacilities=()=>{};
+        setResponse(url=>url==='/medicheck/route' ? {ok:true,status:200,json:async()=>({success:true,data:{classification,medical_facts_payload:{core_explanation:'Fictional brief'}}})}:quotaResponse());
+        await model.startScreening();
+        assert.equal(model.phase,classification==='medi_combo'?'medicore':'intake');
+        assert.equal(model.screening,false);
+        assert.equal(model.lastRetryFn,null);
+        assert.equal(model.error,'');
+        assert.equal(model.quotaNotice.available,0);
+        model.retryLastAction();
+        assert.equal(calls.filter(([url])=>url==='/medicheck/screen').length,1);
+        if(classification==='medi_combo') assert.equal(model.factsData.medical_facts_payload.core_explanation,'Fictional brief');
+    }
+});
+test('quota denied during MediCheck conclusion restores questions and preserves answers', async () => {
+    const {model,calls,setResponse}=setup();
+    model.phase='questions';
+    model.questions=[{id:'test'}];model.answers={test:{chips:['fictional'],text:'keep draft'}};
+    model.prefetchNearbyFacilities=()=>{};
+    setResponse(quotaResponse());
+    await model.runConclude();
+    assert.equal(model.phase,'questions');
+    assert.equal(model.analyzing,false);
+    assert.equal(model.replanning,false);
+    assert.equal(model.error,'');
+    assert.equal(model.answers.test.text,'keep draft');
+    assert.equal(model.lastRetryFn,null);
+    assert.equal(model.quotaNotice.available,0);
+    model.retryLastAction();
+    assert.equal(calls.filter(([url])=>url==='/medicheck/conclude').length,1);
+});
+test('a quota denial for a new report perspective leaves the existing report intact',async()=>{
+    const {model,setResponse}=setup();
+    const previous=model.result;
+    setResponse(quotaResponse());
+    await model.switchPerspective('doctor');
+    assert.equal(model.phase,'result');
+    assert.equal(model.result,previous);
+    assert.equal(model.perspectiveSwitching,false);
+    assert.equal(model.reportPerspectiveError,'');
+    assert.equal(model.quotaNotice.available,0);
+});
+test('quota is not inferred from generic rate-limit or validation responses',async()=>{
+    const {model,setResponse}=setup();
+    model.phase='intake';model.symptoms='Fictional input';
+    setResponse({ok:false,status:422,json:async()=>({code:'quota_exhausted',error:'Malformed synthetic request'})});
+    await model.startScreening();
+    assert.equal(model.quotaNotice,null);
+    assert.ok(model.error);
+});
+test('quota display has separate intake and report placements and cannot render along with loading',()=>{
+    const view=read('resources/views/partials/hero-medicheck-id.blade.php');
+    const notice=read('resources/views/partials/ai-quota-notice.blade.php');
+    assert.match(view,/ai-quota-notice', \['quotaPlacement' => 'intake'\]/);
+    assert.match(view,/ai-quota-notice', \['quotaPlacement' => 'report'\]/);
+    assert.match(notice,/quotaNotice && !screening && !analyzing && !replanning && !securityChecking && !transcribing && !perspectiveSwitching/);
+    assert.match(read('resources/views/partials/generic-feedback-notice.blade.php'),/!quotaNotice && !screening/);
+    assert.match(notice,/route\('account.billing'\)/);
+    assert.match(notice,/route\('register'\)/);
+    assert.match(notice,/Instrument Serif/);
+});
+
+test('structured input feedback preserves the question, displays one free response and never retries automatically',async()=>{
+    for (const code of ['input_clarification_required','input_out_of_scope']) {
+        const {model,calls,setResponse}=setup(false);
+        model.phase='intake';model.symptoms='Synthetic question';
+        setResponse({ok:false,status:422,json:async()=>({code,error:'Add health context. No credit used.',feedback_title:'More detail needed',feedback_action:'Edit question'})});
+        await model.startScreening();
+        assert.equal(model.phase,'intake');
+        assert.equal(model.symptoms,'Synthetic question');
+        assert.equal(model.screening,false);
+        assert.equal(model.error,'');
+        assert.equal(model.quotaNotice,null);
+        assert.equal(model.inputFeedback.message,'Add health context. No credit used.');
+        assert.equal(model.inputFeedbackVisible,true);
+        assert.equal(model.securityCooldownSeconds,0);
+        assert.equal(model.securityBlockReason,'');
+        assert.equal(model.securitySafetyNotice,'');
+        assert.equal(model.lastRetryFn,null);
+        model.retryLastAction();
+        assert.equal(calls.filter(([url])=>url==='/medicheck/route').length,1);
+        assert.ok(!calls.some(([url])=>url==='/medicheck/screen'));
+        assert.ok(!calls.some(([type])=>type==='pharmasis:usage-updated'));
+        model.symptoms='Synthetic valid medical question';
+        setResponse({ok:true,status:200,json:async()=>({success:true,data:{classification:'medi_facts',resolved_lang:'en',medical_facts_payload:{core_explanation:'Fictional answer'}}})});
+        await model.startScreening();
+        assert.equal(model.inputFeedback,null);
+        assert.equal(model.phase,'result');
+        assert.equal(model.securityBlockReason,'');
+        assert.equal(model.securitySafetyNotice,'');
+        assert.equal(model.securityCooldownSeconds,0);
+        assert.equal(calls.filter(([url])=>url==='/medicheck/route').length,2);
+    }
+});
+
+
+test('input feedback animates and expires after five seconds, without clearing quota notices',async()=>{
+    const timers=new Map();let id=0;
+    const {model,setResponse}=setup(false,{set(fn,ms){let key=++id;timers.set(key,{fn,ms});return key;},clear(key){timers.delete(key);}});
+    model.phase='intake';model.symptoms='Synthetic unclear prompt';
+    const response={ok:false,status:422,json:async()=>({code:'input_clarification_required',error:'Not charged.',feedback_title:'More detail',feedback_action:'Edit'})};
+    setResponse(response);
+    await model.startScreening();
+    assert.equal(model.inputFeedbackVisible,true);
+    const expiry=model._inputFeedbackTimer;
+    assert.equal(timers.get(expiry).ms,5000);
+    await model.startScreening(); // new feedback must supersede the previous timer
+    assert.equal(timers.has(expiry),false);
+    const next=model._inputFeedbackTimer;
+    assert.notEqual(next,expiry);
+    model.pauseInputFeedbackDismissal();
+    assert.equal(timers.has(next),false);
+    model.scheduleInputFeedbackDismissal();
+    const active=model._inputFeedbackTimer;
+    timers.get(active).fn();
+    assert.equal(model.inputFeedbackVisible,false);
+    assert.equal(model.symptoms,'Synthetic unclear prompt');
+    setResponse(quotaResponse());
+    await model.startScreening();
+    assert.equal(model.inputFeedback,null);
+    assert.equal(model.inputFeedbackVisible,false);
+    assert.equal(model._inputFeedbackTimer,null);
+    assert.ok(model.quotaNotice);
+    const markup=read('resources/views/partials/generic-feedback-notice.blade.php');
+    assert.match(markup,/x-transition:enter=/);
+    assert.match(markup,/prefers-reduced-motion/);
+});
+
+test('actual failed BotGuard preflight shows a toast then persistent contextual reason without overlap',async()=>{
+    const timers=new Map();let id=0;
+    const {model,calls,mockWindow}=setup(false,{set(fn,ms){let key=++id;timers.set(key,{fn,ms});return key;},clear(key){timers.delete(key);}});
+    model.phase='intake';model.symptoms='Synthetic symptom';
+    let checks=0;
+    mockWindow.PharmasisBotGuard={
+        preflight:async()=>{checks++;return false;},
+        fallback:()=> 'Full legacy verification fallback',
+        notice:()=>({title:'Verifikasi keamanan belum selesai',message:'Keluhan belum diproses. Selesaikan verifikasi, lalu kirim kembali.',safety:'Jika darurat, hubungi layanan darurat setempat.'}),
+    };
+    await model.startScreening();
+    assert.equal(checks,1);
+    assert.equal(model.securityChecking,false);
+    assert.equal(model.screening,false);
+    assert.equal(model.symptoms,'Synthetic symptom');
+    assert.equal(model.securityBlockReason,'Keluhan belum diproses. Selesaikan verifikasi, lalu kirim kembali.');
+    assert.equal(model.error,'');
+    assert.equal(model.genericFeedbackVisible,true);
+    assert.equal(model.securityContextVisible,false);
+    assert.equal(model.securitySafetyNotice,'Jika darurat, hubungi layanan darurat setempat.');
+    assert.equal(typeof model.lastRetryFn,'function');
+    assert.equal(model.quotaNotice,null);
+    assert.equal(model.inputFeedback,null);
+    assert.ok(!calls.some(([url])=>url==='/medicheck/route'));
+    const toastTimer=model._genericFeedbackTimer;
+    assert.equal(timers.get(toastTimer).ms,5000);
+    timers.get(toastTimer).fn();
+    assert.equal(model.genericFeedbackVisible,false);
+    assert.equal(model.securityContextVisible,false);
+    assert.equal(timers.get(model._securityRevealTimer).ms,180);
+    timers.get(model._securityRevealTimer).fn();
+    assert.equal(model.securityContextVisible,true);
+    assert.equal(model.securityBlockKind,'verification');
+    assert.equal(model.securitySafetyNotice,'Jika darurat, hubungi layanan darurat setempat.');
+    assert.equal(checks,1); // Never retries verification automatically.
+    assert.ok(!calls.some(([url])=>url==='/medicheck/route'));
+    model.clearGenericFeedbackOnEdit();
+    assert.equal(model.error,'');
+    assert.equal(model.lastRetryFn,null);
+    const markup=read('resources/views/partials/generic-feedback-notice.blade.php');
+    assert.match(markup,/x-transition:enter=/);
+    assert.match(markup,/pauseGenericFeedbackDismissal/);
+    assert.match(markup,/role="status"/);
+});
+
+test('generic server error expires without resubmission, and new warning replaces prior timer',async()=>{
+    const timers=new Map();let id=0;
+    const {model,calls,setResponse}=setup(false,{set(fn,ms){let key=++id;timers.set(key,{fn,ms});return key;},clear(key){timers.delete(key);}});
+    model.phase='intake';model.symptoms='Synthetic input';
+    setResponse({ok:false,status:503,json:async()=>({error:'AI service is temporarily unavailable'})});
+    await model.startScreening();
+    assert.equal(model.genericFeedbackVisible,true);
+    assert.equal(model.screening,false);
+    assert.ok(model.error);
+    const old=model._genericFeedbackTimer;
+    await model.startScreening();
+    assert.equal(timers.has(old),false);
+    const current=model._genericFeedbackTimer;
+    assert.equal(timers.get(current).ms,5000);
+    timers.get(current).fn();
+    assert.equal(model.genericFeedbackVisible,false);
+    assert.equal(calls.filter(([url])=>url==='/medicheck/route').length,2);
+    setResponse(quotaResponse());
+    await model.startScreening();
+    assert.equal(model.genericFeedbackVisible,false);
+    assert.equal(model._genericFeedbackTimer,null);
+    assert.ok(model.quotaNotice);
+});
+
+test('retry-button visibility is a boolean even under the installed Alpine auto-evaluator',()=>{
+    const template=read('resources/views/partials/generic-feedback-notice.blade.php');
+    const match=template.match(/<button x-show="([^"]*lastRetryFn[^"]*)"/);
+    assert.ok(match);
+    let retryCalls=0;
+    const scope={genericFeedbackVisible:true,inputFeedbackVisible:false,genericFeedbackSource:'intake',lastRetryFn:()=>{retryCalls++;},securityCooldownSeconds:0};
+    const evaluator=read('node_modules/alpinejs/src/evaluator.js');
+    const installed=evaluator.slice(evaluator.indexOf('export function runIfTypeOfFunction')).replace('export function','function');
+    const run=vm.runInNewContext('const shouldAutoEvaluateFunctions=true;'+installed+';runIfTypeOfFunction;');
+    let visible=false;
+    const value=Function('scope','with(scope){return ('+match[1]+');}')(scope);
+    run(v=>{visible=v;},value,scope,[],null);
+    assert.equal(visible,true);
+    assert.equal(retryCalls,0);
+    // Demonstrates the real prior Alpine behavior: returning a bare callback executes it.
+    run(()=>{},scope.lastRetryFn,scope,[],null);
+    assert.equal(retryCalls,1);
+    scope.securityCooldownSeconds=15;
+    assert.equal(Function('scope','with(scope){return ('+match[1]+');}')(scope),false);
+});
+
+test('actual BotGuard preflight wrapper honors retry-after without automatic requests or challenge bypass',async()=>{
+    const src=read('resources/views/partials/bot-check.blade.php');
+    const script=src.slice(src.indexOf('<script>')+8,src.lastIndexOf('</script>')).replace(/const texts = \{!![^]*?!!\};/,
+      'const texts = {en:{preflight_limit_title:"Wait",preflight_limit_wait:"Wait :seconds seconds",preflight_title:"Verify",preflight_summary:"Verification incomplete",preflight_safety:"Emergency guidance",preflight_failed:"Failed"},id:{}};');
+    let now=1000,calls=0;
+    const mockWindow={fetch:async()=>{
+        calls++;
+        return calls===1 ? {ok:false,status:429,headers:{get:key=>key==='Retry-After'?'60':null},json:async()=>({error:'Too many requests'})}
+          : {ok:true,status:204};
+    }};
+    const fakeDate=class extends Date {static now(){return now;}};
+    vm.runInNewContext(script,{window:mockWindow,document:{querySelector:()=>({content:'synthetic'})},Date:fakeDate,URL,location:{origin:'http://localhost:8000',href:'http://localhost:8000/'},setTimeout,clearTimeout});
+    const guard=mockWindow.PharmasisBotGuard;
+    assert.equal(await guard.preflight(),false);
+    assert.equal(guard.cooldownSeconds(),60);
+    assert.equal(guard.notice().title,'Wait');
+    assert.match(guard.notice().message,/60/);
+    assert.equal(await guard.preflight(),false);
+    assert.equal(calls,1);
+    now+=59_000;
+    assert.equal(await guard.preflight(),false);
+    assert.equal(guard.cooldownSeconds(),1);
+    assert.equal(calls,1);
+    now+=1_000;
+    assert.equal(calls,1); // Expiry must not itself trigger a request.
+    assert.equal(await guard.preflight(),true); // Only the explicit new user submission.
+    assert.equal(calls,2);
+    assert.equal(guard.cooldownSeconds(),0);
+});
+
+test('single transient toast is teleported outside form layout and critical quota remains independent',()=>{
+    const hero=read('resources/views/partials/hero-medicheck-id.blade.php');
+    const toast=read('resources/views/partials/generic-feedback-notice.blade.php');
+    assert.equal((hero.match(/partials\.generic-feedback-notice/g)||[]).length,1);
+    assert.equal((hero.match(/partials\.input-feedback-notice/g)||[]).length,0);
+    assert.match(toast,/x-teleport="body"/);
+    assert.match(toast,/\.mc-request-feedback\{position:fixed/);
+    assert.match(toast,/inputFeedbackVisible && !!inputFeedback \|\| genericFeedbackVisible/);
+    assert.match(toast,/!quotaNotice && !screening/);
+    assert.match(toast,/phase !== 'emergency'/);
+    assert.match(toast,/prefers-reduced-motion/);
+});
+
+
+test('voice upload performs risk preflight before audio and permits explicit review after successful transcription',async()=>{
+    const {model,calls,mockWindow,setResponse}=setup(false);
+    model.phase='intake';model.activeTab='voice';model.audioChunks=[new Blob(['synthetic audio only'])];
+    let allow=false,checks=0;
+    mockWindow.PharmasisBotGuard={
+        preflight:async mount=>{checks++;assert.equal(mount,null);return allow;},
+        notice:()=>({title:'Verification incomplete',message:'Try again.',safety:'Emergency guidance'}),
+    };
+    await model.transcribeAudio();
+    assert.equal(checks,1);
+    assert.ok(!calls.some(([url])=>url==='/medicheck/transcribe'));
+    assert.equal(model.transcribing,false);
+    assert.equal(model.audioChunks.length,1);
+    allow=true;
+    setResponse({ok:true,status:200,json:async()=>({success:true,text:'Synthetic transcript',review_required:true,preview:{}})});
+    await model.transcribeAudio();
+    assert.equal(checks,2);
+    const req=calls.filter(([url])=>url==='/medicheck/transcribe');
+    assert.equal(req.length,1);
+    assert.equal(req[0][1].headers['X-Idempotency-Key'],'voice_synthetic-only');
+    assert.equal(model.voiceReviewPending,true);
+    assert.equal(model.symptoms,'Synthetic transcript');
+    assert.equal(model.audioChunks.length,0);
+    assert.ok(!calls.some(([url])=>url==='/medicheck/route'));
+});
+test('cancelling voice during preflight never uploads or applies late audio',async()=>{
+    const {model,calls,mockWindow}=setup(false);
+    model.phase='intake';model.activeTab='voice';model.audioChunks=[new Blob(['synthetic audio only'])];
+    let finish;
+    mockWindow.PharmasisBotGuard={preflight:()=>new Promise(resolve=>{finish=resolve;})};
+    const pending=model.transcribeAudio();
+    while (!finish) await Promise.resolve();
+    model.abortRecordingCleanly();
+    finish(true);
+    await pending;
+    assert.ok(!calls.some(([url])=>url==='/medicheck/transcribe'));
+    assert.equal(model.audioChunks.length,0);
+    assert.equal(model.transcribing,false);
+    assert.equal(model.securityChecking,false);
+});
+test('lookup typeahead aborts stale requests, respects minimum input and server cooldown without challenges',async()=>{
+    const layout=read('resources/views/layouts/app.blade.php');
+    const src=layout.slice(layout.indexOf('window.PharmasisDrugLookup ='),layout.indexOf('        function navSearch()'));
+    const pending=[],events=[],mockWindow={dispatchEvent:e=>events.push(e)};
+    const fakeDate=class extends Date {static now(){return now;}};let now=1000;
+    class FakeEvent {constructor(type,options){this.type=type;this.detail=options.detail;}}
+    vm.runInNewContext(src,{window:mockWindow,fetch:(url,options)=>new Promise(resolve=>pending.push({url,options,resolve})),AbortController,CustomEvent:FakeEvent,Date:fakeDate});
+    const typeahead=mockWindow.PharmasisDrugLookup.createTypeahead();
+    typeahead.query='a';await typeahead.fetchInstant();assert.equal(pending.length,0);
+    typeahead.query='asp';const first=typeahead.fetchInstant();
+    typeahead.query='para';const second=typeahead.fetchInstant();
+    assert.equal(pending.length,2);assert.equal(pending[0].options.signal.aborted,true);
+    pending[1].resolve({ok:true,status:200,json:async()=>({data:[{name:'Current result'}]})});
+    await second;
+    pending[0].resolve({ok:true,status:200,json:async()=>({data:[{name:'Stale result'}]})});
+    await first;
+    assert.equal(typeahead.results[0].name,'Current result');
+    typeahead.query='ibu';const limited=typeahead.fetchInstant();
+    pending[2].resolve({ok:false,status:429,headers:{get:()=> '15'}});
+    await limited;
+    assert.equal(events.length,1);
+    assert.equal(events[0].detail.seconds,15);
+    typeahead.query='ibup';await typeahead.fetchInstant();assert.equal(pending.length,3);
+    now+=15000;
+    assert.equal(pending.length,3);
+    const next=typeahead.fetchInstant();
+    assert.equal(pending.length,4);
+    pending[3].resolve({ok:true,status:200,json:async()=>({data:[{name:'New result'}]})});
+    await next;
+    assert.equal(typeahead.results[0].name,'New result');
+});
+
+test('real security cooldown expires without retry; successful preflight and ordinary 422 clear context', async()=>{
+    let tick, remaining=2, checks=0;
+    const {model,mockWindow,calls,setResponse}=setup(false,{interval(fn){tick=fn;return 1;},clearInterval(){tick=null;}});
+    model.phase='intake'; model.symptoms='Synthetic medical question';
+    mockWindow.PharmasisBotGuard={
+        preflight:async()=>{checks++;return remaining===0;},
+        cooldownSeconds:()=>remaining,
+        notice:()=>({kind:'rate_limit',title:'Requests temporarily limited',message:'Wait',safety:'Emergency guidance'}),
+    };
+    await model.startScreening();
+    assert.equal(model.securityBlockReason,'Requests temporarily limited');
+    assert.equal(model.securitySafetyNotice,'Emergency guidance');
+    assert.equal(model.securityCooldownSeconds,2);
+    assert.equal(model.genericFeedbackVisible,true);
+    assert.equal(model.securityContextVisible,false);
+    assert.equal(checks,1);
+    remaining=0; tick();
+    assert.equal(model.securityBlockReason,'');
+    assert.equal(model.securitySafetyNotice,'');
+    assert.equal(model.securityCooldownSeconds,0);
+    assert.equal(model.securityContextVisible,false);
+    assert.equal(model.genericFeedbackVisible,false);
+    assert.equal(checks,1);
+    assert.equal(calls.filter(([u])=>u==='/medicheck/route').length,0);
+    setResponse({ok:false,status:422,json:async()=>({code:'input_out_of_scope',error:'Rephrase',feedback_title:'Scope',feedback_action:'Edit'})});
+    await model.startScreening();
+    assert.equal(model.securityBlockReason,'');
+    assert.equal(model.securitySafetyNotice,'');
+    assert.equal(model.inputFeedbackVisible,true);
+    assert.equal(checks,2);
+});
+
+test('security toast exit cannot reveal stale context after edit or successful retry',async()=>{
+    let tickId=0;
+    const callbacks=new Map();
+    const {model,mockWindow,calls,setResponse}=setup(false,{set(fn,ms){callbacks.set(++tickId,{fn,ms});return tickId;},clear(id){callbacks.delete(id);}});
+    let permitted=false;
+    mockWindow.PharmasisBotGuard={preflight:async()=>permitted,notice:()=>({kind:'verification',title:'Unverified',message:'Verify first',safety:'Emergency line'})};
+    model.phase='intake';model.symptoms='Synthetic symptom';
+    await model.startScreening();
+    callbacks.get(model._genericFeedbackTimer).fn();
+    const oldExit=callbacks.get(model._securityRevealTimer).fn;
+    model.clearGenericFeedbackOnEdit();
+    oldExit();
+    assert.equal(model.securityContextVisible,false);
+    assert.equal(model.securityBlockReason,'');
+    await model.startScreening();
+    callbacks.get(model._genericFeedbackTimer).fn();
+    const retryExit=callbacks.get(model._securityRevealTimer).fn;
+    permitted=true;
+    setResponse({ok:true,status:200,json:async()=>({success:true,data:{classification:'medi_facts',resolved_lang:'en',medical_facts_payload:{core_explanation:'Synthetic answer'}}})});
+    await model.startScreening();
+    retryExit();
+    assert.equal(model.securityContextVisible,false);
+    assert.equal(model.securityBlockReason,'');
+    assert.equal(model.phase,'result');
+    assert.equal(calls.filter(([u])=>u==='/medicheck/route').length,1);
+});
+
+test('persistent security context combines localized reason, wait and safety into one flowing statement',()=>{
+    const {model}=setup(false);
+    model.securityDisplayReason='Temporary request limit';
+    model.securityDisplaySeconds=19;
+    model.securityDisplaySafety='Contact emergency services now.';
+    assert.equal(model.securityContextText(),'Temporary request limit; Try again in 19 s; Contact emergency services now.');
+    model.securityDisplaySeconds=0;
+    model.securityDisplayReason='Verification incomplete; complete it and submit again.';
+    assert.equal(model.securityContextText(),'Verification incomplete; complete it and submit again; Contact emergency services now.');
+    model.securityDisplayReason='';model.securityDisplaySafety='';
+    assert.equal(model.securityContextText(),'');
+});
+
+test('preferred input mode restores explicit text, voice or search choice only; no recording/search/AI starts',()=>{
+    const values=new Map();
+    const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+    const first=setup(false,null,storage);
+    assert.equal(first.model.activeTab,'text');
+    for(const mode of ['voice','search','text']){
+        first.model.selectInputMode(mode);
+        const reload=setup(false,null,storage);
+        assert.equal(reload.model.activeTab,mode);
+        assert.equal(reload.model.recording,false);
+        assert.equal(reload.model.transcribing,false);
+        assert.equal(reload.calls.length,0);
+        assert.equal(values.size,1);
+        assert.equal(values.get('pharmasis.preferredInputMode'),mode);
+    }
+    first.model.selectInputMode('voice');
+    first.model.activeTab='text'; // automatic transcript review does not overwrite preference
+    assert.equal(setup(false,null,storage).model.activeTab,'voice');
+    first.model.selectInputMode('synthetic invalid');
+    assert.equal(values.get('pharmasis.preferredInputMode'),'voice');
+    values.set('pharmasis.preferredInputMode','invalid stored mode');
+    assert.equal(setup(false,null,storage).model.activeTab,'text');
+    const blocked={getItem(){throw new Error('Storage denied');},setItem(){throw new Error('Storage denied');}};
+    const privateMode=setup(false,null,blocked);
+    assert.equal(privateMode.model.activeTab,'text');
+    privateMode.model.selectInputMode('search');
+    assert.equal(privateMode.model.activeTab,'search');
+    assert.equal(privateMode.calls.length,0);
+});
+
+test('home boot selects exactly one validated mode before skeleton paint and releases on Alpine readiness',()=>{
+    const page=read('resources/views/home.blade.php');
+    const boot=page.slice(page.indexOf('<script>')+8,page.indexOf('</script>'));
+    for(const [stored,expected] of [['text','text'],['voice','voice'],['search','search'],['bogus','text'],[null,'text'],[new Error('Denied'),'text']]){
+        const attrs=new Map(), writes=[], handlers={};
+        let timeoutCalls=0;
+        const root={setAttribute(k,v){writes.push([k,v]);attrs.set(k,v);},removeAttribute(k){attrs.delete(k);}};
+        const storage={getItem(key){assert.equal(key,'pharmasis.preferredInputMode');if(stored instanceof Error)throw stored;return stored;}};
+        vm.runInNewContext(boot,{
+            document:{documentElement:root,addEventListener:(type,fn)=>handlers[type]=fn},
+            window:{addEventListener:(type,fn)=>handlers[type]=fn},
+            localStorage:storage,
+            setTimeout(fn,ms){timeoutCalls++;assert.equal(ms,3000);return 1;},
+            clearTimeout(){},requestAnimationFrame:fn=>fn(),
+        });
+        assert.deepEqual(writes,[['data-home-input-mode',expected],['data-home-booting','']]);
+        assert.equal(timeoutCalls,1); // original fail-open only
+        handlers['alpine:initialized']();
+        assert.equal(attrs.has('data-home-booting'),false);
+        assert.equal(attrs.get('data-home-input-mode'),expected);
+    }
 });

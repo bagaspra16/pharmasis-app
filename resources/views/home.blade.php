@@ -6,11 +6,20 @@
 : 'Pharmasis helps you prepare structured pre-consultation symptom notes and explore medicine reference entries. For educational support only. Consult a qualified healthcare professional.')
 
 @push('head')
+<style>@media(prefers-reduced-motion:reduce){html:has(#ceksehat-section){scroll-behavior:auto!important}}</style>
     <script>
         // Home only: the real layout is already server-rendered. Guard just the
         // interactive intake until Alpine has initialized, never introduce a delay.
         (() => {
             const root = document.documentElement;
+            // Select the matching decorative skeleton before the body can paint.
+            // This preference contains only a UI enum; no input or patient data.
+            let mode = 'text';
+            try {
+                const saved = localStorage.getItem('pharmasis.preferredInputMode');
+                if (['text', 'voice', 'search'].includes(saved)) mode = saved;
+            } catch (_) { /* private browsing may deny storage */ }
+            root.setAttribute('data-home-input-mode', mode);
             root.setAttribute('data-home-booting', '');
             let done = false;
             const release = () => {
@@ -27,47 +36,343 @@
         })();
     </script>
     <style>
-        /* Preserve the real homepage, including its heading, grid and dimensions.
-           A minimal intake skeleton is shown only while the actual UI is booting. */
+        /* One continuous, airy atmosphere after the main hero. This is the page
+           canvas, not a panel behind any card or section. */
+        .ph-home-content {
+            display: flow-root;
+            background:
+                radial-gradient(ellipse 108% 26% at 0% 21%, rgba(182,233,215,.67), rgba(227,248,239,.45) 43%, transparent 100%),
+                radial-gradient(ellipse 112% 28% at 100% 53%, rgba(186,233,218,.70), rgba(229,248,242,.45) 44%, transparent 100%),
+                radial-gradient(ellipse 105% 28% at 12% 85%, rgba(179,231,213,.68), rgba(228,247,240,.46) 45%, transparent 100%),
+                linear-gradient(180deg, #f7fcfc 0%, #fff 6%, #fff 96%, #f7fcfc 100%);
+        }
+        /* Shared editorial hierarchy for the sections after the main intake.
+           Functional labels, cards and workflow controls retain their own styles. */
+        .ph-home-content .ph-section-heading { margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
+        .ph-home-content .ph-section-kicker {
+            display: block; margin: 0 0 .75rem; padding: 0; border: 0; background: transparent;
+            color: #276c57; font-size: .72rem; font-weight: 650; letter-spacing: .12em;
+            line-height: 1.45; text-transform: uppercase;
+        }
+        .ph-home-content .ph-section-title {
+            font: italic 400 clamp(2rem, 3.6vw, 3.15rem)/1.1 'Instrument Serif', Georgia, serif;
+            letter-spacing: -.02em; color: #123c37; margin-block: 0;
+        }
+        .ph-home-content .ph-section-accent { color: #0f766e; font-style: italic; }
+        .ph-home-content .ph-section-deck {
+            color: #526b64; font-size: clamp(.85rem, 1.2vw, .96rem); line-height: 1.65;
+            margin-block: .75rem 0;
+        }
+        .ph-home-content #section-cta .ph-section-kicker { color: #9ee6dd; }
+        .ph-home-content #section-cta .ph-section-title { color: #fff; }
+        .ph-home-content #section-cta .ph-section-deck { color: #d6f2ee; margin-bottom: 1.5rem; }
+        /* Quick medicine view: viewport/backdrop never transforms. Only the
+           inner panel moves, and the native dialog stays open until exit ends. */
+        .ph-quick-dialog {
+            position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+            margin:0; padding:1rem; border:0; background:transparent; overflow:hidden;
+            color:inherit; box-sizing:border-box; overscroll-behavior:contain;
+        }
+        .ph-quick-dialog:not([open]) { display:none; }
+        .ph-quick-dialog[open] { display:grid; place-items:center; }
+        .ph-quick-dialog::backdrop, .ph-quick-dialog[data-quick-fallback]::before {
+            background:rgba(15,23,42,.60); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);
+            opacity:0; transition:opacity 340ms cubic-bezier(.22,1,.36,1);
+        }
+        .ph-quick-dialog[data-quick-fallback]::before { content:""; position:fixed; inset:0; z-index:-1; }
+        .ph-quick-dialog[data-quick-fallback] { z-index:9999; isolation:isolate; }
+        .ph-quick-dialog[data-quick-state="open"]::backdrop,
+        .ph-quick-dialog[data-quick-state="open"][data-quick-fallback]::before { opacity:1; }
+        .ph-quick-dialog[data-quick-state="closing"]::backdrop,
+        .ph-quick-dialog[data-quick-state="closing"][data-quick-fallback]::before {
+            transition:opacity 280ms cubic-bezier(.4,0,.2,1);
+        }
+        .ph-quick-panel {
+            opacity:0; transform:translateY(7px) scale(.972);
+            transition:opacity 340ms cubic-bezier(.22,1,.36,1),transform 340ms cubic-bezier(.22,1,.36,1);
+            will-change:opacity,transform;
+            overscroll-behavior:contain;
+        }
+        .ph-quick-panel {
+            scrollbar-width:thin; scrollbar-color:rgba(48,105,98,.24) transparent;
+        }
+        .ph-quick-panel:hover,.ph-quick-panel:focus-within { scrollbar-color:rgba(48,105,98,.43) transparent; }
+        .ph-quick-panel::-webkit-scrollbar { width:5px; height:5px; }
+        .ph-quick-panel::-webkit-scrollbar-track,.ph-quick-panel::-webkit-scrollbar-corner { background:transparent; }
+        .ph-quick-panel::-webkit-scrollbar-thumb { background:rgba(48,105,98,.24); border-radius:999px; }
+        .ph-quick-panel:hover::-webkit-scrollbar-thumb,.ph-quick-panel:focus-within::-webkit-scrollbar-thumb { background:rgba(48,105,98,.43); }
+        .ph-quick-dialog[data-quick-state="open"] .ph-quick-panel { opacity:1; transform:translateY(0) scale(1); }
+        .ph-quick-dialog[data-quick-state="closing"] .ph-quick-panel {
+            pointer-events:none; transition:opacity 280ms cubic-bezier(.4,0,.2,1),transform 280ms cubic-bezier(.4,0,.2,1);
+        }
+        @media(prefers-reduced-motion:reduce){
+            .ph-quick-dialog::backdrop,.ph-quick-dialog[data-quick-fallback]::before,.ph-quick-panel{transition:none!important;transform:none!important}
+        }
+        /* Section-specific preload surfaces keep the actual server-rendered
+           geometry in flow. They disappear with the existing home boot guard
+           (no added timers), with no invented clinical/history placeholders. */
+        html[data-home-booting] .ph-home-content {
+            --ph-boot-light:rgba(151,190,182,.29);
+            --ph-boot-dark:rgba(217,242,235,.26);
+            --ph-boot-inline-start:left;
+            pointer-events:none;
+        }
+        html[dir=rtl][data-home-booting] .ph-home-content { --ph-boot-inline-start:right; }
+        /* The old scroll reveal must not blank a section's own boot silhouette. */
+        html[data-home-booting] .ph-home-content .reveal{opacity:1!important;transform:none!important;transition:none!important}
+        html[data-home-booting] .ph-home-content :is(.ph-section-kicker,.ph-section-title,.ph-section-deck){
+            color:transparent!important;
+            background-image:linear-gradient(transparent 22%,var(--ph-boot-light) 22%,var(--ph-boot-light) 73%,transparent 73%)!important;
+            background-size:72% 1lh;background-repeat:repeat-y;background-position:var(--ph-boot-inline-start,left) center;border-radius:4px;
+            text-shadow:none;
+        }
+        html[data-home-booting] .ph-home-content :is(.ph-section-kicker,.ph-section-title,.ph-section-deck) *{color:transparent!important}
+        html[data-home-booting] .ph-home-content .ph-section-kicker{background-size:min(11rem,55%) 1lh}
+        html[data-home-booting] .ph-home-content .ph-section-title{background-size:min(26rem,85%) 1lh}
+        html[data-home-booting] .ph-home-content .ph-section-deck{background-size:min(28rem,90%) 1lh}
+        html[data-home-booting] .ph-home-content .text-center :is(.ph-section-kicker,.ph-section-title,.ph-section-deck),
+        html[data-home-booting] .ph-home-content .ph-pricing-header :is(.ph-section-kicker,.ph-section-title,.ph-section-deck){background-position:center center}
+        /* Clinical folio: same separate manila holder, white paper and actual
+           line widths/heights, but neutral unlabelled bars until localization. */
+        html[data-home-booting] #section-conditions :is(.doc-case-specialty,.doc-case-title,.doc-case-symptom,[data-case-static="disclaimer"]){
+            color:transparent!important;background-image:linear-gradient(to bottom,transparent 20%,var(--ph-boot-light) 20%,var(--ph-boot-light) 73%,transparent 73%)!important;
+            background-size:94% 1lh;background-repeat:repeat-y;background-position:var(--ph-boot-inline-start,left) center;border-radius:3px;
+        }
+        html[data-home-booting] #section-conditions .doc-case-title{background-size:88% 1lh}
+        html[data-home-booting] #section-conditions .doc-case-symptom{background-size:94% 1.3rem}
+        html[data-home-booting] #section-conditions [data-case-static="disclaimer"]{background-size:min(34rem,80%) 1lh;background-position:center center}
+        html[data-home-booting] #section-conditions .doc-case-severity{visibility:hidden}
+        /* Medicine strip: card surfaces, repeated monograph geometry and
+           quiet art silhouettes; the moving track waits for real readiness. */
+        html[data-home-booting] #section-medicines .med-marquee-track{animation-play-state:paused}
+        html[data-home-booting] #section-medicines :is(.med-card__class,.med-card__name,.med-card__generic,.med-card__excerpt,.med-card__actions span,.ph-med-autoscroll-note,[data-i18n="med_repo_browse_btn"]){
+            color:transparent!important;background-image:linear-gradient(transparent 23%,var(--ph-boot-light) 23%,var(--ph-boot-light) 72%,transparent 72%)!important;
+            background-size:92% 1lh;background-repeat:repeat-y;background-position:var(--ph-boot-inline-start,left) center;border-radius:3px;
+        }
+        html[data-home-booting] #section-medicines .med-card__name a{color:transparent!important}
+        html[data-home-booting] #section-medicines .med-card__art{filter:grayscale(1) opacity(.16)}
+        html[data-home-booting] #section-medicines .med-card__actions svg{visibility:hidden}
+        /* Integrity: actual pillars and metric bar occupy their own space. */
+        html[data-home-booting] #section-goals :is([data-i18n^="pillar_"],[data-i18n^="metric_"],.grid > div > span,.grid > div > p){
+            color:transparent!important;background-image:linear-gradient(transparent 22%,var(--ph-boot-light) 22%,var(--ph-boot-light) 72%,transparent 72%)!important;
+            background-size:92% 1lh;background-repeat:repeat-y;background-position:var(--ph-boot-inline-start,left) center;border-radius:3px;
+        }
+        /* Pricing retains each actual card's height and real eligibility controls;
+           only the text becomes neutral lines while booting. */
+        html[data-home-booting] #section-pricing :is(.ph-price-card__name,.ph-price-card__badge,.ph-price-entry,.ph-price-card__purpose,.ph-price-card__price,.ph-price-card__period,.ph-price-card__features li>span,.ph-price-card__action span,.ph-price-compare-link,.ph-pricing-guest span,.ph-pricing-guest a,.ph-pricing-note span,.ph-pricing-note strong){
+            color:transparent!important;background-image:linear-gradient(transparent 22%,var(--ph-boot-light) 22%,var(--ph-boot-light) 72%,transparent 72%)!important;
+            background-size:91% 1lh;background-repeat:repeat-y;background-position:var(--ph-boot-inline-start,left) center;border-radius:3px;
+        }
+        html[data-home-booting] #section-pricing :is(.ph-price-card__features li>span,.ph-pricing-guest span) *{color:transparent!important}
+        html[data-home-booting] #section-pricing :is(.ph-price-card__features svg,.ph-price-cta svg){visibility:hidden}
+        /* History is never fabricated. Alpine consent/real local records still
+           decide whether it exists; mask only content already in that section. */
+        html[data-home-booting] .mc-history :is(.mc-history__clear span,.mc-history-card__meta span,.mc-history-card__meta time,.mc-history-card__title,.mc-history-card__preview,.mc-history-card__count,.mc-history-card__open span,.mc-history__empty h3,.mc-history__empty p){
+            color:transparent!important;background-image:linear-gradient(transparent 22%,var(--ph-boot-light) 22%,var(--ph-boot-light) 72%,transparent 72%)!important;
+            background-size:90% 1lh;background-repeat:repeat-y;background-position:var(--ph-boot-inline-start,left) center;border-radius:3px;
+        }
+        /* Dark CTA/footer use a material-appropriate pale skeleton. The footer
+           wordmark and contact icons are not replaced by invented identities. */
+        html[data-home-booting] .ph-home-content #section-cta :is(.ph-section-kicker,.ph-section-title,.ph-section-deck,[data-i18n="cta_btn"]),
+        html[data-home-booting] #scroll-wrapper>footer [data-i18n]{
+            color:transparent!important;background-image:linear-gradient(transparent 23%,rgba(217,242,235,.26) 23%,rgba(217,242,235,.26) 72%,transparent 72%)!important;
+            background-size:86% 1lh;background-repeat:repeat-y;background-position:center center;border-radius:3px;
+        }
+        html[data-home-booting] #section-cta [data-i18n="cta_btn"]{background-image:linear-gradient(transparent 23%,rgba(151,190,182,.34) 23%,rgba(151,190,182,.34) 72%,transparent 72%)!important}
+        html[data-home-booting] #scroll-wrapper>footer [data-i18n]{background-position:var(--ph-boot-inline-start,left) center}
+        @media(prefers-reduced-motion:no-preference){
+            html[data-home-input-mode]:not([data-home-booting]) .ph-home-content>section:not(#section-how){
+                animation:ph-home-content-ready 160ms ease-out;
+            }
+            @keyframes ph-home-content-ready{from{opacity:.6}to{opacity:1}}
+        }
+        /* Render only the matching decorative mode in the same flow as the
+           stable 36rem intake. The real inputs are unavailable until ready. */
         .mc-home-skeleton { display: none; }
-        html[data-home-booting] #mc-intake-shell > :not(.mc-home-skeleton) { visibility: hidden; }
+        html[data-home-booting] #mc-intake-shell > :not(.mc-home-skeleton) { display: none !important; }
         html[data-home-booting] .mc-home-skeleton {
             display: flex;
-            position: absolute;
-            inset: 0;
-            z-index: 2;
+            width: 100%;
             flex-direction: column;
             align-items: center;
             gap: 1rem;
             pointer-events: none;
         }
         .mc-home-skeleton-tabs {
-            display: flex; gap: .45rem; padding: .375rem;
+            display: inline-flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 100%;
+            padding: .375rem;
             border: 1px solid rgba(255,255,255,.95);
-            border-radius: 99px; background: rgba(255,255,255,.82);
-            box-shadow: 0 4px 20px rgba(62,174,177,.12);
+            border-radius: 1.5rem;
+            background: rgba(255,255,255,.72);
+            box-shadow: 0 4px 20px rgba(62,174,177,.09);
         }
-        .mc-home-skeleton-tabs span {
-            width: 4.5rem; height: 1.8rem; border-radius: 99px;
-            background: #e1f0ef;
+        .mc-home-skeleton-tab {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .375rem;
+            padding: .5rem 1.25rem;
+            border-radius: 999px;
+            min-height: 40px;
+            font-size: .75rem;
+            font-weight: 600;
+            line-height: 1rem;
         }
-        .mc-home-skeleton-tabs span:first-child { background: #afd9d5; }
-        .mc-home-skeleton-card {
-            width: calc(100% - 1rem); max-width: 40rem; min-height: 13rem;
-            border: 1px solid rgba(255,255,255,.95); border-radius: 1.5rem;
-            background: rgba(255,255,255,.85); padding: 1rem;
-            box-shadow: 0 8px 32px rgba(62,174,177,.15);
-            display: flex; flex-direction: column; gap: 1rem;
+        .mc-home-skeleton-tab-icon {
+            width: 12px;
+            height: 12px;
+            flex: none;
+            border-radius: 4px;
+            background: #d5e6e4;
         }
-        .mc-home-skeleton-row { display: flex; flex-wrap: wrap; gap: .4rem; }
-        .mc-home-skeleton-row span { background: #e3efee; height: 1.45rem; width: 3.4rem; border-radius: 99px; }
-        .mc-home-skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: .65rem; }
-        .mc-home-skeleton-lines span { height: .65rem; width: 70%; border-radius: 99px; background: #e6f0ef; }
-        .mc-home-skeleton-lines span:last-child { width: 45%; }
-        .mc-home-skeleton-end { align-self: flex-end; width: 2.75rem; height: 2.75rem; background: #c0deda; border-radius: 50%; }
+        .mc-home-skeleton-tab-label { position: relative; color: transparent; }
+        .mc-home-skeleton-tab-label::before {
+            content: "";
+            position: absolute;
+            inset-inline: 0;
+            inset-block-start: 50%;
+            height: .5rem;
+            transform: translateY(-50%);
+            border-radius: 999px;
+            background: #d5e6e4;
+        }
+        html:not([data-home-input-mode="voice"]):not([data-home-input-mode="search"]) .mc-home-skeleton-tab[data-mode="text"],
+        html[data-home-input-mode="voice"] .mc-home-skeleton-tab[data-mode="voice"],
+        html[data-home-input-mode="search"] .mc-home-skeleton-tab[data-mode="search"] { background: #d5eae7; }
+        html:not([data-home-input-mode="voice"]):not([data-home-input-mode="search"]) .mc-home-skeleton-tab[data-mode="text"] .mc-home-skeleton-tab-icon,
+        html[data-home-input-mode="voice"] .mc-home-skeleton-tab[data-mode="voice"] .mc-home-skeleton-tab-icon,
+        html[data-home-input-mode="search"] .mc-home-skeleton-tab[data-mode="search"] .mc-home-skeleton-tab-icon,
+        html:not([data-home-input-mode="voice"]):not([data-home-input-mode="search"]) .mc-home-skeleton-tab[data-mode="text"] .mc-home-skeleton-tab-label::before,
+        html[data-home-input-mode="voice"] .mc-home-skeleton-tab[data-mode="voice"] .mc-home-skeleton-tab-label::before,
+        html[data-home-input-mode="search"] .mc-home-skeleton-tab[data-mode="search"] .mc-home-skeleton-tab-label::before { background: #a9ceca; }
+        .mc-home-skeleton-stage {
+            width: 100%;
+            min-width: 0;
+            min-block-size: 16.5rem;
+        }
+        .mc-home-skeleton-panel { display: none; width: 100%; min-width: 0; box-sizing: border-box; }
+        html:not([data-home-input-mode="voice"]):not([data-home-input-mode="search"]) .mc-home-skeleton-panel[data-mode="text"],
+        html[data-home-input-mode="voice"] .mc-home-skeleton-panel[data-mode="voice"],
+        html[data-home-input-mode="search"] .mc-home-skeleton-panel[data-mode="search"] { display: flex; }
+        .mc-home-skeleton-text {
+            flex-direction: column;
+            min-height: 14.5rem;
+            padding: .75rem;
+            border: 1px solid rgba(255,255,255,.95);
+            border-radius: 1.5rem;
+            background: rgba(255,255,255,.85);
+            box-shadow: 0 8px 28px rgba(62,174,177,.10);
+        }
+        .mc-home-skeleton-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .375rem;
+            padding: .25rem .75rem .5rem;
+            border-bottom: 1px solid #e5eeed;
+        }
+        .mc-home-skeleton-row span { background: #e0eeec; height: 1.45rem; width: 3.4rem; border-radius: 999px; }
+        .mc-home-skeleton-row span:first-child { width: 1.75rem; }
+        .mc-home-skeleton-row span:last-child { width: 5rem; margin-inline-start: auto; }
+        .mc-home-skeleton-lines {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: .6rem;
+            min-block-size: 7.5rem;
+            padding: 1rem 1.25rem;
+        }
+        .mc-home-skeleton-lines span { height: .65rem; width: 78%; border-radius: 999px; background: #e6efee; }
+        .mc-home-skeleton-lines span:nth-child(2) { width: 89%; }
+        .mc-home-skeleton-lines span:last-child { width: 42%; }
+        .mc-home-skeleton-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: .75rem .75rem 0;
+            border-top: 1px solid #e5eeed;
+        }
+        .mc-home-skeleton-footer > span:first-child { width: 7rem; height: .65rem; background: #e0eeec; border-radius: 999px; }
+        .mc-home-skeleton-end { width: 2.75rem; height: 2.75rem; background: #bfdeda; border-radius: 50%; }
+        .mc-home-skeleton-voice {
+            padding-block: 1rem;
+            align-items: center;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .mc-home-skeleton-mic {
+            display: block;
+            position: relative;
+            width: 6rem;
+            height: 6rem;
+            border-radius: 50%;
+            background: linear-gradient(155deg,#d2e7e4,#b7d7d3);
+            box-shadow: inset 0 2px 3px #fff9, 0 4px 0 #a4c4c1, 0 8px 16px #2b696415;
+        }
+        .mc-home-skeleton-mic::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: 1.2rem;
+            height: 2.15rem;
+            border-radius: 999px;
+            background: #91b7b2;
+        }
+        .mc-home-skeleton-voice-caption {
+            width: min(88%,26rem);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: .35rem;
+        }
+        .mc-home-skeleton-voice-caption span { display: block; width: 100%; height: .6rem; border-radius: 999px; background: #dceae8; }
+        .mc-home-skeleton-voice-caption span:last-child { display: none; width: 58%; }
+        .mc-home-skeleton-search { flex-direction: column; }
+        .mc-home-skeleton-searchbar {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .5rem;
+            min-height: 3.9rem;
+            border: 1px solid rgba(255,255,255,.95);
+            border-radius: 999px;
+            background: rgba(255,255,255,.82);
+            box-shadow: 0 4px 20px rgba(62,174,177,.09);
+        }
+        .mc-home-skeleton-search-icon {
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            background: #d3e5e3;
+            margin-inline-start: .75rem;
+            flex: none;
+        }
+        .mc-home-skeleton-search-label { flex: 1; max-width: 12rem; min-width: 2rem; height: .65rem; background: #e2eeec; border-radius: 999px; }
+        .mc-home-skeleton-search-action { width: 5.7rem; height: 2.8rem; flex: none; margin-inline-start: auto; background: #bfdeda; border-radius: 999px; }
+        @media(min-width: 640px) {
+            .mc-home-skeleton-mic { width: 7rem; height: 7rem; }
+        }
+        @media(min-width: 768px) {
+            .mc-home-skeleton-tabs { border-radius: 999px; }
+        }
+        @media(max-width: 480px) {
+            #mc-intake-shell .mc-home-skeleton-stage,
+            #mc-intake-shell .mc-intake-stage { min-block-size: 17.25rem; }
+            .mc-home-skeleton-tabs { gap: .25rem; }
+            .mc-home-skeleton-tab { padding-inline: .75rem; min-height: 44px; }
+            .mc-home-skeleton-voice-caption span:last-child { display: block; }
+            .mc-home-skeleton-search-icon { margin-inline-start: .25rem; }
+            .mc-home-skeleton-search-action { width: 4.6rem; }
+        }
         @media (prefers-reduced-motion: no-preference) {
-            .mc-home-skeleton-card, .mc-home-skeleton-tabs { animation: mc-home-skeleton-breathe 1.5s ease-in-out infinite alternate; }
-            @keyframes mc-home-skeleton-breathe { from { opacity: .82; } to { opacity: 1; } }
+            html[data-home-booting] .mc-home-skeleton-stage { animation: mc-home-skeleton-breathe 1.4s ease-in-out infinite alternate; }
+            @keyframes mc-home-skeleton-breathe { from { opacity: .87; } to { opacity: 1; } }
+            html[data-home-input-mode]:not([data-home-booting]) #mc-intake-shell > .mc-intake-tabbar,
+            html[data-home-input-mode]:not([data-home-booting]) #mc-intake-shell > .mc-intake-stage { animation: mc-home-intake-reveal 140ms ease-out; }
+            @keyframes mc-home-intake-reveal { from { opacity: .35; } to { opacity: 1; } }
         }
 
         /* ── Typography & Base Styles ── */
@@ -101,74 +406,93 @@
             box-shadow: 0 20px 48px rgba(15, 118, 110, 0.10), 0 1px 0 rgba(255, 255, 255, 1) inset;
         }
 
-        /* ── Document Dossier Cards with Raised Top-Left Tab (Clinical Inquiries) ── */
+        /* Clinical scenario reference sheets — same neutral glass, paper/mint
+           artwork and typography as the medicine directory. */
         .doc-inquiry-card {
-            display: flex;
-            flex-direction: column;
-            text-align: left;
-            position: relative;
-            background: transparent;
-            transition: transform 200ms cubic-bezier(.22, 1, .36, 1);
+            display:flex;flex-direction:column;align-items:stretch;text-align:start;position:relative;isolation:isolate;
+            min-width:0;min-height:170px;padding:12px .78rem .52rem;cursor:pointer;
+            border:0;background:transparent;border-radius:11px;
+            transition:transform .2s ease;
         }
-
-        .doc-tab-ear {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.3rem 0.75rem;
-            background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(203, 213, 225, 0.85);
-            border-bottom: none;
-            border-top-left-radius: 0.75rem;
-            border-top-right-radius: 0.75rem;
-            margin-left: 0.5rem;
-            position: relative;
-            z-index: 2;
-            margin-bottom: -1px;
-            box-shadow: 0 -2px 6px rgba(15, 118, 110, 0.03);
-            transition: all 200ms ease;
+        /* Real two-part folio: warm manila holder and separately inserted
+           white page. Fine paper grain, matte edges, directional light and
+           a contact shadow distinguish the two physical materials. */
+        .doc-inquiry-card::before{
+            content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:4px 7px 9px 9px;
+            border:1px solid rgba(130,104,67,.43);
+            background:
+                repeating-linear-gradient(112deg,transparent 0 3px,rgba(96,75,46,.018) 3px 4px),
+                repeating-linear-gradient(18deg,transparent 0 5px,rgba(255,255,255,.065) 5px 6px),
+                linear-gradient(95deg,rgba(101,73,37,.08),transparent 3%,transparent 93%,rgba(101,73,37,.09)),
+                linear-gradient(145deg,#e8d8bb 0%,#dfc8a6 41%,#bda075 100%);
+            box-shadow:0 16px 22px -13px rgba(74,54,31,.44),1px 5px 8px rgba(74,54,31,.16),2px 2px 0 rgba(134,106,69,.37),
+                inset 0 1px 0 rgba(255,248,233,.69),inset 1px 0 2px rgba(255,249,237,.40),inset -1px -1px 2px rgba(105,79,46,.10);
+            transition:border-color .2s ease,box-shadow .2s ease;
         }
-
-        .doc-tab-body {
-            background: rgba(255, 255, 255, 0.88);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border: 1px solid rgba(203, 213, 225, 0.85);
-            border-radius: 1.15rem;
-            border-top-left-radius: 0.35rem;
-            padding: 1rem;
-            box-shadow: 0 8px 24px rgba(15, 118, 110, 0.04);
-            position: relative;
-            z-index: 1;
-            transition: all 200ms cubic-bezier(.22, 1, .36, 1);
+        .doc-inquiry-card::after{
+            content:"";position:absolute;inset-inline:0;inset-block-end:0;height:30px;z-index:1;pointer-events:none;
+            border:1px solid rgba(130,104,67,.40);border-top-color:rgba(114,88,53,.30);border-radius:0 0 8px 8px;
+            clip-path:polygon(0 5px,12px 0,calc(100% - 12px) 0,100% 5px,100% 100%,0 100%);
+            background:
+                repeating-linear-gradient(110deg,transparent 0 3px,rgba(96,75,46,.018) 3px 4px),
+                repeating-linear-gradient(16deg,transparent 0 5px,rgba(255,255,255,.055) 5px 6px),
+                linear-gradient(90deg,rgba(117,87,50,.17) 0%,transparent 4%,transparent 95%,rgba(117,87,50,.18) 100%),
+                linear-gradient(180deg,#d5ba90 0%,#e7d0ac 7%,#dfc59e 36%,#c9ab80 100%);
+            box-shadow:inset 0 2px 0 rgba(255,249,232,.65),inset 0 4px 5px rgba(107,80,45,.11),
+                inset 1px 0 2px rgba(255,245,224,.26),inset -1px -1px 2px rgba(108,76,38,.10);
         }
-
-        @media (min-width: 640px) {
-            .doc-tab-body {
-                padding: 1.15rem;
-            }
+        .doc-case-paper{
+            display:flex;flex-direction:column;flex:1;min-width:0;position:relative;isolation:isolate;
+            padding:.9rem .85rem 1.85rem;z-index:0;
+            filter:drop-shadow(0 4px 4px rgba(78,57,31,.21)) drop-shadow(1px 0 1px rgba(78,57,31,.10));
         }
-
-        .doc-inquiry-card:hover {
-            transform: translateY(-3px);
+        /* A second sheet sits behind the top document, with a tiny stagger
+           and contact edge. It does not alter the actual document geometry. */
+        .doc-case-paper::after{
+            content:"";position:absolute;inset-block-start:-3px;inset-inline-start:3px;inset-inline-end:-4px;inset-block-end:1px;
+            z-index:-2;pointer-events:none;border-radius:2px;border:1px solid rgba(139,130,109,.37);
+            background:linear-gradient(155deg,#fcfbf6,#eeeae0);
+            box-shadow:1px 1px 0 rgba(106,88,61,.14),0 2px 3px rgba(97,75,43,.13);
+            transform:rotate(.45deg);transform-origin:bottom center;
         }
-
-        .doc-inquiry-card:hover .doc-tab-ear {
-            background: #ffffff;
-            border-color: rgba(13, 148, 136, 0.45);
-            box-shadow: 0 -4px 10px rgba(13, 148, 136, 0.08);
+        [dir=rtl] .doc-case-paper::after{transform:rotate(-.45deg)}
+        .doc-case-paper::before{
+            content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:2px;
+            clip-path:polygon(0 0,calc(100% - 19px) 0,100% 19px,100% 100%,0 100%);
+            border:1px solid rgba(149,144,131,.33);
+            background:linear-gradient(165deg,#fff 0%,#fdfcf9 75%,#f4f2ed 100%);
+            box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.85),inset -1px -2px 4px rgba(122,112,88,.05);
         }
-
-        .doc-inquiry-card:hover .doc-tab-body {
-            background: #ffffff;
-            border-color: rgba(13, 148, 136, 0.45);
-            box-shadow: 0 18px 38px rgba(15, 118, 110, 0.09);
+        .doc-case-fold{
+            position:absolute;inset-block-start:0;inset-inline-end:0;width:19px;height:19px;z-index:0;pointer-events:none;
+            clip-path:polygon(0 0,0 100%,100% 100%);
+            border-inline-start:1px solid rgba(154,153,142,.28);border-bottom:1px solid rgba(154,153,142,.29);
+            background:linear-gradient(135deg,#f9f8f3 12%,#fff 47%,#dedbd1 100%);
+            box-shadow:inset 1px -1px 1px rgba(255,255,255,.6);
         }
-
-        .doc-inquiry-card:active {
-            transform: scale(0.985);
+        [dir=rtl] .doc-case-paper::before{clip-path:polygon(19px 0,100% 0,100% 100%,0 100%,0 19px)}
+        [dir=rtl] .doc-case-fold{clip-path:polygon(100% 0,100% 100%,0 100%);background:linear-gradient(225deg,#f9f8f3 12%,#fff 47%,#dedbd1 100%)}
+        .doc-case-grid{row-gap:1.5rem;}
+        .doc-inquiry-card:focus-visible{outline:2px solid #0f766e;outline-offset:4px}
+        .doc-inquiry-card:hover::before,.doc-inquiry-card:focus-visible::before{border-color:#a98d62;box-shadow:0 17px 25px -13px rgba(74,54,31,.38),0 4px 7px rgba(74,54,31,.12),inset 0 1px 0 rgba(255,248,233,.73),inset 1px 0 2px rgba(255,249,237,.4)}
+        .doc-inquiry-card:hover::after,.doc-inquiry-card:focus-visible::after{border-color:#a28c6b}
+        @media(hover:hover) and (pointer:fine){.doc-inquiry-card:hover{transform:translateY(-3px)}}
+        .doc-inquiry-card:active{transform:scale(.987)}
+        .doc-case-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem;padding-inline-end:12px;padding-bottom:.45rem;margin-bottom:.63rem;border-bottom:1px solid rgba(111,157,150,.28)}
+        .doc-case-specialty{font-size:.7rem;line-height:1.35;color:#3d766e;font-weight:620;overflow-wrap:anywhere}
+        /* Red triangle, amber diamond, green circle: example level is visible
+           without verbose repeated pills; localized text remains available to AT. */
+        .doc-case-severity{width:18px;height:18px;flex:none;display:grid;place-items:center}
+        .doc-case-severity::before{content:"";display:block;width:10px;height:10px;background:#118267;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+        [data-case-level="acute"] .doc-case-severity::before{background:#c64e4e;width:12px;height:11px;border-radius:1px;clip-path:polygon(50% 0,100% 100%,0 100%)}
+        [data-case-level="evaluation"] .doc-case-severity::before{background:#b77921;border-radius:2px;transform:rotate(45deg);width:9px;height:9px}
+        .doc-case-title{font-size:1.04rem;line-height:1.3;font-weight:630;letter-spacing:-.017em;color:#173d32;overflow-wrap:anywhere;margin:0 0 .65rem}
+        .doc-case-symptom{
+            font-size:.8rem;color:#405d56;line-height:1.3rem;overflow-wrap:anywhere;margin:0;
+            /* Actual symptom lines sit above the ruling, with no fabricated filler. */
+            background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(1.3rem - 1px),rgba(76,134,127,.16) calc(1.3rem - 1px),rgba(76,134,127,.16) 1.3rem);
         }
+        @media(max-width:639px){.doc-inquiry-card{min-height:0;padding:12px .72rem .52rem}.doc-case-paper{padding:.9rem .85rem 1.85rem}.doc-case-title{font-size:1.05rem}}
 
         /* ── MediCore Layered Document Dossier System ── */
         .dossier-tab-ear {
@@ -208,66 +532,96 @@
             z-index: 1;
         }
 
-        /* ── Medicine Continuous Auto-Scroll Marquee (Pause on Hover) ── */
+        /* Reference directory — a continuous strip of editorial monographs. */
         .med-marquee-container {
-            position: relative;
-            width: 100%;
-            overflow: hidden;
-            mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
-            -webkit-mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
-            padding: 0.75rem 0 1.5rem 0;
+            position:relative; width:100%; overflow:hidden; padding:.6rem 0 1.25rem;
+            mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent);
+            -webkit-mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent);
         }
-
-        .med-marquee-track {
-            display: flex;
-            gap: 1rem;
-            width: max-content;
-            animation: medMarqueeScroll 48s linear infinite;
-        }
-
-        @media (min-width: 640px) {
-            .med-marquee-track {
-                gap: 1.25rem;
-            }
-        }
-
-        .med-marquee-track:hover {
-            animation-play-state: paused;
-        }
-
-        @keyframes medMarqueeScroll {
-            0% {
-                transform: translateX(0);
-            }
-
-            100% {
-                transform: translateX(-50%);
-            }
-        }
-
+        .med-marquee-track {display:flex;width:max-content;animation:medMarqueeScroll 48s linear infinite}
+        .med-marquee-group {display:flex;gap:1rem;padding-inline-end:1rem;align-items:stretch;flex:none}
+        @media(min-width:640px){.med-marquee-group{gap:1.25rem;padding-inline-end:1.25rem}}
+        .med-marquee-container:hover .med-marquee-track,.med-marquee-container:focus-within .med-marquee-track,
+        .med-marquee-track.is-paused,.ph-home-content:has(.ph-quick-dialog[open]) .med-marquee-track{animation-play-state:paused}
+        @keyframes medMarqueeScroll{to{transform:translateX(-50%)}}
+        [dir=rtl] .med-marquee-track{animation-name:medMarqueeScrollRTL}
+        @keyframes medMarqueeScrollRTL{to{transform:translateX(50%)}}
+        .med-marquee-container:is(:focus-visible,:has(:focus-visible)){overflow-x:auto;mask-image:none;-webkit-mask-image:none}
+        .med-marquee-container:is(:focus-visible,:has(:focus-visible)) .med-marquee-track{animation:none;transform:none}
+        .med-marquee-container:is(:focus-visible,:has(:focus-visible)) .med-marquee-group[data-duplicate]{display:none}
+        .med-marquee-container:focus-visible,.med-card :is(button,a):focus-visible,.ph-med-carousel-control:focus-visible,
+        .ph-quick-panel :is(button,a):focus-visible{outline:2px solid #0f766e;outline-offset:3px}
+        /* Hover pauses by default; keep a keyboard/AT control without a persistent visible button. */
+        .ph-med-carousel-control{position:absolute;inset-inline-end:0;inset-block-end:calc(100% + .35rem);width:44px;height:44px;display:grid;place-items:center;color:#176b65;border:1px solid #c4ddd7;border-radius:12px;background:rgba(255,255,255,.96);box-shadow:inset 0 1px 0 #fff;z-index:2}
+        .ph-med-carousel-control:not(:focus-visible){width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;box-shadow:none;pointer-events:none}
+        .ph-med-carousel-control:focus-visible{background:#e5f4ef}
+        .ph-med-carousel-control svg{width:17px;height:17px}
         .med-card {
-            width: 290px;
-            max-width: 82vw;
-            flex-shrink: 0;
-            background: rgba(255, 255, 255, 0.88);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.92);
-            box-shadow: 0 10px 30px rgba(11, 31, 36, 0.05);
-            border-radius: 1.25rem;
-            transition: transform 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+            width:320px;max-width:84vw;flex:none;display:flex;flex-direction:column;
+            min-height:290px;padding:1.2rem;border:1px solid #b9d5d1;border-radius:19px;
+            background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(255,255,255,.46));
+            box-shadow:0 14px 30px -16px rgba(23,73,71,.18),inset 0 0 0 1px rgba(255,255,255,.84),inset 0 1px 0 #fff;
+            -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+            transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
         }
-
-        @media (min-width: 640px) {
-            .med-card {
-                width: 320px;
-            }
+        .med-card:hover,.med-card:focus-within{border-color:#72afa8;box-shadow:0 18px 34px -17px rgba(23,73,71,.24),inset 0 0 0 1px rgba(255,255,255,.84)}
+        @media(hover:hover) and (pointer:fine){.med-card:hover{transform:translateY(-3px)}}
+        .med-card__identity{display:grid;grid-template-columns:minmax(0,1fr) 66px;align-items:start;gap:.6rem;margin-bottom:.9rem}
+        .med-card__art,.ph-quick-art{width:66px;height:66px;filter:drop-shadow(0 4px 4px rgba(25,84,81,.13))}
+        .med-card__class{font-size:.68rem;line-height:1.35;color:#46756e;font-weight:600;margin-bottom:.45rem;overflow-wrap:anywhere}
+        .med-card__name{font-size:1.15rem;font-weight:620;line-height:1.28;color:#173d32;letter-spacing:-.025em;overflow-wrap:anywhere}
+        .med-card__name a:hover{text-decoration:underline;text-underline-offset:3px}
+        .med-card__generic{color:#526b64;font-size:.76rem;line-height:1.45;margin-top:.3rem;overflow-wrap:anywhere}
+        .med-card__excerpt{margin:0 0 1rem;color:#405d56;font-size:.83rem;line-height:1.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+        .med-card__actions{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-top:1px solid #d5e6e2;padding-top:.7rem}
+        .med-card__actions a,.med-card__actions button{min-height:44px;display:inline-flex;align-items:center;gap:.4rem;text-align:start;font-size:.79rem;font-weight:620;line-height:1.35;padding:.4rem .5rem;border-radius:8px;color:#176b65}
+        .med-card__actions button{background:rgba(255,255,255,.55);border:1px solid #bedbd5}
+        .med-card__actions a:hover,.med-card__actions button:hover{background:#eef8f5;color:#10534e}
+        .med-card__actions svg{width:14px;height:14px;flex:none}
+        [dir=rtl] .med-card__actions svg{transform:scaleX(-1)}
+        @media(hover:none),(prefers-reduced-motion:reduce){
+            .med-marquee-container{overflow-x:auto;mask-image:none;-webkit-mask-image:none;scroll-snap-type:x proximity}
+            .med-marquee-track{animation:none!important;transform:none!important}
+            .med-marquee-group[data-duplicate],.ph-med-carousel-control,.ph-med-autoscroll-note{display:none!important}
+            .med-card{scroll-snap-align:start}
         }
-
-        .med-card:hover {
-            transform: translateY(-4px);
-            background: #ffffff;
-            box-shadow: 0 18px 40px rgba(11, 31, 36, 0.10);
+        @media(hover:none) and (prefers-reduced-motion:no-preference){
+            .med-marquee-container[data-mobile-marquee]{scroll-snap-type:none;touch-action:pan-x pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+            .med-marquee-container[data-mobile-marquee]::-webkit-scrollbar{display:none}
+            .med-marquee-container[data-mobile-marquee] .med-marquee-group[data-duplicate]{display:flex!important}
+            .med-marquee-container[data-mobile-marquee]:is(:focus-visible,:has(:focus-visible)) .med-marquee-group[data-duplicate]{display:none!important}
+            .ph-med-carousel-control:focus-visible{display:grid!important}
+        }
+        /* The quick-view is one reference sheet, not a stack of nested cards. */
+        .ph-quick-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding-bottom:1.1rem;border-bottom:1px solid #d9e7e3}
+        .ph-quick-identity{display:flex;align-items:flex-start;gap:.75rem;min-width:0;flex:1}
+        .ph-quick-art{flex:none;width:58px;height:58px}
+        .ph-quick-class{font-size:.72rem;font-weight:620;color:#27726a;line-height:1.4;margin-bottom:.3rem;overflow-wrap:anywhere}
+        .ph-quick-title{font:400 clamp(1.45rem,3.5vw,2.1rem)/1.12 'Instrument Serif',Georgia,serif;color:#173d32;overflow-wrap:anywhere;letter-spacing:-.015em}
+        .ph-quick-generic{color:#526b64;font-size:.8rem;line-height:1.45;margin-top:.35rem;overflow-wrap:anywhere}
+        .ph-quick-controls{display:flex;align-items:center;gap:.4rem;flex:none}
+        .ph-quick-control{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;padding:.45rem .6rem;border:1px solid #cfdfda;border-radius:9px;background:rgba(255,255,255,.65);font-size:.78rem;font-weight:620;color:#315e58}
+        .ph-quick-control:hover{background:#eaf5f1;color:#0f766e}
+        .ph-quick-sections{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.3rem;padding-block:1.3rem}
+        .ph-quick-sections section+section{border-inline-start:1px solid #d9e7e3;padding-inline-start:1.3rem}
+        .ph-quick-section-title{font-size:.8rem;line-height:1.4;font-weight:650;color:#176b65;margin-bottom:.55rem}
+        .ph-quick-section-title--safety{color:#8a6033}
+        .ph-quick-section-copy{font-size:.86rem;line-height:1.65;color:#3b554e;white-space:pre-line;overflow-wrap:anywhere;margin:0}
+        .ph-quick-footer{border-top:1px solid #d9e7e3;padding-top:1rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.85rem}
+        .ph-quick-caution{font-size:.75rem;line-height:1.45;color:#526b64;flex:1;min-width:12rem}
+        .ph-quick-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.5rem}
+        .ph-quick-actions a,.ph-quick-actions button{min-height:44px;padding:.6rem .75rem;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;font-size:.8rem;line-height:1.35;font-weight:620;border-radius:9px;text-align:center;border:1px solid #b7d6cd;color:#176b65;background:rgba(255,255,255,.65)}
+        .ph-quick-actions a{background:#0f766e;border-color:#0f766e;color:#fff}.ph-quick-actions a:hover{background:#115e59}.ph-quick-actions button:hover{background:#edf7f3}
+        @media(max-width:639px){
+            .med-card{width:300px;min-height:280px;padding:1rem}
+            .ph-quick-heading{gap:.6rem;flex-wrap:wrap}
+            .ph-quick-identity{flex-basis:100%;padding-inline-end:0}
+            .ph-quick-controls{margin-inline-start:auto}
+            .ph-quick-art{width:48px;height:48px}
+            .ph-quick-sections{grid-template-columns:1fr;gap:1rem}
+            .ph-quick-sections section+section{border-inline-start:0;border-top:1px solid #d9e7e3;padding-inline-start:0;padding-top:1rem}
+            .ph-quick-actions{width:100%}
+            .ph-quick-actions button,.ph-quick-actions a{flex:1}
         }
 
         /* ── Reveal Animation ── */
@@ -297,10 +651,6 @@
                 transform: none !important;
             }
 
-            .med-marquee-track {
-                animation: none !important;
-                overflow-x: auto;
-            }
         }
     </style>
 @endpush
@@ -312,21 +662,42 @@
     {{-- ══════════════════════ HERO SECTION ══════════════════════ --}}
     @include('partials.hero-medicheck-id')
 
-    {{-- ══════════════════════ CLINICAL INQUIRIES OVERVIEW (RANDOMIZED & SEVERITY TRIAGED) ══════════════════════ --}}
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20" id="section-conditions">
+    <div class="ph-home-content">
+    <script>
+        // During the existing boot window, visually masked content is not
+        // keyboard-focusable. No new delay; preserve SSR if scripting is disabled.
+        (() => {
+            const page = document.currentScript.parentElement, root = document.documentElement;
+            if (!root.hasAttribute('data-home-booting') || !('inert' in page) || !window.MutationObserver) return;
+            page.inert = true;
+            const observer = new MutationObserver(() => {
+                if (!root.hasAttribute('data-home-booting')) { page.inert = false; observer.disconnect(); }
+            });
+            observer.observe(root, {attributes:true,attributeFilter:['data-home-booting']});
+        })();
+    </script>
+    @include('partials.medicore-architecture-art')
 
-        <div class="text-center mb-8 sm:mb-10 reveal" data-delay="0">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-semibold mb-3.5 glass-soft text-teal-800 uppercase tracking-[0.16em]"
+    {{-- ══════════════════════ CLINICAL INQUIRIES OVERVIEW (RANDOMIZED & SEVERITY TRIAGED) ══════════════════════ --}}
+    @php
+        $caseUiLabels = json_decode(file_get_contents(resource_path('clinical-case-ui-localized.json')), true);
+        $caseUiLocale = array_key_exists(app()->getLocale(), $caseUiLabels) ? app()->getLocale() : 'en';
+        $caseUi = $caseUiLabels[$caseUiLocale];
+    @endphp
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20" id="section-conditions" data-case-locale="{{ $caseUiLocale }}">
+
+        <div class="ph-section-heading text-center reveal" data-delay="0">
+            <div class="ph-section-kicker"
                 data-case-static="badge">
-                Illustrative symptom examples
+                {{ $caseUi[0] }}
             </div>
-            <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight max-w-2xl mx-auto"
+            <h2 class="ph-section-title max-w-2xl mx-auto"
                 data-case-static="heading">
-                Explore symptom scenarios
+                {{ $caseUi[1] }}
             </h2>
-            <p class="text-xs sm:text-sm md:text-base text-slate-500 mt-2 sm:mt-3 max-w-xl mx-auto leading-relaxed"
+            <p class="ph-section-deck max-w-xl mx-auto"
                 data-case-static="description">
-                Explore sample symptom descriptions. Select one to fill MediCheck, then review and edit it before continuing.
+                {{ $caseUi[2] }}
             </p>
         </div>
 
@@ -512,113 +883,72 @@
             $displayedTopics = collect($allClinicalTopics)->shuffle()->take(12);
         @endphp
 
-        {{-- Document Dossier Cards with Raised Top-Left Tab --}}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 reveal" data-delay="100">
+        {{-- Illustrative clinical reference sheets; preserve the original query and all scenario fields. --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 doc-case-grid reveal" data-delay="100">
             @foreach($displayedTopics as $topic)
-                <button type="button" data-case-key="{{ $topic['title'] }}" onclick="pharmasisSelectCase(this)" class="doc-inquiry-card group"
-                    aria-label="Select example: {{ $topic['title'] }}">
-
-                    {{-- Raised Top-Left Document Tab / Ear --}}
-                    <div class="flex items-end">
-                        <div class="doc-tab-ear">
-                            <span
-                                class="text-[9px] font-bold tracking-wider uppercase text-slate-600 group-hover:text-teal-900 transition-colors" data-case-field="specialty">
-                                {{ $topic['specialty'] }}
-                            </span>
-                        </div>
+                @php
+                    $caseLevel = match($topic['severity_label']) {
+                        'Acute Triage' => 'acute',
+                        'Moderate Eval' => 'evaluation',
+                        default => 'routine',
+                    };
+                    $caseLevelLabel = $caseUi[match($caseLevel) {
+                        'acute' => 6,
+                        'evaluation' => 7,
+                        default => 8,
+                    }];
+                    $caseLocalized = $clinicalCaseData[$topic['title']][$caseUiLocale] ?? $topic;
+                    $caseContentLang = isset($clinicalCaseData[$topic['title']][$caseUiLocale]) ? $caseUiLocale : 'en';
+                @endphp
+                <button type="button" data-case-key="{{ $topic['title'] }}" data-case-level="{{ $caseLevel }}"
+                    onclick="pharmasisSelectCase(this)" class="doc-inquiry-card"
+                    aria-label="{{ $caseUi[10] . $caseLocalized['title'] . '. ' . $caseLevelLabel }}"
+                    aria-describedby="case-symptom-{{ $loop->index }}">
+                    <div class="doc-case-paper">
+                        <span class="doc-case-fold" aria-hidden="true"></span>
+                    <div class="doc-case-meta">
+                        <span class="doc-case-specialty" data-case-field="specialty" lang="{{ $caseContentLang }}">{{ $caseLocalized['specialty'] }}</span>
+                        <span class="doc-case-severity" data-case-severity-indicator title="{{ $caseLevelLabel }}" aria-hidden="true"></span>
+                        <span class="sr-only" data-case-field="severity_label" lang="{{ $caseUiLocale }}">{{ $caseLevelLabel }}</span>
                     </div>
-
-                    {{-- Main Document Card Body --}}
-                    <div class="doc-tab-body flex-1 flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between gap-2 mb-2.5">
-                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
-                                    style="color: {{ $topic['badge_color'] }}; background: {{ $topic['badge_bg'] }};" data-case-field="severity_label">
-                                    {{ $topic['severity_label'] }}
-                                </span>
-                                <span class="text-[10px] font-mono font-semibold text-slate-400">
-                                    <span data-case-static="file">FILE</span> #{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}
-                                </span>
-                            </div>
-                            <h3
-                                class="text-xs font-bold text-slate-900 leading-snug mb-1.5 group-hover:text-teal-800 transition-colors" data-case-field="title">
-                                {{ $topic['title'] }}
-                            </h3>
-                            <p class="text-[11px] text-slate-600 leading-relaxed line-clamp-3" data-case-field="symptom">
-                                {{ $topic['symptom'] }}
-                            </p>
-                        </div>
-                        <div
-                            class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-semibold text-slate-400 group-hover:text-teal-700 transition-colors">
-                            <span data-case-static="intake">Example intake</span>
-                            <span class="flex items-center gap-1 font-bold text-teal-800" data-case-static="action">Select file →</span>
-                        </div>
+                    <h3 class="doc-case-title" data-case-field="title" lang="{{ $caseContentLang }}">{{ $caseLocalized['title'] }}</h3>
+                    <p class="doc-case-symptom" id="case-symptom-{{ $loop->index }}" data-case-field="symptom" lang="{{ $caseContentLang }}">{{ $caseLocalized['symptom'] }}</p>
                     </div>
                 </button>
             @endforeach
         </div>
 
         <p class="text-center text-xs text-slate-600 mt-8 reveal" data-delay="200" data-case-static="disclaimer">
-            Illustrative examples, not validated diagnoses or patient records. Consult a licensed clinician for medical decisions.
+            {{ $caseUi[9] }}
         </p>
 
     </section>
 
     {{-- ══════════════════════ CONTINUOUS MEDICINE CATALOG CAROUSEL ══════════════════════ --}}
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-24" id="section-medicines" x-data="{
-                    quickModalOpen: false,
-                    selectedDrug: null,
-                    humanizedDrug: null,
-                    contextLang: (window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en'),
-                    contextLangOpen: false,
-                    get availableLangs() {
-                        return window.PharmasisI18n ? window.PharmasisI18n.languages : [];
-                    },
-                    openDetailModal(drug) {
-                        this.contextLang = window.PharmasisI18n ? window.PharmasisI18n.getLanguage() : 'en';
-                        this.selectedDrug = drug;
-                        this.humanizedDrug = window.PharmasisI18n ? window.PharmasisI18n.humanizeDrug(drug, this.contextLang) : drug;
-                        this.quickModalOpen = true;
-                    },
-                    switchContextLang(code) {
-                        this.contextLang = code;
-                        this.contextLangOpen = false;
-                        if (this.selectedDrug && window.PharmasisI18n) {
-                            this.humanizedDrug = window.PharmasisI18n.humanizeDrug(this.selectedDrug, code);
-                        }
-                    },
-                    init() {
-                        window.addEventListener('pharmasis:languageChanged', (e) => {
-                            this.contextLang = e.detail.lang;
-                            if (this.selectedDrug && window.PharmasisI18n) {
-                                this.humanizedDrug = window.PharmasisI18n.humanizeDrug(this.selectedDrug, e.detail.lang);
-                            }
-                        });
-                    }
-                }">
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20" id="section-medicines" x-data="pharmasisMedicineCatalog()">
 
         {{-- Header --}}
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4 reveal" data-delay="0">
+        <div class="ph-section-heading flex flex-col sm:flex-row sm:items-end justify-between gap-4 reveal" data-delay="0">
             <div>
-                <div class="flex items-center gap-2 mb-2">
-                    <p class="text-[10px] sm:text-[11px] font-bold text-teal-800 uppercase tracking-[0.16em]"
-                        data-i18n="med_repo_badge">Active Medicine Repository</p>
-                </div>
-                <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl text-ink-900 leading-tight">
-                    <span data-i18n="med_repo_title_1">Continuous pharmacological</span>
-                    <span class="display-italic text-primary" data-i18n="med_repo_title_2">catalog stream</span>
+                <p class="ph-section-kicker" data-i18n="med_repo_badge">Medicine references</p>
+                <h2 class="ph-section-title">
+                    <span data-i18n="med_repo_title_1">Explore the medicine</span>
+                    <span class="ph-section-accent" data-i18n="med_repo_title_2">reference directory</span>
                 </h2>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-lg" data-i18n="med_repo_desc">
-                    Hover anywhere over the catalog to pause and inspect formulations in detail.
+                <p class="ph-section-deck max-w-lg" data-i18n="med_repo_desc">
+                    Choose a medicine to review its reference information or open the full monograph.
                 </p>
             </div>
 
-            <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-                <span
-                    class="text-[10px] sm:text-[11px] font-medium text-slate-400 bg-white/80 border border-slate-200 px-3 py-1.5 rounded-full shadow-sm"
-                    data-i18n="med_repo_autoscroll">
-                    Auto-scrolling · Hover to pause
-                </span>
+            <div class="relative flex items-center gap-2.5 sm:gap-3 flex-wrap">
+                @if($featured->isNotEmpty())
+                <span class="ph-med-autoscroll-note text-xs text-slate-600" data-i18n="med_repo_autoscroll">Auto-scrolling · Hover to pause</span>
+                <button type="button" class="ph-med-carousel-control" @click="carouselPaused = !carouselPaused"
+                    :aria-pressed="carouselPaused" :aria-label="carouselControlLabel" :title="carouselControlLabel">
+                    <svg x-show="!carouselPaused" aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    <svg x-show="carouselPaused" x-cloak aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M5 3l8 5-8 5V3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                </button>
+                @endif
                 <a href="{{ route('drugs.search') }}"
                     class="px-4 sm:px-5 py-2 rounded-full text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm inline-flex items-center gap-1.5 transition-colors">
                     <span data-i18n="med_repo_browse_btn">Browse Full Directory</span>
@@ -633,30 +963,27 @@
 
         @if($featured->isNotEmpty())
         {{-- Infinite Smooth Auto-Scroll Track (Glassmorphism Cards) --}}
-        <div class="med-marquee-container reveal" data-delay="100">
-            <div class="med-marquee-track">
-                @php
-                    $drugList = array_merge($featured->all(), $featured->all());
-                @endphp
-
-                @foreach($drugList as $drug)
+        <div class="med-marquee-container reveal" data-delay="100" tabindex="0" role="region" data-i18n-aria="med_repo_badge" aria-label="Medicine reference directory">
+            <div class="med-marquee-track" :class="{ 'is-paused': carouselPaused }">
+                @foreach([false, true] as $duplicate)
+                <div class="med-marquee-group" @if($duplicate) data-duplicate aria-hidden="true" @endif>
+                @foreach($featured as $drug)
                     @php
                         $isDto = $drug instanceof \App\DTOs\DrugDTO;
                         $name = $drug->name ?? 'Unknown Medicine';
                         $generic = $drug->generic_name ?? '';
                         $drugClass = $drug->drug_class ?? 'Therapeutic Agent';
-                        $rawUses = $isDto ? $drug->uses : \App\Models\Drug::cleanField($drug->uses);
-                        $usesText = !empty($rawUses) ? $rawUses : 'Clinical monograph details available upon inspection.';
-                        $sideEffects = $isDto ? ($drug->side_effects ?? '') : \App\Models\Drug::cleanField($drug->side_effects ?? '');
+                        $rawUses = \App\Services\MedicineReferenceDisplay::text($drug->uses ?? null);
+                        $usesText = $rawUses ?? 'Clinical monograph details available upon inspection.';
+                        $sideEffects = \App\Services\MedicineReferenceDisplay::text($drug->side_effects ?? null);
                         $href = $isDto ? route('drugs.show_fda', $drug->slug ?? Str::slug($name)) : route('drugs.show', $drug->id);
-                        $initials = strtoupper(substr($name, 0, 2));
 
                         $drugJson = [
                             'id' => $drug->id ?? null,
                             'name' => $name,
                             'generic' => $generic,
                             'class' => $drugClass,
-                            'uses' => $rawUses,
+                            'uses' => $usesText,
                             'side_effects' => $sideEffects,
                             'url' => $href,
                             'is_fda' => !empty($drug->is_fda),
@@ -664,52 +991,28 @@
                         ];
                     @endphp
 
-                    <div class="med-card p-5 flex flex-col justify-between">
-                        <div>
-                            {{-- Header --}}
-                            <div class="flex items-start justify-between gap-2 mb-3">
-                                <span
-                                    class="text-[10px] font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-md border border-teal-100">
-                                    {{ $initials }} · RX
-                                </span>
-                                <span
-                                    class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100/90 text-slate-700 max-w-[170px] truncate border border-slate-200">
-                                    {{ $drugClass }}
-                                </span>
+                    <article class="med-card">
+                        <div class="med-card__identity">
+                            <div class="min-w-0">
+                                <p class="med-card__class line-clamp-2" title="{{ $drugClass }}">{{ $drugClass }}</p>
+                                <h3 class="med-card__name line-clamp-2" title="{{ $name }}"><a href="{{ $href }}" @if($duplicate) tabindex="-1" @endif>{{ $name }}</a></h3>
+                                <p class="med-card__generic line-clamp-2" title="{{ $generic ?: 'Standard Formulation' }}">{{ $generic ?: 'Standard Formulation' }}</p>
                             </div>
-
-                            {{-- Name --}}
-                            <h3
-                                class="font-bold text-slate-900 text-sm leading-snug mb-1 line-clamp-1 hover:text-teal-700 transition-colors">
-                                <a href="{{ $href }}">{{ $name }}</a>
-                            </h3>
-                            <p class="text-xs text-slate-400 italic mb-2.5 truncate">
-                                {{ $generic ?: 'Standard Formulation' }}
-                            </p>
-
-                            {{-- Description --}}
-                            <p class="text-xs text-slate-600 leading-relaxed line-clamp-3 mb-4">
-                                {{ Str::limit($usesText, 105) }}
-                            </p>
+                            <svg class="med-card__art" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><use href="#mc-art-catalog"/></svg>
                         </div>
-
-                        {{-- Card Actions --}}
-                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                            <button @click="openDetailModal({{ json_encode($drugJson) }})" type="button"
-                                class="text-xs font-semibold text-teal-800 hover:text-teal-900 hover:bg-teal-50 px-2.5 py-1.5 rounded-lg transition-colors"
-                                data-i18n-title="med_repo_quick_info">
+                        <p class="med-card__excerpt">{{ Str::limit($usesText, 180) }}</p>
+                        <div class="med-card__actions">
+                            <button @click="openDetailModal({{ json_encode($drugJson) }}, $event)" type="button" @if($duplicate) tabindex="-1" @endif data-i18n-title="med_repo_quick_info">
                                 <span data-i18n="med_repo_quick_info">Quick Info</span>
                             </button>
-
-                            <a href="{{ $href }}"
-                                class="text-xs font-bold text-slate-700 hover:text-teal-700 inline-flex items-center gap-1 transition-colors">
+                            <a href="{{ $href }}" @if($duplicate) tabindex="-1" @endif>
                                 <span data-i18n="med_repo_monograph">Monograph</span>
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                </svg>
+                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             </a>
                         </div>
-                    </div>
+                    </article>
+                @endforeach
+                </div>
                 @endforeach
             </div>
         </div>
@@ -717,41 +1020,29 @@
         @endif
 
         {{-- Quick View Modal (Alpine) — AI Humanized + In-Modal Language Switcher --}}
-        <div x-show="quickModalOpen" x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 transform scale-95" x-transition:enter-end="opacity-100 transform scale-100"
-            x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 transform scale-100"
-            x-transition:leave-end="opacity-0 transform scale-95"
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-            style="display: none;">
+        <dialog x-ref="quickModalDialog" class="ph-quick-dialog" data-quick-state="closed"
+            aria-labelledby="ph-quick-medicine-title" aria-modal="true"
+            @click.self="closeDetailModal()" @cancel.prevent="handleQuickEscape()"
+            @keydown.escape.stop.prevent="handleQuickEscape()">
 
-            <div @click.away="quickModalOpen = false"
-                class="bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl max-w-2xl lg:max-w-3xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-white/90 relative transform transition-all">
+            <div class="ph-quick-panel bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl max-w-2xl lg:max-w-3xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-white/90 relative">
                 <template x-if="humanizedDrug">
                     <div class="flex flex-col">
-                        {{-- Modal Header Bar --}}
-                        <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2 mb-1 flex-wrap">
-                                    <span
-                                        class="text-[9.5px] font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200"
-                                        x-text="humanizedDrug.displayClass || humanizedDrug.class"></span>
-                                    <div class="badge-antigravity-ai px-2 py-0.5 rounded-full flex items-center gap-1 text-[9.5px] font-bold">
-                                        <svg class="w-2.5 h-2.5 text-indigo-600 animate-spin" style="animation-duration: 9s;" fill="none" viewBox="0 0 24 24">
-                                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
-                                        </svg>
-                                        <span class="text-antigravity-gradient" data-i18n="med_repo_ai_badge">AI Humanized</span>
-                                    </div>
+                        <header class="ph-quick-heading">
+                            <div class="ph-quick-identity">
+                                <svg class="ph-quick-art" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><use href="#mc-art-catalog"/></svg>
+                                <div class="min-w-0">
+                                    <p class="ph-quick-class" x-text="humanizedDrug.displayClass || humanizedDrug.class"></p>
+                                    <h3 id="ph-quick-medicine-title" class="ph-quick-title" x-text="humanizedDrug.name"></h3>
+                                    <p class="ph-quick-generic" x-text="humanizedDrug.displayGeneric || (humanizedDrug.generic ? 'Generic: ' + humanizedDrug.generic : 'Standard Formulation')"></p>
                                 </div>
-                                <h3 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug" x-text="humanizedDrug.name"></h3>
-                                <p class="text-xs text-slate-500 italic mt-0.5 truncate"
-                                    x-text="humanizedDrug.displayGeneric || (humanizedDrug.generic ? 'Generic: ' + humanizedDrug.generic : 'Standard Formulation')"></p>
                             </div>
 
-                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <div class="ph-quick-controls">
                                 {{-- In-Modal Context Language Switcher --}}
                                 <div class="relative" @click.outside="contextLangOpen = false">
                                     <button type="button" @click="contextLangOpen = !contextLangOpen"
-                                        class="flex items-center gap-1.5 text-[11px] font-bold text-teal-800 bg-white border border-teal-200 px-2.5 py-1 rounded-lg hover:bg-teal-50 transition-colors shadow-sm focus:outline-none">
+                                        class="ph-quick-control" :aria-expanded="contextLangOpen" data-i18n-aria="med_repo_context_lang" aria-label="Context language">
                                         <svg class="w-3 h-3 text-teal-700 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                                         </svg>
@@ -781,72 +1072,36 @@
                                 </div>
 
                                 {{-- Close Button --}}
-                                <button @click="quickModalOpen = false"
-                                    class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-                                    aria-label="Close modal">
+                                <button type="button" data-quick-close @click="closeDetailModal()"
+                                    class="ph-quick-control"
+                                    data-i18n-aria="pricing_compare_close" aria-label="Close modal">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                                     </svg>
                                 </button>
                             </div>
-                        </div>
+                        </header>
 
                         <p x-show="humanizedDrug.sourceTextNotLocalized" class="text-xs text-slate-600 mt-2" x-text="window.PharmasisI18n?.translations[contextLang]?.med_repo_original_language || 'Medical reference text is displayed in its original language.'"></p>
-                        {{-- Essential Compact 2-Column Grid --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 my-4">
-                            {{-- Card 1: Therapeutic Indications --}}
-                            <div class="p-4 rounded-xl bg-white border border-slate-200 flex flex-col">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <div class="w-6 h-6 rounded-md bg-teal-600/10 text-teal-700 flex items-center justify-center flex-shrink-0">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                                        </svg>
-                                    </div>
-                                    <h4 class="font-bold text-teal-950 uppercase tracking-wider text-[10.5px]"
-                                        data-i18n="med_repo_indications">Therapeutic Indications</h4>
-                                </div>
-                                <p class="text-slate-700 text-xs leading-relaxed flex-1"
-                                    x-text="humanizedDrug.displayUses || humanizedDrug.uses"></p>
-                            </div>
-
-                            {{-- Card 2: Adverse Effects & Precautions --}}
-                            <div class="p-4 rounded-xl bg-white border border-slate-200 flex flex-col">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <div class="w-6 h-6 rounded-md bg-amber-600/10 text-amber-700 flex items-center justify-center flex-shrink-0">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                        </svg>
-                                    </div>
-                                    <h4 class="font-bold text-amber-950 uppercase tracking-wider text-[10.5px]"
-                                        data-i18n="med_repo_adverse">Adverse Effects &amp; Precautions</h4>
-                                </div>
-                                <p class="text-amber-900/90 text-xs leading-relaxed flex-1"
-                                    x-text="humanizedDrug.displaySideEffects || humanizedDrug.side_effects || 'Consult a healthcare professional regarding potential adverse reactions.'"></p>
-                            </div>
+                        <div class="ph-quick-sections">
+                            <section>
+                                <h4 class="ph-quick-section-title" data-i18n="med_repo_indications">Therapeutic Indications</h4>
+                                <p class="ph-quick-section-copy" x-text="humanizedDrug.displayUses || humanizedDrug.uses"></p>
+                            </section>
+                            <section>
+                                <h4 class="ph-quick-section-title ph-quick-section-title--safety" data-i18n="med_repo_adverse">Adverse Effects &amp; Precautions</h4>
+                                <p class="ph-quick-section-copy" x-text="humanizedDrug.displaySideEffects || humanizedDrug.side_effects || 'Consult a healthcare professional regarding potential adverse reactions.'"></p>
+                            </section>
                         </div>
-
-                        {{-- Modal Footer Actions --}}
-                        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                            <div class="flex items-center gap-1.5 text-[10.5px] text-slate-400">
-                                <svg class="w-3 h-3 text-teal-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd"
-                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                        clip-rule="evenodd" />
-                                </svg>
-                                <span data-i18n="med_repo_reference_only">Reference excerpt · not clinically verified</span>
-                            </div>
-
-                            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                        <footer class="ph-quick-footer">
+                            <p class="ph-quick-caution" data-i18n="med_repo_reference_only">Reference excerpt · not clinically verified</p>
+                            <div class="ph-quick-actions">
                                 <button
-                                    @click="pharmasisFillCondition('Provide comprehensive clinical details for ' + humanizedDrug.name + ' (' + (humanizedDrug.generic || '') + ')'); quickModalOpen = false;"
-                                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-50 text-teal-800 hover:bg-teal-100 transition-colors shadow-sm"
-                                    data-i18n="med_repo_analyze_btn">
+                                    @click="closeDetailModal(() => pharmasisFillCondition('Provide comprehensive clinical details for ' + humanizedDrug.name + ' (' + (humanizedDrug.generic || '') + ')'))"
+                                    type="button" data-i18n="med_repo_analyze_btn">
                                     Analyze with MediCheck
                                 </button>
-                                <a :href="humanizedDrug.url"
-                                    class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-700 to-teal-800 text-white hover:from-teal-800 hover:to-teal-900 shadow-sm transition-all inline-flex items-center gap-1">
+                                <a :href="humanizedDrug.url">
                                     <span data-i18n="med_repo_open_monograph">Full Monograph</span>
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -854,11 +1109,11 @@
                                     </svg>
                                 </a>
                             </div>
-                        </div>
+                        </footer>
                     </div>
                 </template>
             </div>
-        </div>
+        </dialog>
 
     </section>
 
@@ -867,43 +1122,76 @@
         $architecturePath = resource_path('medicore-architecture-localized.json');
         $architectureData = is_file($architecturePath)
             ? (json_decode(file_get_contents($architecturePath), true) ?: []) : [];
+        $architecturePreviewModes = array_intersect_key(
+            $architectureData[app()->getLocale()] ?? [],
+            array_flip(['medi_facts','medi_check','medi_combo'])
+        );
+        $architecturePreviewMode = reset($architecturePreviewModes) ?: null;
+        $architecturePreviewStage = $architecturePreviewMode['stages'][0] ?? null;
     @endphp
 
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 overflow-hidden" id="section-how" x-data="medicoreArchitecture()">
         <style>
             #section-how .mc-workflow { max-width: 1050px; margin-inline: auto; }
-            #section-how .mc-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 0 18px; border-bottom: 1px solid #dbe5e5; }
+            #section-how .mc-workflow-skeleton { display: none; }
+            html[data-home-booting] #section-how .mc-workflow:not(.mc-workflow-skeleton) { display:none!important; }
+            html[data-home-booting] #section-how .mc-workflow-skeleton { display:block; }
+            #section-how .mc-workflow-skeleton .mc-sk-copy {
+                color:transparent;
+                background:linear-gradient(transparent 15%,#dfecea 15%,#dfecea 75%,transparent 75%);
+                border-radius:3px;
+                -webkit-box-decoration-break:clone;
+                box-decoration-break:clone;
+            }
+            #section-how .mc-workflow-skeleton .mc-node {
+                background:linear-gradient(145deg,#e9f1ef,#dce9e6);border-radius:18px;box-shadow:inset 0 1px 1px #fff;color:transparent;
+            }
+            #section-how .mc-workflow-skeleton .mc-track { stroke:#dfebe9; }
+            #section-how .mc-workflow-skeleton li::marker { color:#dfecea; }
+            @media(prefers-reduced-motion:no-preference) {
+                html[data-home-input-mode]:not([data-home-booting]) #section-how .mc-workflow:not(.mc-workflow-skeleton) {
+                    animation:mc-home-intake-reveal 140ms ease-out;
+                }
+            }
+            #section-how .mc-toolbar { display: flex; align-items: center; justify-content: center; position:relative; gap: 16px; padding-block: 0 18px; border-bottom: 1px solid #dbe5e5; }
             #section-how .mc-mode-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 28px; }
             #section-how .mc-mode { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; position: relative; color: #64748b; font-size: 13px; font-weight: 600; text-align: start; }
             #section-how .mc-mode::after { position: absolute; content: ""; height: 2px; inset-inline: 0; bottom: 0; background: transparent; border-radius: 2px; }
             #section-how .mc-mode.is-current { color: #0f766e; }
             #section-how .mc-mode.is-current::after { background: #0f766e; }
-            #section-how .mc-flow-controls { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 0 8px 12px; font-size: 12px; font-weight: 600; color: #145e59; white-space: nowrap; }
+            #section-how .mc-flow-controls { display: inline-flex; align-items: center; justify-content: center; min-width:44px; min-height:44px; padding:10px; color:#145e59; border:1px solid #c9dfd9; border-radius:12px; background:rgba(255,255,255,.52); box-shadow:inset 0 1px 0 #fff; flex-shrink:0; }
+            #section-how .mc-flow-controls:hover { background:#e9f6f2; color:#0f766e; }
+            #section-how .mc-flow-controls svg { width:18px;height:18px; }
+            /* Auto-advance is optional; keep a usable keyboard/AT pause control
+               without a permanent decorative button on the right. */
+            #section-how .mc-flow-controls:not(:focus-visible){position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;box-shadow:none}
+            #section-how .mc-flow-controls:focus-visible{position:absolute;inset-inline-end:0;top:0;z-index:2;outline:2px solid #0f766e;outline-offset:3px}
             #section-how button:focus-visible { outline: 2px solid #0f766e; outline-offset: 5px; border-radius: 4px; }
             #section-how .mc-canvas { position: relative; height: 320px; isolation: isolate; margin-block: 12px 4px; }
             #section-how .mc-orbit { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
             #section-how .mc-orbit-mobile { display: none; }
             #section-how .mc-track { fill: none; stroke: #b8ceca; stroke-width: 1.7; vector-effect: non-scaling-stroke; stroke-linecap: round; }
             #section-how .mc-track.is-passed { stroke: #448e82; stroke-width: 2; }
-            #section-how .mc-track.is-next { stroke: #0f766e; stroke-dasharray: 5 7; animation: mc-stream 1.4s linear infinite; }
-            #section-how .mc-canvas.is-paused .mc-track { animation-play-state: paused; }
-            @keyframes mc-stream { to { stroke-dashoffset: -24; } }
-            #section-how .mc-step { position: absolute; inset-inline-start: var(--x); top: var(--y); transform: translate(-50%, -25px); width: 23%; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: #475569; background: transparent; z-index: 1; }
-            [dir=rtl] #section-how .mc-step { transform: translate(50%, -25px); }
+            #section-how .mc-track-progress { fill:none;stroke:#0f766e;stroke-width:2.5;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1; }
+            #section-how .mc-step { position: absolute; inset-inline-start: var(--x); top: var(--y); transform: translate(-50%, -43px); width: 23%; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: #475569; background: transparent; z-index: 1; }
+            [dir=rtl] #section-how .mc-step { transform: translate(50%, -43px); }
             [dir=rtl] #section-how .mc-orbit { transform: scaleX(-1); }
             #section-how .mc-step:nth-of-type(1) { --x: 12.5%; --y: 25%; }
             #section-how .mc-step:nth-of-type(2) { --x: 37.5%; --y: 60%; }
             #section-how .mc-step:nth-of-type(3) { --x: 62.5%; --y: 25%; }
             #section-how .mc-step:nth-of-type(4) { --x: 87.5%; --y: 60%; }
-            #section-how .mc-node { width: 50px; height: 50px; border: 1px solid #b8ceca; background: #fcfefd; color: #547a75; display: grid; place-items: center; border-radius: 50%; font: 600 13px ui-monospace, monospace; transition: background .3s ease, color .3s ease, box-shadow .3s ease, transform .3s ease; flex-shrink: 0; }
-            #section-how .mc-stage-title { font-size: 13px; line-height: 1.45; font-weight: 600; overflow-wrap: anywhere; max-width: 100%; background: #fcfefd; padding: 3px 6px; border-radius: 4px; }
-            #section-how .mc-step.is-active .mc-node { background: #0f766e; color: #fff; border-color: #0f766e; box-shadow: 0 0 0 7px #d7ebe6; transform: scale(1.05); }
-            #section-how .mc-step.is-active .mc-stage-title { color: #115e59; }
-            #section-how .mc-step.is-passed .mc-node { color: #115e59; background: #eaf5f1; border-color: #7eb3a8; }
+            #section-how .mc-node { width:86px; height:86px; display:grid; place-items:center; flex-shrink:0; transition: transform .25s ease, filter .25s ease; }
+            #section-how .mc-art { width:100%; height:100%; overflow:visible; filter:drop-shadow(0 5px 4px rgba(25,84,81,.14)); }
+            #section-how .mc-stage-title { font-size:14px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; max-width:100%; background:transparent; padding:3px 6px; }
+            #section-how .mc-step.is-active .mc-node { transform:translateY(-3px) scale(1.09); filter:saturate(1.15); }
+            #section-how .mc-step.is-active .mc-stage-title { color:#0f766e; font-weight:700; }
+            #section-how .mc-step:hover .mc-node { transform:translateY(-3px) scale(1.05); }
+            #section-how .mc-step.is-active:hover .mc-node { transform:translateY(-3px) scale(1.09); }
+            #section-how .mc-step.is-passed .mc-stage-title { color:#315e58; }
             #section-how .mc-details { padding-block: 24px 6px; border-top: 1px solid #dbe5e5; }
             #section-how .mc-detail-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px 42px; }
             #section-how .mc-detail-heading { display: flex; align-items: start; gap: 12px; }
-            #section-how .mc-detail-heading .mc-node { width: 34px; height: 34px; font-size: 11px; }
+            #section-how .mc-detail-heading .mc-node { width:48px; height:48px; }
             #section-how .mc-details h4 { color: #134e4a; font-weight: 600; font-size: 13px; }
             #section-how .mc-detail-caption { color: #64748b; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
             #section-how .mc-output { padding-block: 12px; border-top: 1px solid #dbe5e5; }
@@ -916,7 +1204,10 @@
                 #section-how .mc-canvas { height: 510px; margin-block: 20px 0; }
                 #section-how .mc-orbit-desktop { display: none; }
                 #section-how .mc-orbit-mobile { display: block; }
-                #section-how .mc-step { width: 48%; }
+                #section-how .mc-step { width: 48%; transform:translate(-50%,-34px);gap:6px; }
+                [dir=rtl] #section-how .mc-step { transform:translate(50%,-34px); }
+                #section-how .mc-step .mc-node { width:68px;height:68px; }
+                #section-how .mc-stage-title { font-size:12px; }
                 #section-how .mc-step:nth-of-type(1) { --x: 27%; --y: 8%; }
                 #section-how .mc-step:nth-of-type(2) { --x: 73%; --y: 31%; }
                 #section-how .mc-step:nth-of-type(3) { --x: 27%; --y: 54%; }
@@ -926,57 +1217,113 @@
             @media (prefers-reduced-motion: reduce) {
                 #section-how .mc-track { animation: none; }
                 #section-how .mc-node { transition: none; }
-                #section-how .mc-dot { display: none; }
+                #section-how .mc-step .mc-node { transform:none!important; }
+                #section-how .mc-track-progress { visibility:hidden; }
             }
         </style>
 
-        <header class="text-center mb-8 sm:mb-10">
-            <p class="text-[11px] font-semibold text-teal-800 uppercase tracking-[.16em] mb-3" x-text="labels[0]">MediCore Architecture</p>
-            <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight max-w-3xl mx-auto" x-text="labels[1]">MediCore Clinical Architecture</h2>
-            <p class="mt-3 text-sm leading-relaxed text-slate-600 max-w-2xl mx-auto" x-text="labels[2]">Three layers illustrate how Pharmasis organizes references and pre-consultation information. Examples are not clinical validation.</p>
+        <header class="ph-section-heading text-center">
+            <p class="ph-section-kicker" x-text="labels[0]">MediCore Architecture</p>
+            <h2 class="ph-section-title max-w-3xl mx-auto"><span x-text="labels[1].split('MediCore')[0]"></span><span class="ph-section-accent">MediCore</span><span x-text="labels[1].split('MediCore')[1] || ''"> Clinical Architecture</span></h2>
+            <p class="ph-section-deck max-w-2xl mx-auto" x-text="labels[2]">Three layers illustrate how Pharmasis organizes references and pre-consultation information. Examples are not clinical validation.</p>
         </header>
 
+        {{-- Workflow controls and diagram are hydrated on the client; reserve the
+             real default mode geometry from the server's illustrative catalog. --}}
+        @if($architecturePreviewMode && $architecturePreviewStage)
+            <div class="mc-workflow mc-workflow-skeleton" aria-hidden="true">
+                <div class="mc-toolbar">
+                    <div class="mc-mode-switch">
+                        @foreach($architecturePreviewModes as $modeKey=>$mode)
+                            <span class="mc-mode"><span class="mc-sk-copy">{{ ['medi_facts'=>'MediFacts','medi_check'=>'MediCheck','medi_combo'=>'MediCombo'][$modeKey] }}</span></span>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="mc-canvas">
+                    <svg class="mc-orbit mc-orbit-desktop" viewBox="0 0 1000 320" preserveAspectRatio="none">
+                        <path class="mc-track" d="M125 80 C240 80 260 192 375 192 M375 192 C490 192 510 80 625 80 M625 80 C740 80 760 192 875 192"/>
+                    </svg>
+                    <svg class="mc-orbit mc-orbit-mobile" viewBox="0 0 400 510" preserveAspectRatio="none">
+                        <path class="mc-track" d="M108 40.8 C190 40.8 210 158.1 292 158.1 M292 158.1 C210 158.1 190 275.4 108 275.4 M108 275.4 C190 275.4 210 392.7 292 392.7"/>
+                    </svg>
+                    @foreach($architecturePreviewMode['stages'] ?? [] as $stage)
+                        <span class="mc-step"><span class="mc-node"></span><span class="mc-stage-title"><span class="mc-sk-copy">{{ $stage['title'] ?? '' }}</span></span></span>
+                    @endforeach
+                </div>
+                <div class="mc-details">
+                    <div class="mc-detail-grid">
+                        <div class="min-w-0">
+                            <p class="mc-detail-caption"><span class="mc-sk-copy">{{ $architecturePreviewMode['title'] ?? '' }}</span></p>
+                            <p class="text-sm font-medium text-slate-800 leading-relaxed mb-4"><span class="mc-sk-copy">{{ $architecturePreviewMode['summary'] ?? '' }}</span></p>
+                            <div class="mc-detail-heading mb-5">
+                                <span class="mc-node flex-shrink-0"></span>
+                                <div class="min-w-0">
+                                    <h4><span class="mc-sk-copy">{{ $architecturePreviewStage['title'] ?? '' }}</span></h4>
+                                    <p class="mt-1 text-sm text-slate-600 leading-relaxed"><span class="mc-sk-copy">{{ $architecturePreviewStage['desc'] ?? '' }}</span></p>
+                                </div>
+                            </div>
+                            <p class="mc-detail-caption"><span class="mc-sk-copy">Sample query</span></p>
+                            <p class="text-sm text-slate-600 leading-relaxed"><span class="mc-sk-copy">{{ $architecturePreviewMode['sampleInput'] ?? '' }}</span></p>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="mc-detail-caption"><span class="mc-sk-copy">Illustrative output</span></p>
+                            @foreach($architecturePreviewMode['outputs'] ?? [] as $output)
+                                <div class="mc-output">
+                                    <p class="text-[11px] font-semibold text-teal-800"><span class="mc-sk-copy">{{ $output['role'] ?? '' }}</span></p>
+                                    <h4 class="mt-1"><span class="mc-sk-copy">{{ $output['title'] ?? '' }}</span></h4>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-600"><span class="mc-sk-copy">{{ $output['summary'] ?? '' }}</span></p>
+                                    <ul class="mt-2 space-y-1 text-xs leading-relaxed">
+                                        @foreach($output['points'] ?? [] as $point)
+                                            <li><span class="mc-sk-copy">{{ $point }}</span></li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
         <p x-show="!modes.length" class="text-sm text-slate-600 text-center" x-text="labels[4]"></p>
-        <div class="mc-workflow" x-show="modes.length" x-cloak>
+        <div class="mc-workflow" x-show="modes.length" x-cloak
+            @focusin="setKeyboardFocus($event.target.matches(':focus-visible'))" @focusout="if (!$el.contains($event.relatedTarget)) setKeyboardFocus(false)">
             <div class="mc-toolbar">
                 <div class="mc-mode-switch" role="group" :aria-label="labels[3]">
                     <template x-for="(mode, mIdx) in modes" :key="mode.id">
                         <button type="button" class="mc-mode" :class="{ 'is-current': activeMode === mIdx }"
                             @click="choose(mIdx, 0)" :aria-pressed="activeMode === mIdx">
-                            <span class="font-mono text-[10px]" x-text="String(mIdx + 1).padStart(2, '0')"></span>
-                            <span x-text="['MediFacts', 'MediCheck', 'MediCombo'][mIdx]"></span>
+                            <span x-text="({medi_facts:'MediFacts',medi_check:'MediCheck',medi_combo:'MediCombo'})[mode.id]"></span>
                         </button>
                     </template>
                 </div>
                 <button type="button" class="mc-flow-controls" @click="togglePlay()"
-                    :aria-label="playing ? labels[5] : labels[6]">
+                    :aria-label="playing ? labels[5] : labels[6]" :title="playing ? labels[5] : labels[6]">
                     <svg x-show="playing" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     <svg x-show="!playing" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 3l8 5-8 5V3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-                    <span x-text="playing ? labels[5] : labels[6]"></span>
                 </button>
             </div>
-            <div class="mc-canvas" :class="{ 'is-paused': !playing }" :aria-label="active?.title">
+            <div class="mc-canvas" :class="{ 'is-paused': !isPlaying }" :aria-label="active?.title">
                 <svg class="mc-orbit mc-orbit-desktop" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true">
-                    <path class="mc-track" :class="{ 'is-passed': activeStage > 0, 'is-next': activeStage === 0 && playing }" d="M125 80 C240 80 260 192 375 192"/>
-                    <path class="mc-track" :class="{ 'is-passed': activeStage > 1, 'is-next': activeStage === 1 && playing }" d="M375 192 C490 192 510 80 625 80"/>
-                    <path class="mc-track" :class="{ 'is-passed': activeStage > 2, 'is-next': activeStage === 2 && playing }" d="M625 80 C740 80 760 192 875 192"/>
-                    <circle class="mc-dot" x-show="playing && activeStage === 0" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M125 80 C240 80 260 192 375 192"/></circle>
-                    <circle class="mc-dot" x-show="playing && activeStage === 1" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M375 192 C490 192 510 80 625 80"/></circle>
-                    <circle class="mc-dot" x-show="playing && activeStage === 2" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M625 80 C740 80 760 192 875 192"/></circle>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 0 }" d="M125 80 C240 80 260 192 375 192"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 1 }" d="M375 192 C490 192 510 80 625 80"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 2 }" d="M625 80 C740 80 760 192 875 192"/>
+                    <path class="mc-track-progress" x-show="activeStage === 0" pathLength="1" :style="{strokeDashoffset: 1-progress}" d="M125 80 C240 80 260 192 375 192"/>
+                    <path class="mc-track-progress" x-show="activeStage === 1" pathLength="1" :style="{strokeDashoffset: 1-progress}" d="M375 192 C490 192 510 80 625 80"/>
+                    <path class="mc-track-progress" x-show="activeStage === 2" pathLength="1" :style="{strokeDashoffset: 1-progress}" d="M625 80 C740 80 760 192 875 192"/>
                 </svg>
                 <svg class="mc-orbit mc-orbit-mobile" viewBox="0 0 400 510" preserveAspectRatio="none" aria-hidden="true">
-                    <path class="mc-track" :class="{ 'is-passed': activeStage > 0, 'is-next': activeStage === 0 && playing }" d="M108 40.8 C190 40.8 210 158.1 292 158.1"/>
-                    <path class="mc-track" :class="{ 'is-passed': activeStage > 1, 'is-next': activeStage === 1 && playing }" d="M292 158.1 C210 158.1 190 275.4 108 275.4"/>
-                    <path class="mc-track" :class="{ 'is-passed': activeStage > 2, 'is-next': activeStage === 2 && playing }" d="M108 275.4 C190 275.4 210 392.7 292 392.7"/>
-                    <circle class="mc-dot" x-show="playing && activeStage === 0" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M108 40.8 C190 40.8 210 158.1 292 158.1"/></circle>
-                    <circle class="mc-dot" x-show="playing && activeStage === 1" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M292 158.1 C210 158.1 190 275.4 108 275.4"/></circle>
-                    <circle class="mc-dot" x-show="playing && activeStage === 2" r="4" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M108 275.4 C190 275.4 210 392.7 292 392.7"/></circle>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 0 }" d="M108 40.8 C190 40.8 210 158.1 292 158.1"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 1 }" d="M292 158.1 C210 158.1 190 275.4 108 275.4"/>
+                    <path class="mc-track" :class="{ 'is-passed': activeStage > 2 }" d="M108 275.4 C190 275.4 210 392.7 292 392.7"/>
+                    <path class="mc-track-progress" x-show="activeStage === 0" pathLength="1" :style="{strokeDashoffset: 1-progress}" d="M108 40.8 C190 40.8 210 158.1 292 158.1"/>
+                    <path class="mc-track-progress" x-show="activeStage === 1" pathLength="1" :style="{strokeDashoffset: 1-progress}" d="M292 158.1 C210 158.1 190 275.4 108 275.4"/>
+                    <path class="mc-track-progress" x-show="activeStage === 2" pathLength="1" :style="{strokeDashoffset: 1-progress}" d="M108 275.4 C190 275.4 210 392.7 292 392.7"/>
                 </svg>
                 <template x-for="(stage, sIdx) in (active?.stages || [])" :key="active.id + ':' + stage.num">
                     <button type="button" class="mc-step" @click="choose(activeMode, sIdx)"
                         :class="{ 'is-active': activeStage === sIdx, 'is-passed': sIdx < activeStage }"
                         :aria-pressed="activeStage === sIdx" :aria-label="active.title + ': ' + stage.title">
-                        <span class="mc-node" x-text="stage.num"></span>
+                        <span class="mc-node" aria-hidden="true"><svg class="mc-art" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><use :href="'#mc-art-' + artworkFor(active.id, sIdx)"/></svg></span>
                         <span class="mc-stage-title" x-text="stage.title"></span>
                     </button>
                 </template>
@@ -988,7 +1335,7 @@
                         <p class="mc-detail-caption" x-text="active?.title"></p>
                         <p class="text-sm font-medium text-slate-800 leading-relaxed mb-4" x-text="active?.summary"></p>
                         <div class="mc-detail-heading mb-5">
-                            <span class="mc-node flex-shrink-0" x-text="currentStage?.num"></span>
+                            <span class="mc-node flex-shrink-0" aria-hidden="true"><svg class="mc-art" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><use :href="'#mc-art-' + artworkFor(active?.id, activeStage)"/></svg></span>
                             <div class="min-w-0">
                                 <h4 x-text="currentStage?.title"></h4>
                                 <p class="mt-1 text-sm text-slate-600 leading-relaxed" x-text="currentStage?.desc"></p>
@@ -1031,16 +1378,16 @@
 
             <div class="relative z-10">
                 {{-- Top Header & Overview --}}
-                <div class="max-w-3xl mb-8 sm:mb-12">
-                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-semibold mb-3.5 glass-soft text-teal-800 uppercase tracking-[0.16em]"
+                <div class="ph-section-heading max-w-3xl">
+                    <div class="ph-section-kicker"
                         data-i18n="mission_badge">
                         Clinical Integrity
                     </div>
-                    <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-ink-900 leading-tight mb-3 sm:mb-4"
+                    <h2 class="ph-section-title"
                         data-i18n="mission_title">
                         Our approach to clinical integrity
                     </h2>
-                    <p class="text-xs sm:text-base md:text-lg text-slate-600 leading-relaxed" data-i18n="mission_desc">
+                    <p class="ph-section-deck" data-i18n="mission_desc">
                         Pharmasis helps people prepare for healthcare consultations and explore medicine references. Our focus is clear information, traceable sources and responsible use of AI. Clinical decisions remain with qualified healthcare professionals.
                     </p>
                 </div>
@@ -1085,24 +1432,24 @@
                         <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">~83,000</span>
                         <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_1_label">Raw
                             Reference Entries</p>
-                        <p class="text-[9px] text-slate-400 mt-0.5">Historical WebMD + openFDA (review pending)</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5" data-i18n="metric_1_note">Historical WebMD + OpenFDA (review pending)</p>
                     </div>
                     <div>
-                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">Draft</span>
+                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900" data-i18n="metric_2_value">Draft</span>
                         <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_2_label">Triage
                             Validation Status</p>
-                        <p class="text-[9px] text-slate-400 mt-0.5">Clinician review required</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5" data-i18n="metric_2_note">Clinician review required</p>
                     </div>
                     <div>
                         <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">EN / ID</span>
                         <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_3_label">Tested
                             Core Languages</p>
-                        <p class="text-[9px] text-slate-400 mt-0.5">Pre-consultation support</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5" data-i18n="metric_3_note">Pre-consultation support</p>
                     </div>
                     <div>
-                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">Pilot</span>
-                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">Educational &amp; Pre-Consult</p>
-                        <p class="text-[9px] text-slate-400 mt-0.5">Not medical diagnosis</p>
+                        <span class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900" data-i18n="metric_4_value">Pilot</span>
+                        <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1" data-i18n="metric_4_label">Educational &amp; Pre-Consult</p>
+                        <p class="text-[9px] text-slate-400 mt-0.5" data-i18n="metric_4_note">Not medical diagnosis</p>
                     </div>
                 </div>
             </div>
@@ -1158,17 +1505,17 @@
             {{-- Card Content --}}
             <div class="relative z-10 max-w-3xl mx-auto reveal" data-delay="0">
                 <span
-                    class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-teal-300 bg-white/10 border border-white/15 backdrop-blur-md mb-4 sm:mb-6"
+                    class="ph-section-kicker"
                     data-i18n="cta_badge">
                     Direct Health Navigation
                 </span>
 
-                <h2 class="display-roman text-2xl sm:text-3xl md:text-4xl lg:text-5xl leading-tight mb-3 sm:mb-4"
+                <h2 class="ph-section-title"
                     data-i18n="cta_title">
                     Healthcare Intelligence Platform
                 </h2>
 
-                <p class="text-xs sm:text-sm md:text-base text-teal-100/85 max-w-xl mx-auto mb-6 sm:mb-8 leading-relaxed"
+                <p class="ph-section-deck max-w-xl mx-auto"
                     data-i18n="cta_desc">
                     Search reference medicine entries, review potential drug interactions, and prepare structured pre-consultation symptom notes.
                 </p>
@@ -1188,14 +1535,135 @@
             </div>
         </div>
     </section>
+    </div>
 
 @endsection
 
 @push('scripts')
+<script defer src="{{ asset('js/pharmasis-mobile-marquee.js') }}?v={{ filemtime(public_path('js/pharmasis-mobile-marquee.js')) }}"></script>
+<script defer src="{{ asset('js/pharmasis-home-scroll.js') }}?v={{ filemtime(public_path('js/pharmasis-home-scroll.js')) }}"></script>
     @include('partials.hero-medicheck-id-scripts')
     @include('partials.facility-finder-script')
 
     <script>
+        function pharmasisMedicineCatalog() {
+            return {
+                selectedDrug: null, humanizedDrug: null, contextLangOpen: false, carouselPaused: false,
+                contextLang: window.PharmasisI18n?.getLanguage?.() || 'en',
+                carouselLang: window.PharmasisI18n?.getLanguage?.() || 'en',
+                quickEpoch: 0, quickTimer: null, quickFrame: null, quickExitCleanup: null, quickReturnFocus: null,
+                quickScrollSnapshot: null, quickLanguageListener: null,
+                get availableLangs() { return window.PharmasisI18n?.languages || []; },
+                get carouselControlLabel() {
+                    const lang = this.carouselLang;
+                    const labels = workflowControls[lang] || workflowControls.en;
+                    return labels[this.carouselPaused ? 1 : 0];
+                },
+                quickReducedMotion() { return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; },
+                clearQuickMotion() {
+                    if (this.quickTimer !== null) window.clearTimeout(this.quickTimer);
+                    if (this.quickFrame !== null) window.cancelAnimationFrame(this.quickFrame);
+                    this.quickExitCleanup?.();
+                    this.quickExitCleanup = null;
+                    this.quickTimer = null; this.quickFrame = null;
+                },
+                lockQuickScroll() {
+                    if (this.quickScrollSnapshot) return;
+                    const html = document.documentElement, body = document.body;
+                    this.quickScrollSnapshot = { rootOverflow: html.style.overflowY, bodyOverflow: body.style.overflow, gutter: html.style.scrollbarGutter };
+                    if (window.innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable';
+                    html.style.overflowY = 'hidden'; body.style.overflow = 'hidden';
+                },
+                unlockQuickScroll() {
+                    if (!this.quickScrollSnapshot) return;
+                    const html = document.documentElement, body = document.body, before = this.quickScrollSnapshot;
+                    html.style.overflowY = before.rootOverflow; body.style.overflow = before.bodyOverflow; html.style.scrollbarGutter = before.gutter;
+                    this.quickScrollSnapshot = null;
+                },
+                openDetailModal(drug, event) {
+                    const dialog = this.$refs.quickModalDialog;
+                    if (!dialog) return;
+                    this.clearQuickMotion();
+                    const epoch = ++this.quickEpoch;
+                    if (!dialog.hasAttribute('open')) this.quickReturnFocus = event?.currentTarget || document.activeElement;
+                    this.contextLang = window.PharmasisI18n?.getLanguage?.() || 'en';
+                    this.contextLangOpen = false;
+                    this.selectedDrug = drug;
+                    this.humanizedDrug = window.PharmasisI18n ? window.PharmasisI18n.humanizeDrug(drug, this.contextLang) : drug;
+                    this.$nextTick(() => {
+                        if (epoch !== this.quickEpoch) return;
+                        this.lockQuickScroll();
+                        if (!dialog.hasAttribute('open')) {
+                            dialog.dataset.quickState = 'closed';
+                            if (typeof dialog.showModal === 'function') dialog.showModal();
+                            else { dialog.setAttribute('data-quick-fallback', ''); dialog.setAttribute('open', ''); }
+                        }
+                        dialog.querySelector('[data-quick-close]')?.focus({preventScroll:true});
+                        if (this.quickReducedMotion()) { dialog.dataset.quickState = 'open'; return; }
+                        // A painted closed state makes first opening animate; reopening
+                        // mid-exit reverses the same transitions rather than jumping.
+                        this.quickFrame = window.requestAnimationFrame(() => {
+                            this.quickFrame = window.requestAnimationFrame(() => {
+                                this.quickFrame = null;
+                                if (epoch === this.quickEpoch) dialog.dataset.quickState = 'open';
+                            });
+                        });
+                    });
+                },
+                handleQuickEscape() {
+                    if (this.contextLangOpen) { this.contextLangOpen = false; return; }
+                    this.closeDetailModal();
+                },
+                closeDetailModal(afterClose = null) {
+                    const dialog = this.$refs.quickModalDialog;
+                    if (!dialog || !dialog.hasAttribute('open') || dialog.dataset.quickState === 'closing') return;
+                    this.clearQuickMotion();
+                    const epoch = ++this.quickEpoch;
+                    this.contextLangOpen = false;
+                    dialog.dataset.quickState = 'closing';
+                    const finish = () => {
+                        if (epoch !== this.quickEpoch) return;
+                        this.clearQuickMotion();
+                        if (typeof dialog.close === 'function' && !dialog.hasAttribute('data-quick-fallback')) dialog.close();
+                        else { dialog.removeAttribute('open'); dialog.removeAttribute('data-quick-fallback'); }
+                        dialog.dataset.quickState = 'closed';
+                        this.unlockQuickScroll();
+                        const opener = this.quickReturnFocus;
+                        this.quickReturnFocus = null;
+                        opener?.focus({preventScroll:true});
+                        if (typeof afterClose === 'function') afterClose();
+                    };
+                    if (this.quickReducedMotion()) { finish(); return; }
+                    const panel = dialog.querySelector('.ph-quick-panel');
+                    const onEnd = event => {
+                        if (event.target === panel && event.propertyName === 'transform') finish();
+                    };
+                    panel?.addEventListener('transitionend', onEnd);
+                    this.quickExitCleanup = () => panel?.removeEventListener('transitionend', onEnd);
+                    // Start the 280ms exit timeline before its watchdog; normally
+                    // transitionend closes the dialog exactly when the panel finishes.
+                    void panel?.offsetWidth;
+                    this.quickTimer = window.setTimeout(finish, 310);
+                },
+                switchContextLang(code) {
+                    this.contextLang = code; this.contextLangOpen = false;
+                    if (this.selectedDrug && window.PharmasisI18n) this.humanizedDrug = window.PharmasisI18n.humanizeDrug(this.selectedDrug, code);
+                },
+                init() {
+                    this.quickLanguageListener = e => {
+                        this.contextLang = e.detail.lang;
+                        this.carouselLang = e.detail.lang;
+                        if (this.selectedDrug && window.PharmasisI18n) this.humanizedDrug = window.PharmasisI18n.humanizeDrug(this.selectedDrug, e.detail.lang);
+                    };
+                    window.addEventListener('pharmasis:languageChanged', this.quickLanguageListener);
+                },
+                destroy() {
+                    ++this.quickEpoch; this.clearQuickMotion(); this.unlockQuickScroll();
+                    if (this.quickLanguageListener) window.removeEventListener('pharmasis:languageChanged', this.quickLanguageListener);
+                },
+            };
+        }
+
         const architectureCatalog = {!! \Illuminate\Support\Js::from($architectureData) !!};
         const architectureLabels = {
             en: ['MediCore Architecture','MediCore Clinical Architecture','Three layers illustrate how Pharmasis organizes references and pre-consultation information. Examples are not clinical validation.','Workflow','Illustrative workflow is not available in this language yet.'],
@@ -1227,13 +1695,23 @@
         function medicoreArchitecture() {
             return {
                 activeMode: 0, activeStage: 0, modes: [], lang: 'en',
-                playing: false, visible: true, timer: null, observer: null,
-                languageListener: null, motionPreference: null, motionListener: null,
+                playing: false, focused: false, visible: true, observer: null,
+                clockId: null, lastFrame: null, elapsed: 0, duration: 4000, progress: 0, completed: false,
+                languageListener: null, visibilityListener: null, motionPreference: null, motionListener: null,
                 get labels() {
                     return [...(architectureLabels[this.lang] || architectureLabels.en), ...(workflowControls[this.lang] || workflowControls.en)];
                 },
+                get isPlaying() { return this.playing && !this.focused && !this.motionPreference?.matches; },
                 get active() { return this.modes[this.activeMode]; },
                 get currentStage() { return this.active?.stages?.[this.activeStage]; },
+                artworkFor(mode, stage) {
+                    const illustrations = {
+                        medi_facts: ['request', 'search', 'evidence', 'info'],
+                        medi_check: ['notes', 'questions', 'findings', 'consult'],
+                        medi_combo: ['med-notes', 'search', 'compare', 'report'],
+                    };
+                    return illustrations[mode]?.[stage] || 'sheet';
+                },
                 updateModes() {
                     this.lang = window.PharmasisI18n?.getLanguage() || 'en';
                     const catalog = architectureCatalog[this.lang] || {};
@@ -1245,7 +1723,54 @@
                     if (!this.modes[mode]?.stages?.[stage]) return;
                     this.activeMode = mode;
                     this.activeStage = stage;
-                    this.playing = false;
+                    this.resetProgress(3000);
+                },
+                stopClock() {
+                    if (this.clockId !== null) window.cancelAnimationFrame(this.clockId);
+                    this.clockId = null;
+                    this.lastFrame = null;
+                },
+                syncClock() {
+                    if (!this.isPlaying || !this.visible || document.hidden || !this.modes.length) {
+                        this.stopClock();
+                        return;
+                    }
+                    if (this.clockId === null) this.clockId = window.requestAnimationFrame(now => this.tick(now));
+                },
+                resetProgress(duration = 4000) {
+                    this.stopClock();
+                    this.duration = duration;
+                    this.elapsed = 0;
+                    this.progress = 0;
+                    this.completed = false;
+                    this.syncClock();
+                },
+                tick(now) {
+                    this.clockId = null;
+                    if (!this.isPlaying || !this.visible || document.hidden || !this.modes.length) {
+                        this.stopClock();
+                        return;
+                    }
+                    if (this.completed) {
+                        this.advance();
+                        this.duration = 4000;
+                        this.elapsed = 0;
+                        this.progress = 0;
+                        this.completed = false;
+                        this.lastFrame = now;
+                    } else {
+                        const dt = this.lastFrame === null ? 0 : Math.max(0, now - this.lastFrame);
+                        this.lastFrame = now;
+                        this.elapsed = Math.min(this.duration, this.elapsed + dt);
+                        this.progress = this.elapsed / this.duration;
+                        // Paint one fully filled frame before advancing exactly once.
+                        this.completed = this.progress >= 1;
+                    }
+                    this.syncClock();
+                },
+                setKeyboardFocus(focused) {
+                    this.focused = focused;
+                    this.syncClock();
                 },
                 advance() {
                     if (!this.modes.length || !this.active?.stages?.length) return;
@@ -1256,28 +1781,30 @@
                         this.activeStage = 0;
                     }
                 },
-                togglePlay() { this.playing = !this.playing; },
+                togglePlay() { this.playing = !this.playing; this.syncClock(); },
                 init() {
                     this.updateModes();
                     this.motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
                     this.playing = !this.motionPreference?.matches;
-                    this.motionListener = event => { if (event.matches) this.playing = false; };
+                    this.motionListener = event => { if (event.matches) this.playing = false; this.syncClock(); };
                     this.motionPreference?.addEventListener?.('change', this.motionListener);
                     this.languageListener = () => this.updateModes();
                     window.addEventListener('pharmasis:languageChanged', this.languageListener);
                     if (window.IntersectionObserver) {
                         this.observer = new IntersectionObserver(entries => {
                             this.visible = entries.some(entry => entry.isIntersecting);
+                            this.syncClock();
                         });
                         this.visible = false;
                         this.observer.observe(this.$el);
                     }
-                    this.timer = window.setInterval(() => {
-                        if (this.playing && this.visible && !document.hidden) this.advance();
-                    }, 4000);
+                    this.visibilityListener = () => this.syncClock();
+                    document.addEventListener('visibilitychange', this.visibilityListener);
+                    this.syncClock();
                 },
                 destroy() {
-                    if (this.timer !== null) window.clearInterval(this.timer);
+                    this.stopClock();
+                    if (this.visibilityListener) document.removeEventListener('visibilitychange', this.visibilityListener);
                     this.observer?.disconnect();
                     if (this.languageListener) window.removeEventListener('pharmasis:languageChanged', this.languageListener);
                     if (this.motionListener) this.motionPreference?.removeEventListener?.('change', this.motionListener);
@@ -1285,27 +1812,21 @@
             };
         }
         const clinicalCases = {!! \Illuminate\Support\Js::from($clinicalCaseData) !!};
-        const caseLabels = {
-            en: ['Illustrative symptom examples','Explore symptom scenarios','Explore sample symptom descriptions. Select one to fill MediCheck, then review and edit it before continuing.','FILE','Example intake','Select file →','Acute example','Evaluation example','Routine example','Illustrative examples, not validated diagnoses or patient records. Consult a licensed clinician for medical decisions.','Select example: '],
-            id: ['Contoh gejala ilustratif','Jelajahi skenario gejala','Pelajari contoh deskripsi gejala. Pilih satu untuk mengisi MediCheck, lalu tinjau dan sunting sebelum melanjutkan.','KASUS','Contoh keluhan','Pilih kasus →','Contoh akut','Contoh evaluasi','Contoh rutin','Contoh ilustratif, bukan diagnosis tervalidasi atau rekam medis pasien. Konsultasikan keputusan medis dengan tenaga kesehatan.','Pilih contoh: '],
-            ja: ['症状の例','症状のシナリオ','例を選ぶとMediCheckに入力されます。内容を確認し、編集してから進めてください。','症例','問診例','症例を選択 →','急性の例','評価の例','一般の例','説明用の例であり、検証済みの診断や患者記録ではありません。医療上の判断は医療専門家に相談してください。','例を選択: '],
-            es: ['Ejemplos de síntomas','Explora casos ilustrativos','Selecciona un ejemplo para rellenar MediCheck. Revisa y edita el texto antes de continuar.','CASO','Ejemplo de consulta','Seleccionar caso →','Ejemplo agudo','Ejemplo de evaluación','Ejemplo rutinario','Ejemplos ilustrativos, no diagnósticos validados ni historiales de pacientes. Consulta a un profesional sanitario.','Seleccionar ejemplo: '],
-            zh: ['症状示例','探索症状案例','选择一个示例以填写 MediCheck，继续前请核对和编辑。','案例','问诊示例','选择案例 →','急性示例','评估示例','常规示例','仅为说明性示例，不是经验证的诊断或患者病历。医疗决策请咨询专业医护人员。','选择示例：'],
-            ar: ['أمثلة توضيحية للأعراض','استكشف سيناريوهات الأعراض','اختر مثالًا لملء MediCheck، ثم راجع النص وعدّله قبل المتابعة.','حالة','مثال استشارة','اختر الحالة ←','مثال حاد','مثال تقييم','مثال روتيني','أمثلة توضيحية وليست تشخيصات مؤكدة أو سجلات مرضى. استشر مختصًا صحيًا.','اختر مثالًا: '],
-            fr: ['Exemples de symptômes','Explorer des situations de symptômes','Sélectionnez un exemple pour remplir MediCheck, puis relisez et modifiez le texte avant de continuer.','CAS','Exemple de consultation','Choisir le cas →','Exemple aigu','Exemple à évaluer','Exemple courant','Exemples illustratifs, non diagnostics validés ni dossiers de patients. Consultez un professionnel de santé.','Choisir un exemple : '],
-            de: ['Beispiele für Symptome','Symptombeispiele erkunden','Wähle ein Beispiel für MediCheck und prüfe oder bearbeite den Text vor dem Fortfahren.','FALL','Beispiel einer Anfrage','Fall auswählen →','Akutes Beispiel','Beurteilungsbeispiel','Routinebeispiel','Veranschaulichende Beispiele, keine validierten Diagnosen oder Patientenakten. Konsultiere medizinisches Fachpersonal.','Beispiel auswählen: '],
-            ko: ['증상 예시','증상 사례 살펴보기','예시를 선택해 MediCheck에 입력하고, 계속하기 전에 확인하고 수정하세요.','사례','문진 예시','사례 선택 →','급성 예시','평가 예시','일반 예시','설명용 예시이며 검증된 진단이나 환자 기록이 아닙니다. 의료 결정은 의료 전문가에게 문의하세요.','예시 선택: '],
-            pt: ['Exemplos de sintomas','Explore cenários de sintomas','Escolha um exemplo para preencher o MediCheck e revise e edite o texto antes de continuar.','CASO','Exemplo de consulta','Selecionar caso →','Exemplo agudo','Exemplo de avaliação','Exemplo de rotina','Exemplos ilustrativos, não diagnósticos validados nem prontuários de pacientes. Consulte um profissional de saúde.','Escolher exemplo: '],
-            ru: ['Примеры симптомов','Изучите примеры симптомов','Выберите пример для заполнения MediCheck, проверьте и отредактируйте текст перед продолжением.','СЛУЧАЙ','Пример обращения','Выбрать случай →','Острый пример','Пример оценки','Обычный пример','Иллюстративные примеры, а не подтверждённые диагнозы или истории болезни. Обратитесь к медицинскому специалисту.','Выбрать пример: '],
-        };
+        const caseLabels = {!! \Illuminate\Support\Js::from($caseUiLabels) !!};
+        function clinicalCaseLocale() {
+            const lang = window.PharmasisI18n?.getLanguage?.() ||
+                document.getElementById('section-conditions')?.dataset.caseLocale ||
+                document.documentElement?.getAttribute('data-ssr-locale') || 'en';
+            return caseLabels[lang] ? lang : 'en';
+        }
         const caseStaticFields = ['badge','heading','description','file','intake','action','acute','moderate','routine','disclaimer','aria'];
         function localizedClinicalCase(card) {
-            const lang = window.PharmasisI18n?.getLanguage() || 'en';
+            const lang = clinicalCaseLocale();
             const variants = clinicalCases[card.dataset.caseKey];
             return {lang, variant: variants?.[lang] || variants?.en, base: variants?.en, contentLang: variants?.[lang] ? lang : 'en'};
         }
         function renderClinicalCases() {
-            const lang = window.PharmasisI18n?.getLanguage() || 'en';
+            const lang = clinicalCaseLocale();
             const labels = caseLabels[lang] || caseLabels.en;
             document.querySelectorAll('[data-case-static]').forEach(el => {
                 const i = caseStaticFields.indexOf(el.dataset.caseStatic);
@@ -1320,8 +1841,12 @@
                     el.textContent = field === 'severity_label' ? labels[severity] : (variant[field] || base[field] || '');
                     el.lang = field === 'severity_label' ? lang : contentLang;
                 });
-                card.setAttribute('aria-label', labels[10] + variant.title);
+                const severityLabel = labels[severity] || base.severity_label;
+                card.querySelector('[data-case-severity-indicator]')?.setAttribute('title', severityLabel);
+                card.setAttribute('aria-label', labels[10] + variant.title + '. ' + severityLabel);
             });
+            const section = document.getElementById('section-conditions');
+            if (section) section.dataset.caseLocale = lang;
         }
         function pharmasisSelectCase(card) {
             const {variant} = localizedClinicalCase(card);
@@ -1375,6 +1900,10 @@
                 });
             }, { threshold: 0.1 });
             els.forEach(el => {
+                // Below-hero sections now use the shared boot reveal; a second
+                // scroll-triggered hidden state would erase their preload and
+                // can flash blank when a user refreshes deep down the page.
+                if (el.closest('.ph-home-content')) return;
                 // Never blank content that's already visible on the first paint.
                 if (el.getBoundingClientRect().top > window.innerHeight) {
                     el.classList.add('reveal-pending');

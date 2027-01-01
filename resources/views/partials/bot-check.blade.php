@@ -7,6 +7,19 @@
     const t = () => texts[window.PharmasisI18n && window.PharmasisI18n.getLanguage() === 'id' ? 'id' : 'en'];
     const realFetch = window.fetch.bind(window);
     let running = null;
+    let rateLimitedUntil = 0;
+    let lastPreflightKind = null;
+    const cooldownSeconds = () => Math.max(0, Math.ceil((rateLimitedUntil - Date.now()) / 1000));
+    const rememberRateLimit = response => {
+        if (response?.status !== 429) return;
+        // Only the server-provided Retry-After controls this browser-side wait.
+        // Never clear server counters or submit automatically when the wait expires.
+        const header = response.headers?.get('Retry-After');
+        if (!header) return;
+        const numeric = /^\d+$/.test(header.trim());
+        const delay = numeric ? Number(header) * 1000 : Date.parse(header) - Date.now();
+        if (Number.isFinite(delay) && delay > 0) rateLimitedUntil = Math.max(rateLimitedUntil, Date.now() + delay);
+    };
 
     const el = (tag, text, css) => {
         const node = document.createElement(tag);
@@ -297,6 +310,10 @@
 
     window.PharmasisBotGuard = {
         async preflight(mount) {
+            // A legitimate Retry-After response is not a verification challenge.
+            // Repeated clicks while the server's window is active must not send requests.
+            if (cooldownSeconds() > 0) { lastPreflightKind = 'rate_limit'; return false; }
+            lastPreflightKind = null;
             try {
                 const response = await realFetch('/bot/preflight', {
                     method: 'POST',
@@ -305,13 +322,23 @@
                 if (response.ok) return true;
                 const data = await response.json().catch(() => ({}));
                 if (response.status === 429 && data.bot_challenge) {
-                    return !!(await verify(data.bot_challenge, mount));
+                    const ok = !!(await verify(data.bot_challenge, mount));
+                    if (!ok) lastPreflightKind = 'verification';
+                    return ok;
                 }
+                rememberRateLimit(response);
+                lastPreflightKind = response.status === 429 ? 'rate_limit' : 'request_error';
                 return false;
-            } catch (_) { return false; }
+            } catch (_) { lastPreflightKind = 'request_error'; return false; }
         },
         verifyInline: (challenge, mount) => verify(challenge, mount),
         fallback: () => t().preflight_failed,
+        cooldownSeconds,
+        observeRateLimit: rememberRateLimit,
+        notice: () => cooldownSeconds() > 0 || lastPreflightKind === 'rate_limit'
+            ? {kind:'rate_limit',title:t().preflight_limit_title,message:t().preflight_limit_wait.replace(':seconds', String(cooldownSeconds())),safety:t().preflight_safety}
+            : lastPreflightKind === 'request_error' ? {security:false, message:null}
+            : {kind:'verification',title:t().preflight_title,message:t().preflight_summary,safety:t().preflight_safety},
     };
 
     window.fetch = async (input, init) => {
@@ -320,8 +347,11 @@
         if (response.status !== 429 || url.origin !== location.origin) return response;
 
         const data = await response.clone().json().catch(() => null);
-        if (!data || !data.bot_challenge) return response;
-        if (url.pathname === "/medicheck/route") return response;
+        if (!data || !data.bot_challenge) {
+            if (url.pathname.startsWith('/medicheck/')) rememberRateLimit(response);
+            return response;
+        }
+        if (url.pathname === "/medicheck/route" || url.pathname === "/medicheck/transcribe") return response;
 
         // One check at a time: other blocked requests wait for it, then retry.
         if (!running) running = verify(data.bot_challenge).catch(() => false).finally(() => { running = null; });

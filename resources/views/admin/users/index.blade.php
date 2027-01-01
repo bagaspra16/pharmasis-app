@@ -10,6 +10,30 @@
         <section class="management-card"><h2 class="management-label">{{ __('auth_ui.dashboard_email_coverage') }}</h2><div class="management-chart-body">@php $emailPct=$snapshot['total'] ? $snapshot['email_verification']['verified']/$snapshot['total']*100 : 0; @endphp<strong class="management-number">{{ round($emailPct) }}%</strong><div class="management-bar" aria-hidden="true"><span style="width:{{ $emailPct }}%;background:#448e73"></span></div><div class="management-legend"><div class="management-legend-row"><span>{{ __('admin_management.verified') }}</span><strong>{{ $snapshot['email_verification']['verified'] }}</strong></div><div class="management-legend-row"><span>{{ __('admin_management.unverified') }}</span><strong>{{ $snapshot['email_verification']['unverified'] }}</strong></div></div></div></section>
         <section class="management-card"><h2 class="management-label">{{ __('auth_ui.dashboard_new_accounts') }}</h2><div class="management-chart-body">@include('admin.partials.management-spark',['series'=>$snapshot['registrations']])</div></section>
     </div>
+    <section class="management-list" id="guest-browsers">
+        <div class="management-list-heading"><div><h2>{{ __('admin_analytics.guest_directory') }}</h2><p class="admin-panel-subtitle">{{ __('admin_analytics.guest_scope', ['days'=>$snapshot['guest_usage']['window_days']]) }}</p></div>
+        <strong class="management-number">{{ $snapshot['guest_usage']['available'] ? number_format($snapshot['guest_usage']['no_sign_in']) : '—' }}</strong></div>
+        @if($snapshot['guest_usage']['available'])
+            @unless($snapshot['guest_usage']['tracking_enabled'])<p class="admin-panel-subtitle mb-2">{{ __('admin_analytics.guest_tracking_disabled') }}</p>@endunless
+            <div class="grid gap-2 sm:grid-cols-3 text-xs text-slate-700 mb-2">
+                <div>{{ __('admin_analytics.guest_total') }}: <strong>{{ number_format($snapshot['guest_usage']['browsers']) }}</strong></div>
+                <div>{{ __('admin_analytics.guest_signed_in') }}: <strong>{{ number_format($snapshot['guest_usage']['observed_sign_in']) }}</strong></div>
+                <div>{{ __('admin_analytics.guest_actions') }}: <strong>{{ number_format($snapshot['guest_usage']['successful_actions']) }}</strong></div>
+            </div>
+            <details open class="text-sm">
+                <summary class="cursor-pointer font-semibold text-primary-deep">{{ __('admin_analytics.guest_directory_limit') }}</summary>
+                <div class="admin-table-wrap mt-2"><table class="admin-table"><thead><tr>
+                    <th>{{ __('admin_analytics.guest_alias') }}</th><th>{{ __('admin_analytics.guest_last_seen') }}</th><th>{{ __('admin_analytics.guest_completed') }}</th><th>{{ __('admin_analytics.guest_remaining') }}</th>
+                </tr></thead><tbody>
+                @forelse($guestDirectory as $guest)
+                    <tr><td class="admin-row-identity">{{ $guest['label'] }}</td><td data-label="{{ __('admin_analytics.guest_last_seen') }}">{{ \Illuminate\Support\Carbon::parse($guest['last_seen'])->locale(app()->getLocale())->translatedFormat('d M Y') }}</td><td data-label="{{ __('admin_analytics.guest_completed') }}">{{ number_format($guest['successful_actions']) }}</td><td data-label="{{ __('admin_analytics.guest_remaining') }}">{{ $guest['remaining']===null?'—':number_format($guest['remaining']) }}</td></tr>
+                @empty <tr><td colspan="4">{{ __('admin_analytics.guest_none') }}</td></tr> @endforelse
+                </tbody></table></div>
+                @include('admin.partials.management-pagination',['records'=>$guestDirectory])
+            </details>
+            <p class="admin-panel-subtitle mt-2">{{ __('admin_analytics.guest_conversion') }}</p>
+        @else <p class="text-sm">{{ __('admin_analytics.guest_unavailable') }}</p> @endif
+    </section>
     @if (session('status'))<div class="rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm text-teal-800" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <section class="management-list">
