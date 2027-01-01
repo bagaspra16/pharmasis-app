@@ -119,7 +119,7 @@ PROMPT;
         }
 
         $langSlug = \Illuminate\Support\Str::slug($language);
-        $cacheKey = "ai_humanize_drug_{$drugId}_{$langSlug}";
+        $cacheKey = "ai_humanize_drug_v2_{$drugId}_{$langSlug}_".hash('sha256', json_encode($sections, JSON_INVALID_UTF8_SUBSTITUTE));
 
         if (Cache::has($cacheKey)) {
             return ['success' => true, 'sections' => Cache::get($cacheKey), 'cached' => true];
@@ -135,12 +135,17 @@ PROMPT;
             'interactions' => 'Drug Interactions',
         ];
 
+        $checklist = array_values(array_filter($sections['before_taking'] ?? [], fn ($item) => is_string($item) && trim($item) !== ''));
         foreach ($sections as $key => $text) {
-            if (!empty(trim((string) $text)) && isset($sectionLabels[$key])) {
-                $truncated = substr(strip_tags((string) $text), 0, 800);
+            if (isset($sectionLabels[$key]) && is_string($text) && trim($text) !== '') {
+                $truncated = mb_substr(strip_tags($text), 0, 6000);
                 $label = $sectionLabels[$key];
                 $sectionLines[] = "### {$label}\n{$truncated}";
             }
+        }
+
+        if ($checklist) {
+            $sectionLines[] = '### Before taking checklist (one output item per input, same order):'.PHP_EOL.json_encode($checklist, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         }
 
         if (empty($sectionLines)) {
@@ -154,7 +159,9 @@ You are a clinical medical information humanizer. Your task is to rewrite each s
 
 Rules:
 - Use plain language and explain necessary medical terminology in parentheses. Avoid decorative em dashes; use short sentences. Preserve medication names, numbers, source information and safety statements.
-- Keep each section concise but informative
+- Keep each section concise but informative. Use everyday wording, short paragraphs, and simple bullet points. Do not use Markdown headings or decorative symbols.
+- For the before-taking checklist, return a JSON array with exactly one plain-language translated condition per source item, same order. Do not combine, omit, invent, negate, or change the meaning of any condition. Return null if no checklist is provided.
+- The original source is always available. Do not invent doses, timing, contraindications, safety claims or indications. Do not present translated content as independently verified.
 - Use short bullet points where appropriate
 - Do NOT give personalized medical advice or diagnose conditions
 - Be accurate and educational
@@ -166,7 +173,8 @@ Return your response in this EXACT JSON format (no extra text outside the JSON):
   "warnings": "humanized text or null if section not provided",
   "dosage": "humanized text or null if section not provided",
   "side_effects": "humanized text or null if section not provided",
-  "interactions": "humanized text or null if section not provided"
+  "interactions": "humanized text or null if section not provided",
+  "before_taking": ["one translated checklist condition per original item in the same order"]
 }
 
 Drug Monograph Sections to Humanize:
@@ -190,7 +198,7 @@ PROMPT;
                     ['role' => 'system', 'content' => 'You are a precise medical information humanizer. Return only valid JSON. Translate all content to the requested language.'],
                     ['role' => 'user', 'content' => $prompt],
                 ],
-                'max_tokens' => 2000,
+                'max_tokens' => 4000,
                 'temperature' => 0.35,
                 'response_format' => ['type' => 'json_object'],
             ]);
@@ -216,13 +224,27 @@ PROMPT;
                 return ['success' => false, 'error' => 'AI returned an unexpected format.'];
             }
 
-            // Merge with nulls for missing sections
-            $result = array_merge([
-                'uses' => null, 'warnings' => null, 'dosage' => null,
-                'side_effects' => null, 'interactions' => null,
-            ], $parsed);
+            // Restrict response to known source sections. Never fabricate missing fields.
+            $result = [];
+            foreach ($sectionLabels as $key => $label) {
+                $value = $parsed[$key] ?? null;
+                $result[$key] = !empty($sections[$key]) && is_string($value) && trim($value) !== '' ? $value : null;
+            }
+            $items = $parsed['before_taking'] ?? null;
+            $result['before_taking'] = $checklist && is_array($items) && array_is_list($items)
+                && count($items) === count($checklist)
+                && count(array_filter($items, fn ($item) => is_string($item) && trim($item) !== '')) === count($checklist)
+                ? $items : null;
+            if (!array_filter($result)) {
+                return ['success' => false, 'error' => 'AI returned no usable reference text.'];
+            }
 
-            Cache::put($cacheKey, $result, now()->addDays(30));
+            // Do not cache a partial result; an explicit retry can recover it.
+            $complete = true;
+            foreach ($sections as $key => $source) {
+                if (!empty($source) && empty($result[$key])) $complete = false;
+            }
+            if ($complete) Cache::put($cacheKey, $result, now()->addDays(30));
             return ['success' => true, 'sections' => $result, 'cached' => false];
 
         } catch (\Exception $e) {

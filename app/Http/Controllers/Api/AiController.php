@@ -87,6 +87,8 @@ class AiController extends Controller
             'sections.dosage'       => 'nullable|string',
             'sections.side_effects' => 'nullable|string',
             'sections.interactions' => 'nullable|string',
+            'sections.before_taking' => 'nullable|array|max:100',
+            'sections.before_taking.*' => 'required|string|max:6000',
         ]);
 
         $language = $request->string('language_name')->value() ?: 'English';

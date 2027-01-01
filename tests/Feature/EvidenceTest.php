@@ -241,7 +241,7 @@ class EvidenceTest extends TestCase
         $html = view('drugs.show', ['drug' => $drug, 'fdaMode' => true])->render();
 
         $this->assertStringContainsString('Uses &amp; Indications', $html);
-        $this->assertStringContainsString('Label effective 2025-01-01.', $html);
+        $this->assertStringContainsString('Label effective 2025-01-01.', strip_tags($html));
         $this->assertStringNotContainsString('@php', $html);
     }
 }
