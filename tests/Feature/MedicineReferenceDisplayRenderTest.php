@@ -30,7 +30,14 @@ final class MedicineReferenceDisplayRenderTest extends TestCase
         try {
             $response = $this->get('/?lang=en')->assertOk()->assertDontSee('Unapproved private fixture');
             $html = $response->getContent();
-            $this->assertStringNotContainsString('id="healthcare-partnerships"', $html);
+            $this->assertStringContainsString('id="healthcare-partnerships"', $html);
+            foreach (['Puskesmas Cikarang','Groq','WebMD','openFDA','DomaiNesia'] as $name) $this->assertStringContainsString($name, $html);
+            $this->assertStringContainsString('no formal partnership or endorsement implied.', $html);
+            $this->assertStringContainsString('Social-project demo &amp; staff feedback · 22 July 2026', $html);
+            $this->assertStringContainsString('class="pharma-contributor-role sr-only"', $html);
+            $this->assertStringContainsString('Collaborations &amp; contributors', $html);
+            $this->assertStringNotContainsString('data-i18n="partner_supported"', $html);
+            $this->assertStringNotContainsString('pharma-contributor-logo" src=', $html);
             $this->assertStringNotContainsString('private-design/contributor-logos', $html);
             $this->assertStringNotContainsString('Unparseable legacy text', $html);
             $document = new \DOMDocument();

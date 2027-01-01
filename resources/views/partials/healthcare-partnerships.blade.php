@@ -1,9 +1,15 @@
 @php
+    $attributions = collect(config('healthcare_partners.attributions', []))
+        ->filter(fn ($entry) => is_array($entry)
+            && is_string($entry['name'] ?? null) && trim($entry['name']) !== ''
+            && is_string($entry['role_key'] ?? null))
+        ->map(fn ($entry) => ['name' => $entry['name'], 'role_key' => $entry['role_key']]);
     $contributors = collect(config('healthcare_partners.contributors', []))
         ->filter(fn ($entry) => is_array($entry)
             && is_string($entry['name'] ?? null) && trim($entry['name']) !== ''
             && is_string($entry['role_key'] ?? null)
             && ($entry['publication_approved'] ?? false) === true)
+        ->concat($attributions)
         ->unique(fn ($entry) => mb_strtolower(trim($entry['name'])))
         ->values();
     $supporters = collect(config('healthcare_partners.supporters', []))
@@ -107,7 +113,7 @@
                 @endfor
             </div>
         </div>
-        <p class="pharma-contributor-placeholder mt-3 text-[10px] text-slate-500 leading-relaxed" data-i18n="contributor_disclosure">Activity collaborators, historical references and service providers; not an endorsement.</p>
+        <p class="pharma-contributor-placeholder mt-3 text-[10px] text-slate-500 leading-relaxed" data-i18n="contributor_disclosure">Activity acknowledgement, historical references and service providers; no formal partnership or endorsement implied.</p>
     @endif
     @if($supporters->isNotEmpty())
         <div class="{{ $contributors->isNotEmpty() ? 'mt-5 pt-4 border-t border-slate-200/80' : '' }}">
@@ -118,7 +124,7 @@
                         <div class="pharma-partner-group" @if($copy) aria-hidden="true" @endif>
                             @foreach($supporters as $supporter)
                                 <span class="pharma-partner-item">
-                                    @if(is_string($supporter['logo'] ?? null) && preg_match('~^images/partners/[a-zA-Z0-9._-]+\.(png|webp|jpe?g|svg)$~i', $supporter['logo']) && is_file(public_path($supporter['logo'])))
+                                    @if(($supporter['logo_publication_approved'] ?? false) === true && is_string($supporter['logo'] ?? null) && preg_match('~^images/partners/[a-zA-Z0-9._-]+\.(png|webp|jpe?g|svg)$~i', $supporter['logo']) && is_file(public_path($supporter['logo'])))
                                         <span class="pharma-partner-logo" aria-hidden="true"><img src="{{ asset($supporter['logo']) }}" alt="" loading="lazy" width="135" height="36"></span>
                                     @endif
                                     <span class="pharma-partner-placeholder">{{ $supporter['name'] }}</span>

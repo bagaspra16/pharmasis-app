@@ -28,6 +28,7 @@ class ClinicalCaseLocalizationTest extends TestCase
     public function test_partnership_preview_does_not_claim_support_without_approval(): void
     {
         config([
+            'healthcare_partners.attributions' => [],
             'healthcare_partners.contributors' => [
                 ['name' => 'Unapproved Preview Contributor', 'role_key' => 'contributor_puskesmas', 'publication_approved' => false, 'local_preview' => true],
             ],
